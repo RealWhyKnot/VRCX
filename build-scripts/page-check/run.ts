@@ -1,7 +1,8 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { errors } from "playwright";
 
-import { callHost, closeSession, openSession, TimeoutError, type Session } from "./browser.ts";
+import { callHost, closeSession, openSession, TimeoutError, withTimeout, type Session } from "./browser.ts";
 import type { Budgets } from "./budgets.ts";
 import type { HostConfig } from "./contract.ts";
 import { currentRoute, heapMb, isHang, observeWindow, slopePerMinute, snapshot, waitForBoot, waitForQuiet, type Hang } from "./measure.ts";
@@ -142,6 +143,31 @@ async function saveCpuProfile(session: Session, dir: string, name: string): Prom
   await writeFile(path.join(dir, `${name.replace(/[^\w-]+/gu, "_")}.cpuprofile`), JSON.stringify(profile));
 }
 
+async function checkFriendLogRows(session: Session, path: string, hangTimeoutMs: number): Promise<string[]> {
+  const rows = session.page.waitForFunction(
+    (hash) =>
+      location.hash === hash &&
+      Array.from(document.querySelectorAll('main [data-testid="friend-log-view"] table tbody tr:has(td + td)')).some((row) =>
+        row.checkVisibility({ visibilityProperty: true })
+      ),
+    `#${path}`,
+    { timeout: hangTimeoutMs, polling: 100 }
+  );
+  try {
+    await withTimeout(
+      rows.then((handle) => handle.dispose()),
+      hangTimeoutMs,
+      "Friend Log history rows"
+    );
+    return [];
+  } catch (error) {
+    if (error instanceof TimeoutError || error instanceof errors.TimeoutError) {
+      return [`Friend Log did not render any history rows at ${path} within ${hangTimeoutMs} ms`];
+    }
+    throw error;
+  }
+}
+
 async function visitRoute(runner: Runner, visit: RouteVisit, budgets: Budgets, cpuProfileDir: string | null): Promise<RouteResult> {
   const session = runner.session();
   const heapBeforeMb = await heapMb(session);
@@ -167,7 +193,6 @@ async function visitRoute(runner: Runner, visit: RouteVisit, budgets: Budgets, c
     await saveCpuProfile(session, cpuProfileDir, visit.name);
   }
   const heapAfterMb = await heapMb(session);
-  const route = await currentRoute(session.page);
   const result: RouteResult = {
     name: visit.name,
     path: visit.path,
@@ -186,8 +211,13 @@ async function visitRoute(runner: Runner, visit: RouteVisit, budgets: Budgets, c
     failures: [],
   };
   result.failures = checkBudgets(result, budgets);
-  if (route?.name !== visit.expectedName) {
-    result.failures.push(`Landed on ${route?.fullPath ?? "nothing"} instead of ${visit.expectedName}`);
+  if (visit.expectedName === "friend-log") {
+    result.failures.push(...(await checkFriendLogRows(session, visit.path, budgets.hangTimeoutMs)));
+  } else {
+    const route = await currentRoute(session.page);
+    if (route?.name !== visit.expectedName) {
+      result.failures.push(`Landed on ${route?.fullPath ?? "nothing"} instead of ${visit.expectedName}`);
+    }
   }
   return result;
 }
@@ -204,6 +234,10 @@ async function remountCycles(runner: Runner, visits: RouteVisit[], budgets: Budg
       if (isHang(quiet)) {
         failures.push(`HUNG on ${visit.name} during remount cycle ${cycle + 1}`);
         return { cycleHeapMb, cycleDomNodes, failures };
+      }
+      if (visit.expectedName === "friend-log") {
+        const contentFailures = await checkFriendLogRows(session, visit.path, budgets.hangTimeoutMs);
+        failures.push(...contentFailures.map((failure) => `${failure} during remount cycle ${cycle + 1}`));
       }
     }
     const session = runner.session();

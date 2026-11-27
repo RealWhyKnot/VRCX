@@ -22,6 +22,7 @@ export function createFriendHistory(table: Ref<FriendLogTable>) {
     total.value = 0;
     cursors.clear();
     cursors.set(0, { id: null, date: null });
+    table.value.loading = false;
   }
 
   function options(isAscending: boolean): FriendLogHistoryOptions {

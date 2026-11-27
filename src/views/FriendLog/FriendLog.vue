@@ -1,5 +1,5 @@
 <template>
-  <div class="x-container x-container-auto-height">
+  <div class="x-container x-container-auto-height" data-testid="friend-log-view">
     <DataTableLayout
       :table="table"
       :loading="friendLogTable.loading"
@@ -34,7 +34,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, watch } from "vue";
+import { computed, onActivated, onBeforeUnmount, onDeactivated, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { useI18n } from "vue-i18n";
 
@@ -61,10 +61,9 @@ import { watchState } from "../../services/watch-state";
 const appearanceSettingsStore = useAppearanceSettingsStore();
 const modalStore = useModalStore();
 const { hideUnfriends } = storeToRefs(appearanceSettingsStore);
-let isViewMounted = true;
-onBeforeUnmount(() => {
-  isViewMounted = false;
-});
+let isViewActive = true;
+let loadSequence = 0;
+let hasPendingRefresh = false;
 const friendStore = useFriendStore();
 const { friendLogTable, friendLogHistoryTotal } = storeToRefs(friendStore);
 
@@ -170,24 +169,42 @@ const totalItems = computed(() => {
 });
 
 function canLoadPage() {
-  return isViewMounted && watchState.isLoggedIn;
+  return isViewActive && watchState.isLoggedIn;
 }
 
 async function loadPage(shouldRefresh = false) {
   if (!canLoadPage()) {
     return;
   }
+  const sequence = ++loadSequence;
+  hasPendingRefresh ||= shouldRefresh;
   await database.waitForFriendLogHistoryWrites();
-  if (!canLoadPage()) {
+  if (sequence !== loadSequence || !canLoadPage()) {
     return;
   }
+  const shouldRefreshPage = hasPendingRefresh;
+  hasPendingRefresh = false;
   await friendStore.loadFriendLogHistoryPage(
     pagination.value.pageIndex,
     pagination.value.pageSize,
     sorting.value.some((entry) => entry.id === "created_at" && !entry.desc),
-    shouldRefresh
+    shouldRefreshPage
   );
 }
+
+function deactivateView() {
+  isViewActive = false;
+  loadSequence += 1;
+  hasPendingRefresh = false;
+}
+
+onBeforeUnmount(deactivateView);
+onDeactivated(deactivateView);
+onActivated(() => {
+  if (isViewActive) return;
+  isViewActive = true;
+  void loadPage(true).catch(logFriendLogError);
+});
 
 watch(
   [() => watchState.isLoggedIn, friendLogTypeFilter, friendLogSearch, () => hideUnfriends.value, sorting, () => pagination.value.pageSize],

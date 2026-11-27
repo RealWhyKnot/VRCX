@@ -69,6 +69,24 @@ test("applies filters in the database and discards a superseded result", async (
   expect(table.value.loading).toBe(false);
 });
 
+test("clears loading when reset invalidates an in-flight page", async () => {
+  const table = createTable();
+  const history = createFriendHistory(table);
+  const page = Promise.withResolvers<FriendLogHistoryRow[]>();
+  mocks.page.mockReturnValueOnce(page.promise);
+  const load = history.load(0, 2);
+  await vi.waitFor(() => expect(mocks.page).toHaveBeenCalledOnce());
+  expect(table.value.loading).toBe(true);
+
+  history.reset();
+  expect(table.value.loading).toBe(false);
+
+  page.resolve([makeRow(9)]);
+  await load;
+  expect(table.value.loading).toBe(false);
+  expect(table.value.data).toEqual([]);
+});
+
 test("retains the filtered count when pagination overlaps a pending count", async () => {
   const table = createTable();
   const history = createFriendHistory(table);

@@ -155,7 +155,7 @@ const friendLogHistory = {
   },
 
   async waitForFriendLogHistoryWrites(): Promise<void> {
-    await Promise.all(pendingHistoryWrites);
+    await Promise.allSettled(pendingHistoryWrites);
   },
 
   async getFriendLogHistoryForUserId(userId: string, types: string[] = []): Promise<FriendLogHistoryEntry[]> {

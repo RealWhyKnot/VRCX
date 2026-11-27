@@ -28,6 +28,35 @@ test("waits for committed live rows before refreshing a history page", async () 
   expect(isComplete).toBe(true);
 });
 
+test("waits for all queued writes to settle after staggered failures", async () => {
+  using errorLog = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const firstWrite = Promise.withResolvers<undefined>();
+  const secondWrite = Promise.withResolvers<undefined>();
+  const entry = { created_at: "2026-11-20T00:00:00Z", type: "Friend", userId: "usr_one", displayName: "One" };
+  vi.stubGlobal("DatabaseApi", {
+    AddFriendLogHistory: () => firstWrite.promise,
+    AddFriendLogHistoryArray: () => secondWrite.promise,
+  });
+  friendLogHistory.addFriendLogHistory(entry);
+  friendLogHistory.addFriendLogHistoryArray([entry]);
+
+  const writes = friendLogHistory.waitForFriendLogHistoryWrites();
+  const settled = vi.fn();
+  const observed = writes.then(settled, settled);
+  const firstError = new Error("Single Friend Log write failed");
+  firstWrite.reject(firstError);
+  await vi.waitFor(() => expect(errorLog).toHaveBeenCalledExactlyOnceWith(firstError));
+  const settlementsBeforeSecondWrite = settled.mock.calls.length;
+
+  const secondError = new Error("Bulk Friend Log write failed");
+  secondWrite.reject(secondError);
+  await observed;
+  await vi.waitFor(() => expect(errorLog.mock.calls).toEqual([[firstError], [secondError]]));
+
+  expect(settlementsBeforeSecondWrite).toBe(0);
+  await expect(writes).resolves.toBeUndefined();
+});
+
 test("returns a deletion promise for the view to await", async () => {
   const write = Promise.withResolvers<undefined>();
   const remove = vi.fn(() => write.promise);

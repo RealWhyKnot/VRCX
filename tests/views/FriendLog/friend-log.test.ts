@@ -1,14 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
-import type { FriendLogHistoryRow } from "../../../src/stores/friend-types";
-
-type TableFilterMock = { value: unknown };
-
-type FriendLogTableMock = {
-  loading: boolean;
-  data: FriendLogHistoryRow[];
-  filters: TableFilterMock[];
-};
+import { KeepAlive, defineComponent, h, ref } from "vue";
+import type { DatabaseRow } from "../../../src/services/sqlite";
+import type { FriendLogHistoryRow, FriendLogTable } from "../../../src/stores/friend-types";
 
 type PaginationMock = {
   pageIndex: number;
@@ -25,11 +19,19 @@ const mocks = await vi.hoisted(async () => {
     hideUnfriends: ref(false),
     friendLogHistoryTotal: ref(580),
     sorting: ref<{ id: string; desc: boolean }[]>([]),
-    loadPage: vi.fn<(...args: unknown[]) => Promise<void>>().mockResolvedValue(undefined),
-    friendLogTable: ref<FriendLogTableMock>({
+    loadPage: vi.fn<ReturnType<typeof createFriendHistory>["load"]>().mockResolvedValue(undefined),
+    waitForWrites: vi.fn<() => Promise<void>>(),
+    countHistory: vi.fn<typeof friendLogHistory.getFriendLogHistoryCount>(),
+    queryHistory: vi.fn<typeof friendLogHistory.getFriendLogHistoryPage>(),
+    friendLogTable: ref<FriendLogTable>({
       loading: false,
       data: [],
-      filters: [{ value: [] }, { value: "" }, { value: false }],
+      filters: [
+        { prop: "type", value: [] },
+        { prop: "displayName", value: "" },
+        { prop: "type", value: false },
+      ],
+      pageSizeLinked: true,
     }),
     pagination: ref<PaginationMock>({
       pageIndex: 3,
@@ -150,8 +152,14 @@ vi.mock("../../../src/services/config", () => ({
 vi.mock("../../../src/services/database", () => ({
   database: {
     deleteFriendLogHistory: (row: FriendLogHistoryRow) => mocks.deleteFriendLogHistory(row),
-    waitForFriendLogHistoryWrites: () => Promise.resolve(),
+    waitForFriendLogHistoryWrites: mocks.waitForWrites,
+    getFriendLogHistoryCount: mocks.countHistory,
+    getFriendLogHistoryPage: mocks.queryHistory,
   },
+}));
+
+vi.mock("../../../src/services/sqlite", () => ({
+  sqliteService: { run: (call: Promise<void>) => call, rows: (call: Promise<DatabaseRow[]>) => call },
 }));
 
 vi.mock("../../../src/shared/utils/base/array", () => ({
@@ -162,6 +170,8 @@ vi.mock("../../../src/services/watch-state", () => ({ watchState: { isLoggedIn: 
 
 import FriendLog from "../../../src/views/FriendLog/FriendLog.vue";
 import DashboardPanel from "../../../src/views/Dashboard/components/DashboardPanel.vue";
+import { friendLogHistory } from "../../../src/services/database/friend-log-history";
+import { createFriendHistory } from "../../../src/stores/friend-history";
 
 vi.mock("../../../src/views/Dashboard/components/panel-registry", async () => ({
   panelComponentMap: { "friend-log": (await import("../../../src/views/FriendLog/FriendLog.vue")).default },
@@ -192,15 +202,24 @@ function requireFriendLogVm(value: unknown): FriendLogVm {
 }
 
 enableAutoUnmount(afterEach);
+afterEach(() => vi.unstubAllGlobals());
 
 describe("FriendLog.vue", () => {
   beforeEach(() => {
     mocks.hideUnfriends.value = false;
-    mocks.loadPage.mockClear();
+    mocks.loadPage.mockReset().mockResolvedValue(undefined);
+    mocks.waitForWrites.mockReset().mockResolvedValue(undefined);
+    mocks.countHistory.mockReset();
+    mocks.queryHistory.mockReset();
     mocks.friendLogTable.value = {
       loading: false,
       data: [],
-      filters: [{ value: [] }, { value: "" }, { value: false }],
+      filters: [
+        { prop: "type", value: [] },
+        { prop: "displayName", value: "" },
+        { prop: "type", value: false },
+      ],
+      pageSizeLinked: true,
     };
     mocks.pagination.value = {
       pageIndex: 3,
@@ -252,7 +271,11 @@ describe("FriendLog.vue", () => {
         created_at: "2026-03-10T00:00:00.000Z",
       }),
     ];
-    mocks.friendLogTable.value.filters = [{ value: ["Friend"] }, { value: "ali" }, { value: true }];
+    mocks.friendLogTable.value.filters = [
+      { prop: "type", value: ["Friend"] },
+      { prop: "displayName", value: "ali" },
+      { prop: "type", value: true },
+    ];
     const wrapper = mount(FriendLog);
 
     await vi.waitFor(() => expect(mocks.loadPage).toHaveBeenCalledWith(0, 10, false, true));
@@ -304,6 +327,143 @@ describe("FriendLog.vue", () => {
     expect(mocks.loadPage).toHaveBeenCalledTimes(1);
     expect(mocks.loadPage).toHaveBeenCalledWith(0, 10, false, true);
     expect(mocks.pagination.value.pageIndex).toBe(0);
+  });
+
+  test("reloads once when the cached view returns after its rows were cleared", async () => {
+    const isFriendLogVisible = ref(true);
+    const OtherView = defineComponent(() => () => h("div", "Other page"));
+    const RouteView = defineComponent(() => () => h(KeepAlive, null, () => (isFriendLogVisible.value ? h(FriendLog) : h(OtherView))));
+    const firstRow = makeRow({ rowId: 1, displayName: "First visit" });
+    const nextRow = makeRow({ rowId: 2, displayName: "Return visit" });
+    mocks.loadPage
+      .mockImplementationOnce(() => {
+        mocks.friendLogTable.value.data = [firstRow];
+        return Promise.resolve();
+      })
+      .mockImplementationOnce(() => {
+        mocks.friendLogTable.value.data = [nextRow];
+        return Promise.resolve();
+      });
+
+    const wrapper = mount(RouteView);
+    await flushPromises();
+    const originalLayout = wrapper.get('[data-testid="friend-log-layout"]').element;
+    expect(mocks.friendLogTable.value.data).toEqual([firstRow]);
+    expect(mocks.loadPage).toHaveBeenCalledTimes(1);
+
+    isFriendLogVisible.value = false;
+    mocks.friendLogTable.value.data = [];
+    await flushPromises();
+    expect(mocks.loadPage).toHaveBeenCalledTimes(1);
+
+    isFriendLogVisible.value = true;
+    await flushPromises();
+    expect(wrapper.get('[data-testid="friend-log-layout"]').element).toBe(originalLayout);
+    expect(mocks.friendLogTable.value.data).toEqual([nextRow]);
+    expect(mocks.loadPage).toHaveBeenCalledTimes(2);
+    expect(mocks.loadPage).toHaveBeenLastCalledWith(0, 10, false, true);
+  });
+
+  test("only loads for the current activation when a write spans two visits", async () => {
+    const { promise, resolve } = Promise.withResolvers<undefined>();
+    mocks.waitForWrites.mockReturnValue(promise);
+    const isFriendLogVisible = ref(true);
+    const OtherView = defineComponent(() => () => h("div", "Other page"));
+    const RouteView = defineComponent(() => () => h(KeepAlive, null, () => (isFriendLogVisible.value ? h(FriendLog) : h(OtherView))));
+
+    const wrapper = mount(RouteView);
+    expect(mocks.waitForWrites).toHaveBeenCalledTimes(1);
+
+    isFriendLogVisible.value = false;
+    await flushPromises();
+    expect(wrapper.text()).toBe("Other page");
+
+    isFriendLogVisible.value = true;
+    await flushPromises();
+    expect(mocks.waitForWrites).toHaveBeenCalledTimes(2);
+    expect(mocks.loadPage).not.toHaveBeenCalled();
+
+    resolve(undefined);
+    await flushPromises();
+    expect(mocks.loadPage).toHaveBeenCalledExactlyOnceWith(0, 10, false, true);
+  });
+
+  test("reloads rows after two staggered write failures on reactivation", async () => {
+    using errorLog = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const history = createFriendHistory(mocks.friendLogTable);
+    mocks.loadPage.mockImplementation(history.load);
+    mocks.waitForWrites.mockImplementation(() => friendLogHistory.waitForFriendLogHistoryWrites());
+    mocks.countHistory.mockImplementation((options) => friendLogHistory.getFriendLogHistoryCount(options));
+    mocks.queryHistory.mockImplementation((...args) => friendLogHistory.getFriendLogHistoryPage(...args));
+    const isFriendLogVisible = ref(true);
+    const OtherView = defineComponent(() => () => h("div", "Other page"));
+    const RouteView = defineComponent(() => () => h(KeepAlive, null, () => (isFriendLogVisible.value ? h(FriendLog) : h(OtherView))));
+    const oldPage = Promise.withResolvers<DatabaseRow[]>();
+    const firstWrite = Promise.withResolvers<undefined>();
+    const secondWrite = Promise.withResolvers<undefined>();
+    const nextRow = makeRow({ rowId: 2, displayName: "Return visit" });
+    const addHistory = vi.fn<() => Promise<void>>().mockReturnValueOnce(firstWrite.promise).mockReturnValueOnce(secondWrite.promise);
+    const countHistory = vi.fn<() => Promise<DatabaseRow[]>>().mockResolvedValue([[1]]);
+    const queryHistory = vi
+      .fn<() => Promise<DatabaseRow[]>>()
+      .mockReturnValueOnce(oldPage.promise)
+      .mockResolvedValueOnce([[2, null, null, null, nextRow.displayName]]);
+    vi.stubGlobal("DatabaseApi", {
+      AddFriendLogHistory: addHistory,
+      GetFilteredFriendLogHistoryCount: countHistory,
+      GetFilteredFriendLogHistoryPage: queryHistory,
+    });
+
+    const wrapper = mount(RouteView);
+    await flushPromises();
+    expect(countHistory).toHaveBeenCalledOnce();
+    expect(queryHistory).toHaveBeenCalledOnce();
+    expect(mocks.friendLogTable.value.loading).toBe(true);
+
+    isFriendLogVisible.value = false;
+    history.reset();
+    mocks.friendLogTable.value.data = [];
+    await flushPromises();
+    expect(wrapper.text()).toBe("Other page");
+
+    const entry = { created_at: "2026-11-20T00:00:00Z", type: "Friend", userId: "usr_one", displayName: "One" };
+    friendLogHistory.addFriendLogHistory(entry);
+    friendLogHistory.addFriendLogHistory({ ...entry, userId: "usr_two", displayName: "Two" });
+    isFriendLogVisible.value = true;
+    await flushPromises();
+
+    const firstError = new Error("First Friend Log write failed");
+    firstWrite.reject(firstError);
+    await flushPromises();
+    expect(countHistory).toHaveBeenCalledOnce();
+    expect(queryHistory).toHaveBeenCalledOnce();
+
+    const secondError = new Error("Second Friend Log write failed");
+    secondWrite.reject(secondError);
+    await flushPromises();
+    oldPage.resolve([[1, null, null, null, "First visit"]]);
+    await flushPromises();
+
+    expect(countHistory).toHaveBeenCalledTimes(2);
+    expect(queryHistory).toHaveBeenCalledTimes(2);
+    expect(mocks.friendLogTable.value.data).toEqual([nextRow]);
+    expect(mocks.friendLogTable.value.loading).toBe(false);
+    expect(errorLog.mock.calls).toEqual([[firstError], [secondError]]);
+  });
+
+  test("logs a count failure and clears loading", async () => {
+    using errorLog = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const history = createFriendHistory(mocks.friendLogTable);
+    mocks.loadPage.mockImplementation(history.load);
+    const countError = new Error("Friend Log count failed");
+    mocks.countHistory.mockRejectedValueOnce(countError);
+
+    mount(FriendLog);
+    await flushPromises();
+
+    expect(errorLog).toHaveBeenCalledExactlyOnceWith(countError);
+    expect(mocks.queryHistory).not.toHaveBeenCalled();
+    expect(mocks.friendLogTable.value.loading).toBe(false);
   });
 
   test("keeps the chosen page and loads it when the page index changes", async () => {
