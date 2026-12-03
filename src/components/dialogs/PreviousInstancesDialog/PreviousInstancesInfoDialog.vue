@@ -284,7 +284,7 @@ watch(
     if (isVisible) {
       void nextTick(() => {
         init();
-        refreshPreviousInstancesInfoTable();
+        void refreshPreviousInstancesInfoTable().catch(logError);
       }).catch(logError);
     } else {
       viewMode.value = "table";
@@ -303,7 +303,7 @@ function init() {
   }
 }
 
-function refreshPreviousInstancesInfoTable() {
+async function refreshPreviousInstancesInfoTable() {
   const tag = location.value.tag;
   seen.value = { count: 0, peakUsers: 0, capacity: 0, lastAt: "" };
   void database
@@ -314,26 +314,32 @@ function refreshPreviousInstancesInfoTable() {
       }
     })
     .catch(logError);
-  void Promise.all([database.getPlayersFromInstance(tag), database.getSightingPeopleFromInstance(tag)])
-    .then(([data, spotted]) => {
-      if (location.value.tag !== tag) {
-        return;
-      }
-      const visited: InstancePlayerRow[] = [];
-      for (const entry of data.values()) {
-        visited.push({
-          ...entry,
-          timer: timeToText(entry.time),
-          isFriend: gameLogIsFriend(entry),
-          isFavorite: gameLogIsFavorite(entry),
-          isSpotted: false,
-        });
-      }
-      const rows = mergeSpottedPeople(visited, spotted, (userId) => gameLogIsFavorite({ userId }));
-      rows.sort(compareByCreatedAt);
-      rawRows.value = rows;
+  const sightingsPromise = database.getSightingPeopleFromInstance(tag).catch((error: unknown) => {
+    logError(error);
+    return [];
+  });
+  try {
+    const [data, spotted] = await Promise.all([database.getPlayersFromInstance(tag), sightingsPromise]);
+    if (location.value.tag !== tag) {
+      return;
+    }
+    const visited: InstancePlayerRow[] = [];
+    for (const entry of data.values()) {
+      visited.push({
+        ...entry,
+        timer: timeToText(entry.time),
+        isFriend: gameLogIsFriend(entry),
+        isFavorite: gameLogIsFavorite(entry),
+        isSpotted: false,
+      });
+    }
+    const rows = mergeSpottedPeople(visited, spotted, (userId) => gameLogIsFavorite({ userId }));
+    rows.sort(compareByCreatedAt);
+    rawRows.value = rows;
+  } finally {
+    if (location.value.tag === tag) {
       loading.value = false;
-    })
-    .catch(logError);
+    }
+  }
 }
 </script>

@@ -84,7 +84,8 @@ function createInstanceColumns(options: InstanceColumnsOptions): VrcxColumn<Wher
     {
       id: "creator",
       accessorFn: (entry) => entry.creatorName || entry.creatorId,
-      size: 130,
+      size: 164,
+      minSize: 164,
       meta: { label: () => t("table.previous_instances.instance_creator") },
       header: ({ column }) => sortButton(column, t("table.previous_instances.instance_creator")),
       cell: ({ row }) => <div class="flex min-w-0 pl-2">{creatorCell(row.original, options)}</div>,

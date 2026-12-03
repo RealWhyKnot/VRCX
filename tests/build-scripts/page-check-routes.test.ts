@@ -8,11 +8,19 @@ function page(name: string | null, path: string, extra: Partial<LiveRoute> = {})
 const APP_ROUTES = [
   page(null, "/", { redirect: true }),
   page(null, "/charts", { redirect: true }),
+  page(null, "/tools/instance-browser", { redirect: true }),
+  page(null, "/tools/instance-log", { redirect: true }),
+  page(null, "/tools/my-groups", { redirect: true }),
+  page(null, "/tools/people-patterns", { redirect: true }),
   page("main", "/", { hasChildren: true }),
   page("login", "/login", { isPublic: true }),
   page("feed", "/feed"),
   page("charts-instance", "/charts/instance"),
   page("dashboard", "/dashboard/:id"),
+  page("instance-browser", "/instance-browser"),
+  page("game-log", "/game-log"),
+  page("my-groups", "/my-groups"),
+  page("people-patterns", "/people-patterns"),
 ];
 
 describe("planRoutes", () => {
@@ -22,9 +30,17 @@ describe("planRoutes", () => {
     expect(plan.visits).toEqual([
       { name: "/ (redirect)", path: "/", expectedName: "feed" },
       { name: "/charts (redirect)", path: "/charts", expectedName: "charts-instance" },
+      { name: "/tools/instance-browser (redirect)", path: "/tools/instance-browser", expectedName: "instance-browser" },
+      { name: "/tools/instance-log (redirect)", path: "/tools/instance-log", expectedName: "game-log" },
+      { name: "/tools/my-groups (redirect)", path: "/tools/my-groups", expectedName: "my-groups" },
+      { name: "/tools/people-patterns (redirect)", path: "/tools/people-patterns", expectedName: "people-patterns" },
       { name: "feed", path: "/feed", expectedName: "feed" },
       { name: "charts-instance", path: "/charts/instance", expectedName: "charts-instance" },
       { name: "dashboard", path: `/dashboard/${DASHBOARD_ID}`, expectedName: "dashboard" },
+      { name: "instance-browser", path: "/instance-browser", expectedName: "instance-browser" },
+      { name: "game-log", path: "/game-log", expectedName: "game-log" },
+      { name: "my-groups", path: "/my-groups", expectedName: "my-groups" },
+      { name: "people-patterns", path: "/people-patterns", expectedName: "people-patterns" },
     ]);
   });
 
@@ -45,6 +61,6 @@ describe("planRoutes", () => {
 
 describe("uncovered", () => {
   test("lists pages that were never visited", () => {
-    expect(uncovered(APP_ROUTES, new Set(["feed", "dashboard"]))).toEqual(["charts-instance"]);
+    expect(uncovered(APP_ROUTES, new Set(["feed", "dashboard", "instance-browser", "game-log", "my-groups", "people-patterns"]))).toEqual(["charts-instance"]);
   });
 });

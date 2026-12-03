@@ -50,6 +50,22 @@ describe("mergeSpottedPeople", () => {
     expect(rows[3]?.isFavorite).toBe(false);
   });
 
+  test("keeps a spotted person with a different userId even when a visited row has the same displayName", () => {
+    const rows = mergeSpottedPeople(
+      [visited("usr_a", "Ann"), visited(null, "Bob")],
+      [
+        { userId: "usr_other", displayName: "Ann", isFriend: false, createdAt: "2026-11-12T12:00:00.000Z" },
+        { userId: "usr_b", displayName: "Bob", isFriend: false, createdAt: "2026-11-12T12:00:00.000Z" },
+      ],
+      () => false
+    );
+    expect(rows.map((row) => [row.userId, row.displayName, row.isSpotted])).toEqual([
+      ["usr_a", "Ann", false],
+      [null, "Bob", false],
+      ["usr_other", "Ann", true],
+    ]);
+  });
+
   test("keeps the visited list unchanged when nobody else was spotted", () => {
     const list = [visited("usr_a", "Ann")];
     expect(mergeSpottedPeople(list, [], () => true)).toEqual(list);

@@ -102,7 +102,8 @@ function createSightingColumns(options: SightingColumnsOptions): VrcxColumn<Sigh
     },
     {
       accessorKey: "source",
-      size: 100,
+      size: 120,
+      minSize: 120,
       meta: { label: () => t("view.tools.instance_log.source") },
       header: ({ column }) => sortButton(column, t("view.tools.instance_log.source")),
       cell: ({ row }) =>

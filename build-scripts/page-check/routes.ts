@@ -11,6 +11,10 @@ const PARAMS = new Map([["dashboard", { id: DASHBOARD_ID }]]);
 const REDIRECTS = new Map([
   ["/", "feed"],
   ["/charts", "charts-instance"],
+  ["/tools/instance-browser", "instance-browser"],
+  ["/tools/instance-log", "game-log"],
+  ["/tools/my-groups", "my-groups"],
+  ["/tools/people-patterns", "people-patterns"],
 ]);
 
 function isLiveRoute(value: unknown): value is LiveRoute {

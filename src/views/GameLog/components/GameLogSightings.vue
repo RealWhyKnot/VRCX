@@ -18,6 +18,7 @@
             v-model="filters.creator"
             :maxlength="MAX_FILTER_LENGTH"
             :placeholder="t('view.tools.instance_log.creator_placeholder')"
+            size="sm"
             class="w-[150px] min-w-0 shrink-0"
             clearable
             data-testid="filter-creator"
@@ -26,12 +27,13 @@
             v-model="filters.participant"
             :maxlength="MAX_FILTER_LENGTH"
             :placeholder="t('view.tools.instance_log.participant_placeholder')"
+            size="sm"
             class="w-[150px] min-w-0 shrink-0"
             clearable
             data-testid="filter-participant"
           />
           <Select :model-value="filters.source || ALL" @update:model-value="pickSource">
-            <SelectTrigger class="w-[130px] shrink-0" data-testid="filter-source"><SelectValue /></SelectTrigger>
+            <SelectTrigger size="sm" class="w-[130px] shrink-0" data-testid="filter-source"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectGroup>
                 <SelectItem :value="ALL">{{ t("view.tools.instance_log.source_all") }}</SelectItem>
@@ -42,6 +44,7 @@
           <InputGroupField
             v-model="filters.dateFrom"
             type="date"
+            size="sm"
             class="w-[175px] min-w-0 shrink-0"
             input-class="tabular-nums"
             :aria-label="t('view.tools.instance_log.date_from')"
@@ -54,6 +57,7 @@
           <InputGroupField
             v-model="filters.dateTo"
             type="date"
+            size="sm"
             class="w-[165px] min-w-0 shrink-0"
             input-class="tabular-nums"
             :aria-label="t('view.tools.instance_log.date_to')"
@@ -73,6 +77,7 @@
             v-model="filters.query"
             :maxlength="MAX_FILTER_LENGTH"
             :placeholder="t('view.tools.instance_log.search_placeholder')"
+            size="sm"
             class="min-w-0 flex-[0.4]"
             clearable
             data-testid="filter-query"

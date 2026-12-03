@@ -7,18 +7,17 @@ function mergeSpottedPeople(
   isFavorite: (userId: string) => boolean
 ): InstancePlayerRow[] {
   const userIds = new Set<string>();
-  const names = new Set<string>();
+  const namesWithoutId = new Set<string>();
   for (const row of visited) {
     if (row.userId) {
       userIds.add(row.userId);
-    }
-    if (row.displayName) {
-      names.add(row.displayName);
+    } else if (row.displayName) {
+      namesWithoutId.add(row.displayName);
     }
   }
   const rows = [...visited];
   for (const person of spotted) {
-    if (userIds.has(person.userId) || names.has(person.displayName)) {
+    if (userIds.has(person.userId) || (person.displayName && namesWithoutId.has(person.displayName))) {
       continue;
     }
     rows.push({

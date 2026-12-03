@@ -4,6 +4,7 @@ const DEFAULT_FOLDER_ICON = "ri-folder-line";
 
 const LEGACY_NAV_KEYS = new Map([
   ["tool-instance-browser", "instance-browser"],
+  ["tool-instance-log", "game-log"],
   ["tool-people-patterns", "people-patterns"],
   ["tool-my-groups", "my-groups"],
 ]);

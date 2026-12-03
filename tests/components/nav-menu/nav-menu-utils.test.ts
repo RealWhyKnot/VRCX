@@ -254,6 +254,7 @@ describe("sanitizeLayout", () => {
 describe("sanitizeLayout with promoted views", () => {
   const definitions: NavDefinitionLike[] = [
     { key: "feed", routeName: "feed" },
+    { key: "game-log", routeName: "game-log" },
     { key: "player-list", routeName: "player-list" },
     { key: "friend-log", routeName: "friend-log" },
     { key: "tools", routeName: "tools" },
@@ -272,9 +273,16 @@ describe("sanitizeLayout with promoted views", () => {
   });
 
   test("places views a saved layout has never seen next to their siblings", () => {
-    const result = run([{ type: "item", key: "feed" }, { type: "item", key: "player-list" }, socialFolder(["friend-log"]), { type: "item", key: "tools" }]);
+    const result = run([
+      { type: "item", key: "feed" },
+      { type: "item", key: "game-log" },
+      { type: "item", key: "player-list" },
+      socialFolder(["friend-log"]),
+      { type: "item", key: "tools" },
+    ]);
     expect(result.map((entry) => (entry.type === "item" ? entry.key : entry.items))).toEqual([
       "feed",
+      "game-log",
       "player-list",
       "instance-browser",
       ["friend-log", "people-patterns", "my-groups"],
@@ -284,11 +292,13 @@ describe("sanitizeLayout with promoted views", () => {
 
   test("renames old Tools keys in place instead of adding them twice", () => {
     const result = run([
+      { type: "item", key: "tool-instance-log" },
       { type: "item", key: "tool-instance-browser" },
       { type: "item", key: "player-list" },
       socialFolder(["tool-my-groups", "friend-log", "tool-people-patterns"]),
     ]);
-    expect(result.slice(0, 3).map((entry) => (entry.type === "item" ? entry.key : entry.items))).toEqual([
+    expect(result.slice(0, 4).map((entry) => (entry.type === "item" ? entry.key : entry.items))).toEqual([
+      "game-log",
       "instance-browser",
       "player-list",
       ["my-groups", "friend-log", "people-patterns"],
