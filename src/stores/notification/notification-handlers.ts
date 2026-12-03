@@ -9,8 +9,8 @@ import {
 } from "../../shared/utils/notification-transforms";
 import { parseLocation } from "../../shared/utils/location-parser";
 import { removeFromArray } from "../../shared/utils/base/array";
-import { instanceRequest } from "../../api/instance";
 import { notificationRequest } from "../../api/notification";
+import { queryRequest } from "../../api/query-request";
 import { database, dbVars } from "../../services/database";
 import { AppDebug } from "../../services/app-config";
 import { handleFriendAdd } from "../../coordinators/friend-relationship-coordinator";
@@ -123,8 +123,8 @@ export function createNotificationHandlers({
         if (typeof worldId === "string" && worldId && !instanceStore.cachedInstances.has(worldId)) {
           const L = parseLocation(worldId);
           if (L.isRealInstance) {
-            void instanceRequest
-              .getInstance({
+            void queryRequest
+              .fetch("instance", {
                 worldId: L.worldId,
                 instanceId: L.instanceId,
               })

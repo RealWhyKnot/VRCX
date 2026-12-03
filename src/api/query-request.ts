@@ -70,6 +70,8 @@ type QueryDefinitions = {
   worldPersistData: Definition<typeof miscRequest.hasWorldPersistData>;
   mutualCounts: Definition<typeof userRequest.getMutualCounts>;
   visits: NoArgDefinition<typeof miscRequest.getVisits>;
+  instance: Definition<typeof instanceRequest.getInstance>;
+  "instance.force": Definition<typeof instanceRequest.getInstance>;
   instanceCount: NoArgDefinition<typeof instanceRequest.getInstanceCount>;
   file: Definition<typeof miscRequest.getFile>;
   avatarStyles: NoArgDefinition<typeof avatarRequest.getAvailableAvatarStyles>;
@@ -256,6 +258,19 @@ const registry: QueryRegistry = Object.freeze({
     key: () => queryKeys.visits(),
     policy: entityQueryPolicies.visits,
     queryFn: () => miscRequest.getVisits(),
+  },
+  instance: {
+    key: (params) => queryKeys.instance(params.worldId, params.instanceId),
+    policy: entityQueryPolicies.instance,
+    queryFn: (params) => instanceRequest.getInstance(params),
+  },
+  "instance.force": {
+    key: (params) => queryKeys.instance(params.worldId, params.instanceId),
+    policy: Object.freeze({
+      ...entityQueryPolicies.instance,
+      staleTime: 0,
+    }),
+    queryFn: (params) => instanceRequest.getInstance(params),
   },
   instanceCount: {
     key: () => queryKeys.instanceCount(),

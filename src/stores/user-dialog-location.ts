@@ -1,6 +1,6 @@
 import type { Ref } from "vue";
 
-import { instanceRequest } from "../api/instance";
+import { queryRequest } from "../api/query-request";
 import { userRequest } from "../api/user";
 import { compareByDisplayName, compareByLocationAt } from "../shared/utils/compare";
 import { parseLocation } from "../shared/utils/location-parser";
@@ -30,8 +30,8 @@ export function applyUserDialogLocation(deps: UserDialogLocationDeps, shouldUpda
   }
   const L: ParsedLocation & { user: Partial<VrcxUser> } = Object.assign(parseLocation(D.ref.$location?.tag), { user: {} });
   if (shouldUpdateInstanceOccupants && L.isRealInstance) {
-    void instanceRequest
-      .getInstance({
+    void queryRequest
+      .fetch("instance.force", {
         worldId: L.worldId,
         instanceId: L.instanceId,
       })

@@ -48,6 +48,7 @@ const { t } = useI18n();
 const header = ref<HTMLDivElement | null>(null);
 const viewport = ref<HTMLDivElement | null>(null);
 const content = ref<HTMLDivElement | null>(null);
+const headerEnd = ref<HTMLDivElement | null>(null);
 const hasOverflow = ref(false);
 const canScrollLeft = ref(false);
 const canScrollRight = ref(false);
@@ -101,7 +102,8 @@ function updateOverflow() {
       ? Number(getComputedStyle(document.documentElement).fontSize.replace("px", "")) * (variant.value === "pill" ? 0.25 : 0.5)
       : 0;
 
-  hasOverflow.value = header.value.clientWidth > 0 && content.value.scrollWidth + removedPadding > header.value.clientWidth + scrollTolerance;
+  const availableWidth = header.value.clientWidth - (headerEnd.value?.offsetWidth ?? 0);
+  hasOverflow.value = header.value.clientWidth > 0 && content.value.scrollWidth + removedPadding > availableWidth + scrollTolerance;
   const { scrollLeft, scrollWidth, clientWidth } = viewport.value;
   canScrollLeft.value = scrollLeft > scrollTolerance;
   canScrollRight.value = scrollWidth - clientWidth - scrollLeft > scrollTolerance;
@@ -262,6 +264,9 @@ const headerClass = computed(() => {
       >
         <ChevronRight aria-hidden="true" />
       </Button>
+      <div v-if="$slots['header-end']" ref="headerEnd" class="flex shrink-0 items-center gap-1 px-2">
+        <slot name="header-end" />
+      </div>
     </div>
 
     <TabsContent

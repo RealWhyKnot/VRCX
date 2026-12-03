@@ -46,10 +46,9 @@ export function handleFriendDelete(args: { params: { userId: string } }) {
   const userStore = useUserStore();
   const friendStore = useFriendStore();
   const D = userStore.userDialog;
-  if (!D.visible || D.id !== args.params.userId) {
-    return;
+  if (D.visible && D.id === args.params.userId) {
+    D.isFriend = false;
   }
-  D.isFriend = false;
   runDeleteFriendshipFlow(args.params.userId);
   friendStore.deleteFriend(args.params.userId);
   removeFriendSearchIndex(args.params.userId);

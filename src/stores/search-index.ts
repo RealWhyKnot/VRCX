@@ -5,7 +5,7 @@ import { useFavoriteStore } from "./favorite";
 type FriendSource = {
   id: string;
   name?: string | undefined;
-  ref?: { $memo?: string; note?: string | null; currentAvatarThumbnailImageUrl?: string } | undefined;
+  ref?: { displayName?: string; $memo?: string; note?: string | null; currentAvatarThumbnailImageUrl?: string } | undefined;
 };
 
 type AssetSource = {
@@ -77,7 +77,7 @@ export const useSearchIndexStore = defineStore("SearchIndex", () => {
     if (!ctx?.id) return;
     const entry: FriendEntry = {
       id: ctx.id,
-      name: ctx.name ?? "",
+      name: firstNonEmpty(ctx.name, ctx.ref?.displayName),
       memo: ctx.ref?.$memo ?? "",
       note: ctx.ref?.note ?? "",
       imageUrl: ctx.ref?.currentAvatarThumbnailImageUrl ?? "",

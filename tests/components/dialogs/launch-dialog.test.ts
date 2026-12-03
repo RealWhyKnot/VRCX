@@ -36,6 +36,7 @@ vi.mock("../../../src/stores/launch", () => ({
     launchDialogData: mocks.launchDialogData,
     launchGame: vi.fn(),
     tryOpenInstanceInVrc: vi.fn(),
+    showLaunchOptions: vi.fn(),
   }),
 }));
 vi.mock("../../../src/stores/location", () => ({
@@ -135,6 +136,7 @@ vi.mock("lucide-vue-next", () => ({
   Copy: { template: "<i />" },
   Info: { template: "<i />" },
   MoreHorizontal: { template: "<i />" },
+  Settings: { template: "<i />" },
 }));
 
 import LaunchDialog from "../../../src/components/dialogs/LaunchDialog.vue";

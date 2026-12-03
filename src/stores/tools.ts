@@ -1,5 +1,5 @@
 import { defineStore } from "pinia";
-import { reactive, toRefs } from "vue";
+import { reactive, ref, toRefs } from "vue";
 
 const initialDialogState = () => ({
   groupCalendar: false,
@@ -14,6 +14,7 @@ const initialDialogState = () => ({
   moderationReports: false,
   purchaseHistory: false,
   creatorEarnings: false,
+  setAvatarTags: false,
   infoPush: false,
 });
 
@@ -26,6 +27,7 @@ function isToolDialogKey(dialogKey: string, dialogs: ToolDialogState): dialogKey
 
 export const useToolsStore = defineStore("Tools", () => {
   const dialogs = reactive(initialDialogState());
+  const setAvatarTagsAvatarId = ref("");
 
   function setDialogVisible(dialogKey: string, isVisible: boolean) {
     if (!isToolDialogKey(dialogKey, dialogs)) {
@@ -47,13 +49,27 @@ export const useToolsStore = defineStore("Tools", () => {
     Object.keys(dialogs).forEach((dialogKey) => {
       setDialogVisible(dialogKey, false);
     });
+    setAvatarTagsAvatarId.value = "";
+  }
+
+  function openSetAvatarTagsDialog(avatarId: string) {
+    setAvatarTagsAvatarId.value = avatarId;
+    openDialog("setAvatarTags");
+  }
+
+  function closeSetAvatarTagsDialog() {
+    closeDialog("setAvatarTags");
+    setAvatarTagsAvatarId.value = "";
   }
 
   return {
     ...toRefs(dialogs),
+    setAvatarTagsAvatarId,
     setDialogVisible,
     openDialog,
     closeDialog,
     closeAllDialogs,
+    openSetAvatarTagsDialog,
+    closeSetAvatarTagsDialog,
   };
 });

@@ -358,8 +358,8 @@ export const useInstanceStore = defineStore("Instance", () => {
       } else {
         L = parseLocation(instanceId);
         if (L.isRealInstance) {
-          instanceRequest
-            .getInstance({
+          queryRequest
+            .fetch("instance", {
               worldId: L.worldId,
               instanceId: L.instanceId,
             })

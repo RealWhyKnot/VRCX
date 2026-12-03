@@ -53,7 +53,7 @@
           </span>
         </div>
       </template>
-      <div :class="cn('flex items-center gap-0.5', !instance?.hasCapacityForYou ? 'text-red-500' : null)">
+      <div :class="cn('flex items-center gap-0.5', instance?.hasCapacityForYou === false ? 'text-red-500' : null)">
         <UsersRound class="h-4 w-4" />
         <span v-if="instanceLocation === locationStore.lastLocation.location"> {{ locationStore.lastLocation.playerList.size }}/{{ instance?.capacity }} </span>
 
@@ -235,21 +235,23 @@ const instanceLanguages = computed(() => {
   const baseOf = (code: string) => code.split("-")[0] ?? code;
   const uniqueBases = [...new Set(languages.map(baseOf))];
   const iso639ByBase = new Map(uniqueBases.map((base, i): [string, string | undefined] => [base, iso639[i]]));
-  const list: InstanceLanguageRow[] = languages.map((code) => {
-    const key = iso639ByBase.get(baseOf(code)) ?? code;
-    const region = code.split("-")[1];
-    const name = languageNameOf(key) ?? code;
-    return {
-      key: code,
-      flagKey: key,
-      name: region ? `${name} (${region.toUpperCase()})` : name,
-      percent: Math.round(Number(props.instance?.languageRatio?.[code] ?? 0) * 100),
-      isCreationLanguage: creationLanguages.has(key) || creationLanguages.has(code),
-    };
-  });
+  const list: InstanceLanguageRow[] = languages
+    .filter((code) => code !== "mul")
+    .map((code) => {
+      const key = iso639ByBase.get(baseOf(code)) ?? code;
+      const region = code.split("-")[1];
+      const name = languageNameOf(key) ?? code;
+      return {
+        key: code,
+        flagKey: key,
+        name: region ? `${name} (${region.toUpperCase()})` : name,
+        percent: Math.round(Number(props.instance?.languageRatio?.[code] ?? 0) * 100),
+        isCreationLanguage: creationLanguages.has(key) || creationLanguages.has(code),
+      };
+    });
   const listedKeys = new Set(list.flatMap((lang) => [lang.key, lang.flagKey]));
   for (const key of creationLanguages) {
-    if (listedKeys.has(key)) continue;
+    if (key === "mul" || listedKeys.has(key)) continue;
     list.push({
       key,
       flagKey: key,

@@ -21,6 +21,13 @@
         input-class="resize-none"
       />
 
+      <template v-if="lastLaunchArguments">
+        <div class="text-sm">
+          {{ t("dialog.launch_options.last_launch_arguments") }}
+        </div>
+        <div class="text-xs font-mono break-all select-text">{{ lastLaunchArguments }}</div>
+      </template>
+
       <template v-if="!isLinux">
         <div class="text-sm">
           {{ t("dialog.launch_options.path_override") }}
@@ -63,7 +70,7 @@ import DialogContent from "@/components/ui/dialog/DialogContent.vue";
 import DialogFooter from "@/components/ui/dialog/DialogFooter.vue";
 import DialogHeader from "@/components/ui/dialog/DialogHeader.vue";
 import DialogTitle from "@/components/ui/dialog/DialogTitle.vue";
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import Button from "@/components/ui/button/Button.vue";
 import InputGroupTextareaField from "@/components/ui/input-group/InputGroupTextareaField.vue";
 import { storeToRefs } from "pinia";
@@ -86,7 +93,15 @@ const launchOptionsDialog = ref({
   vrcLaunchPathOverride: "",
 });
 
+const lastLaunchArguments = ref("");
+
 const isLinux = computed(() => isLinuxHost());
+
+watch(isLaunchOptionsDialogVisible, async (isVisible) => {
+  if (isVisible) {
+    lastLaunchArguments.value = await window.AppApi.GetVRChatLaunchArguments().catch(() => "");
+  }
+});
 
 function init() {
   void configRepository

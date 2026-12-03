@@ -13,6 +13,10 @@
   <PurchaseHistoryDialog :is-purchase-history-dialog-visible="purchaseHistory" @close="closeDialog('purchaseHistory')" />
   <CreatorEarningsDialog :is-visible="creatorEarnings" @close="closeDialog('creatorEarnings')" />
   <InfoPushDialog :is-info-push-dialog-visible="infoPush" @close="closeDialog('infoPush')" />
+  <SetAvatarTagsDialog
+    :set-avatar-tags-dialog="{ visible: setAvatarTags, avatarId: setAvatarTagsAvatarId }"
+    @update:set-avatar-tags-dialog="closeSetAvatarTagsDialog"
+  />
 </template>
 
 <script setup lang="ts">
@@ -36,6 +40,7 @@ import InfoPushDialog from "../dialogs/InfoPushDialog.vue";
 import ModerationReportsDialog from "../dialogs/ModerationReportsDialog.vue";
 import PurchaseHistoryDialog from "../dialogs/PurchaseHistoryDialog.vue";
 import NoteExportDialog from "../dialogs/NoteExportDialog.vue";
+import SetAvatarTagsDialog from "../../../components/dialogs/AvatarDialog/SetAvatarTagsDialog.vue";
 
 const { friends } = storeToRefs(useFriendStore());
 const toolsStore = useToolsStore();
@@ -53,7 +58,9 @@ const {
   moderationReports,
   purchaseHistory,
   noteExport,
+  setAvatarTags,
+  setAvatarTagsAvatarId,
 } = storeToRefs(toolsStore);
 
-const { closeDialog } = toolsStore;
+const { closeDialog, closeSetAvatarTagsDialog } = toolsStore;
 </script>

@@ -111,7 +111,9 @@ const emit = defineEmits<{ "update:feedFiltersDialogMode": [value: string] }>();
 
 function saveSharedFeedFilters() {
   void configRepository.setString("sharedFeedFilters", JSON.stringify(sharedFeedFilters.value)).catch(logError);
-  void loadSharedFeed().catch(logError);
+  if (props.feedFiltersDialogMode === "wrist") {
+    void loadSharedFeed().catch(logError);
+  }
 }
 
 function resetNotyFeedFilters() {

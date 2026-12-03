@@ -7,7 +7,7 @@ import { evictMapCache } from "../shared/utils/cache-utils";
 import { isRealInstance } from "../shared/utils/instance";
 import { parseLocation } from "../shared/utils/location-parser";
 import { getUserMemo } from "./memo-coordinator";
-import { instanceRequest } from "../api/instance";
+import { queryRequest } from "../api/query-request";
 import { userRequest } from "../api/user";
 import { AppDebug } from "../services/app-config";
 import { database } from "../services/database";
@@ -217,8 +217,8 @@ export function applyUser(json: UserUpdate) {
     currentTravelers.delete(ref.id);
   }
   if (!instanceStore.cachedInstances.has(ref.$location.tag ?? "") && isRealInstance(ref.location)) {
-    void instanceRequest
-      .getInstance({
+    void queryRequest
+      .fetch("instance", {
         worldId: ref.$location.worldId ?? "",
         instanceId: ref.$location.instanceId ?? "",
       })

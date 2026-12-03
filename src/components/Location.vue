@@ -13,6 +13,7 @@
             </TooltipWrapper>
           </template>
           <template v-else>
+            <InstanceCategory :location="currentInstanceId()" />
             <RegionFlag v-if="region" :region="region" class="shrink-0" />
             <TooltipWrapper :content="tooltipContent" :disabled="tooltipDisabled" :delay-duration="300" side="top">
               <div
@@ -85,6 +86,7 @@ import { showGroupDialog } from "../coordinators/group-dialog-coordinator";
 import { showWorldDialog } from "../coordinators/world-coordinator";
 import { runNewInstanceSelfInviteFlow } from "../coordinators/invite-coordinator";
 import Spinner from "./ui/spinner/Spinner.vue";
+import InstanceCategory from "./InstanceCategory.vue";
 import RegionFlag from "./RegionFlag.vue";
 import WorldActionMenuItems from "./WorldActionMenuItems.vue";
 import { accessTypeLocaleKeyMap } from "../shared/constants/access-type";

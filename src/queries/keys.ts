@@ -81,6 +81,7 @@ export const queryKeys = Object.freeze({
   worldPersistData: (worldId: string) => ["world", worldId, "persistData"],
   mutualCounts: (userId: string) => ["user", userId, "mutualCounts"],
   visits: () => ["visits"],
+  instance: (worldId: string, instanceId: string) => ["instance", worldId, instanceId],
   instanceCount: () => ["instances", "count"],
   file: (fileId: string) => ["file", fileId],
   avatarStyles: () => ["avatar", "styles"],

@@ -169,6 +169,7 @@ import { useInviteChecks } from "../composables/use-invite-checks";
 import { useInstanceInfoState } from "../composables/use-instance-info-state";
 import { instanceRequest } from "../api/instance";
 import { miscRequest } from "../api/misc";
+import { queryRequest } from "../api/query-request";
 import InstanceAnnouncementDialog from "./dialogs/InstanceAnnouncementDialog.vue";
 import InstanceCalendarLinkDialog from "./dialogs/InstanceCalendarLinkDialog.vue";
 import InstanceInfoBadges from "./InstanceInfoBadges.vue";
@@ -302,7 +303,7 @@ const parseLastJoin = () => {
 };
 const refreshInstance = (location: string) => {
   const L = parseLocation(location);
-  return instanceRequest.getInstance({ worldId: L.worldId, instanceId: L.instanceId });
+  return queryRequest.fetch("instance.force", { worldId: L.worldId, instanceId: L.instanceId });
 };
 
 const closeInstance = (location: string) => {

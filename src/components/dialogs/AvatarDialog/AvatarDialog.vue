@@ -34,7 +34,6 @@
         </TabsUnderline>
       </div>
       <template v-if="avatarDialog.visible">
-        <SetAvatarTagsDialog v-model:set-avatar-tags-dialog="setAvatarTagsDialog" />
         <SetAvatarStylesDialog v-model:set-avatar-styles-dialog="setAvatarStylesDialog" />
         <input id="AvatarImageUploadButton" type="file" accept="image/*" class="hidden" @change="onFileChangeAvatarImage" />
         <ImageCropDialog
@@ -53,6 +52,7 @@
 import { computed, ref, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { useI18n } from "vue-i18n";
+import { useRouter } from "vue-router";
 import { toast } from "vue-sonner";
 import DialogDescription from "@/components/ui/dialog/DialogDescription.vue";
 import DialogHeader from "@/components/ui/dialog/DialogHeader.vue";
@@ -63,12 +63,12 @@ import ImageCropDialog from "../ImageCropDialog.vue";
 import AvatarDialogSidebar from "./AvatarDialogSidebar.vue";
 import AvatarDialogInfoPanel from "./AvatarDialogInfoPanel.vue";
 import SetAvatarStylesDialog from "./SetAvatarStylesDialog.vue";
-import SetAvatarTagsDialog from "./SetAvatarTagsDialog.vue";
 import { useAvatarDialogCommands } from "./use-avatar-dialog-commands";
 import { useAvatarSetDialogs } from "./use-avatar-set-dialogs";
 import { useAvatarStore } from "../../../stores/avatar";
 import { useFavoriteStore } from "../../../stores/favorite";
 import { useModalStore } from "../../../stores/modal";
+import { useToolsStore } from "../../../stores/tools";
 import { useUiStore } from "../../../stores/ui";
 import { useUserStore } from "../../../stores/user";
 import { logError } from "../../../stores/vrcx-messages";
@@ -84,7 +84,9 @@ const { avatarDialog } = storeToRefs(avatarStore);
 const { applyAvatarModeration } = avatarStore;
 const { showFavoriteDialog } = useFavoriteStore();
 const modalStore = useModalStore();
+const toolsStore = useToolsStore();
 const uiStore = useUiStore();
+const router = useRouter();
 
 const { t } = useI18n();
 
@@ -106,11 +108,7 @@ const { cropDialogOpen, cropDialogFile, avatarDialogCommand, onFileChangeAvatarI
   }
 );
 
-const { setAvatarTagsDialog, setAvatarStylesDialog, showSetAvatarTagsDialog, showSetAvatarStylesDialog } = useAvatarSetDialogs(
-  avatarDialog,
-  currentUser,
-  cachedAvatars
-);
+const { setAvatarStylesDialog, showSetAvatarStylesDialog } = useAvatarSetDialogs(avatarDialog);
 
 const treeData = ref<Record<string, unknown>>({});
 const memo = ref("");
@@ -154,7 +152,6 @@ function avatarDialogTabClick(tabName: string) {
 }
 
 function handleDialogOpen() {
-  setAvatarTagsDialog.value.visible = false;
   avatarDialog.value.timeSpent = 0;
   memo.value = "";
   treeData.value = {};
@@ -188,6 +185,12 @@ function getAvatarMemo() {
       }
     })
     .catch(logError);
+}
+
+function showSetAvatarTagsDialog(avatarId: string) {
+  uiStore.closeMainDialog();
+  void router.push({ name: "tools" }).catch(logError);
+  toolsStore.openSetAvatarTagsDialog(avatarId);
 }
 
 registerCallbacks({

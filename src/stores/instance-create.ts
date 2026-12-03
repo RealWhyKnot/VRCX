@@ -5,6 +5,7 @@ import type { CreateInstanceDialogOptions } from "./instance-types";
 import { parseLocation } from "../shared/utils/location-parser";
 import { hasGroupPermission } from "../shared/utils/group";
 import { instanceRequest } from "../api/instance";
+import { queryRequest } from "../api/query-request";
 import { configRepository } from "../services/config";
 import { groupAccessTypeOf } from "./instance-value-parsers";
 import type { useUserStore } from "./user";
@@ -22,7 +23,7 @@ export function createInstanceCreate(deps: CreateInstanceCreateDeps) {
     const L = parseLocation(location);
     if (L.isRealInstance && L.worldId && L.instanceId) {
       try {
-        const args = await instanceRequest.getInstance({
+        const args = await queryRequest.fetch("instance", {
           worldId: L.worldId,
           instanceId: L.instanceId,
         });
@@ -98,14 +99,12 @@ export function createInstanceCreate(deps: CreateInstanceCreateDeps) {
       if (D.groupAccessType === "members") {
         params.roleIds = D.roleIds;
       }
+      if (D.ageGate && hasGroupPermission(D.groupRef, "group-instance-age-gated-create")) {
+        params.ageGate = true;
+      }
     }
     if (D.minimumAvatarPerformance) {
       params.minimumAvatarPerformance = D.minimumAvatarPerformance;
-    }
-    const canAgeGate =
-      type === "group" ? hasGroupPermission(D.groupRef, "group-instance-age-gated-create") : userStore.currentUser.ageVerificationStatus === "18+";
-    if (D.ageGate && canAgeGate) {
-      params.ageGate = true;
     }
     if (D.displayName) {
       params.displayName = D.displayName;

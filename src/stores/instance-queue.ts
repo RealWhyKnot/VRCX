@@ -4,7 +4,7 @@ import type { useI18n } from "vue-i18n";
 import { displayLocation, parseLocation } from "../shared/utils/location-parser";
 import { getGroupName } from "../shared/utils/group";
 import { getWorldName } from "../shared/utils/world";
-import { instanceRequest } from "../api/instance";
+import { queryRequest } from "../api/query-request";
 import { logFailure } from "./log-failure";
 import type { useNotificationsSettingsStore } from "./settings/notifications";
 import type { useNotificationStore } from "./notification";
@@ -105,8 +105,8 @@ export function createInstanceQueue(deps: CreateInstanceQueueDeps) {
     if (!queuedInstances.has(instanceId)) {
       const L = parseLocation(instanceId);
       if (L.isRealInstance) {
-        instanceRequest
-          .getInstance({
+        queryRequest
+          .fetch("instance.force", {
             worldId: L.worldId,
             instanceId: L.instanceId,
           })

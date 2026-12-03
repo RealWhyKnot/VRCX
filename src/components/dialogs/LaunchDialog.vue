@@ -63,6 +63,11 @@
         </Field>
       </FieldGroup>
       <DialogFooter>
+        <TooltipWrapper side="top" :content="t('dialog.launch.launch_options')">
+          <Button class="mr-auto" size="icon" variant="outline" :aria-label="t('dialog.launch.launch_options')" @click="showLaunchOptions">
+            <Settings class="size-4" />
+          </Button>
+        </TooltipWrapper>
         <Button class="mr-1.5" variant="outline" :disabled="!checkCanInvite(launchDialog.location)" @click="showInviteDialog(launchDialog.location)">
           {{ t("dialog.launch.invite") }}
         </Button>
@@ -123,7 +128,7 @@ import FieldContent from "@/components/ui/field/FieldContent.vue";
 import FieldGroup from "@/components/ui/field/FieldGroup.vue";
 import FieldLabel from "@/components/ui/field/FieldLabel.vue";
 import { computed, onBeforeUnmount, ref, watch } from "vue";
-import { Copy, Info, MoreHorizontal } from "lucide-vue-next";
+import { Copy, Info, MoreHorizontal, Settings } from "lucide-vue-next";
 import Button from "@/components/ui/button/Button.vue";
 import ButtonGroup from "@/components/ui/button-group/ButtonGroup.vue";
 import InputGroupField from "@/components/ui/input-group/InputGroupField.vue";
@@ -154,7 +159,7 @@ const modalStore = useModalStore();
 
 const { friends } = storeToRefs(useFriendStore());
 const { lastLocation } = storeToRefs(useLocationStore());
-const { launchGame, tryOpenInstanceInVrc } = useLaunchStore();
+const { launchGame, tryOpenInstanceInVrc, showLaunchOptions } = useLaunchStore();
 const { launchDialogData } = storeToRefs(useLaunchStore());
 
 const { canOpenInstanceInGame } = storeToRefs(useInviteStore());

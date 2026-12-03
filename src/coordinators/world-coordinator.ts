@@ -10,7 +10,6 @@ import { getBundleDateSize } from "./cache-coordinator";
 import { parseLocation } from "../shared/utils/location-parser";
 import { sanitizeEntityJson } from "../shared/utils/entity-transforms";
 import { getWorldMemo } from "./memo-coordinator";
-import { instanceRequest } from "../api/instance";
 import { queryRequest } from "../api/query-request";
 import { worldRequest } from "../api/world";
 import { database } from "../services/database";
@@ -65,8 +64,8 @@ export function showWorldDialog(tag: string, shortName: string | null = null, op
     return;
   }
   if (L.instanceId) {
-    instanceRequest
-      .getInstance({
+    queryRequest
+      .fetch(isForceRefresh ? "instance.force" : "instance", {
         worldId: L.worldId,
         instanceId: L.instanceId,
       })

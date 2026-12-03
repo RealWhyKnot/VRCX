@@ -2,7 +2,7 @@ import type { GroupDialogView, GroupInstanceInput, InstanceRoom, RoomLocation, W
 import { compareByDisplayName, compareById, compareByLocationAt } from "../shared/utils/compare";
 import { debounce } from "../shared/utils/common";
 import { parseLocation } from "../shared/utils/location-parser";
-import { instanceRequest } from "../api/instance";
+import { queryRequest } from "../api/query-request";
 import { userRequest } from "../api/user";
 import { isSlimInstance } from "./instance-type-guards";
 import { newEmptyRoom, userCountOf } from "./instance-room-records";
@@ -28,7 +28,7 @@ export type CreateInstanceDialogApplyDeps = {
 
 export function createInstanceDialogApply(deps: CreateInstanceDialogApplyDeps) {
   const { locationStore, worldStore, appearanceSettingsStore, groupStore, userStore, cachedInstances, cachedUserOf, friendRefs } = deps;
-  const refreshStaleInstance = createStaleInstanceRefresher((params) => instanceRequest.getInstance(params));
+  const refreshStaleInstance = createStaleInstanceRefresher((params) => queryRequest.fetch("instance.force", params));
 
   function applyWorldDialogInstances() {
     debounce(applyWorldDialogInstancesDebounced, 100)();
