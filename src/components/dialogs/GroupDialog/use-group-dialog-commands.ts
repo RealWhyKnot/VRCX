@@ -15,6 +15,7 @@ type CommandEntry =
 
 type GroupDialogCommandsDeps = {
   t: (key: string) => string;
+  toast: { success: (message: string) => void };
   modalStore: { confirm: (options: ConfirmOptions) => Promise<{ ok: boolean }> };
   currentUser: Ref<{ id: string }>;
   showGroupDialog: (groupId: string, options?: { forceRefresh?: boolean }) => void;
@@ -31,12 +32,14 @@ type GroupDialogCommandsDeps = {
   groupRequest: {
     blockGroup: (params: { groupId: string }) => Promise<{ params: { groupId: string } }>;
     unblockGroup: (params: { groupId: string; userId: string }) => Promise<{ params: { groupId: string } }>;
+    cancelGroupTransfer: (params: { groupId: string }) => Promise<{ params: { groupId: string } }>;
   };
 };
 
 export function useGroupDialogCommands(groupDialog: Ref<Pick<GroupDialogState, "visible" | "id" | "ref">>, deps: GroupDialogCommandsDeps) {
   const {
     t,
+    toast,
     modalStore,
     currentUser,
     showGroupDialog,
@@ -144,6 +147,20 @@ export function useGroupDialogCommands(groupDialog: Ref<Pick<GroupDialogState, "
               if (groupDialog.value.visible && groupDialog.value.id === args.params.groupId) {
                 showGroupDialog(args.params.groupId);
               }
+            })
+            .catch(console.error);
+        },
+      },
+      "Cancel Group Transfer": {
+        confirm: () => ({
+          title: t("confirm.title"),
+          description: t("confirm.cancel_group_transfer"),
+        }),
+        handler: (id) => {
+          groupRequest
+            .cancelGroupTransfer({ groupId: id })
+            .then(() => {
+              toast.success(t("message.group.transfer_cancelled"));
             })
             .catch(console.error);
         },

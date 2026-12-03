@@ -42,6 +42,9 @@
       </div>
 
       <DialogFooter>
+        <Button variant="outline" :disabled="!canViewGroupHistory" @click="showGroupHistory">
+          {{ t("dialog.group_member_moderation.group_history") }}
+        </Button>
         <Button
           :disabled="!moderateGroupDialog.userId || !moderateGroupDialog.groupId"
           @click="
@@ -67,7 +70,7 @@ import Button from "@/components/ui/button/Button.vue";
 import { storeToRefs } from "pinia";
 import { useI18n } from "vue-i18n";
 
-import { hasGroupModerationPermission } from "../../shared/utils/group";
+import { hasGroupModerationPermission, hasGroupPermission } from "../../shared/utils/group";
 import { useUserDisplay } from "../../composables/use-user-display";
 import VirtualCombobox from "../ui/virtual-combobox/VirtualCombobox.vue";
 import { queryRequest } from "../../api/query-request";
@@ -98,6 +101,20 @@ const groupPickerGroups = computed(() => [
 const groupIconUrls = computed(
   () => new Map(groupsWithModerationPermission.value.map((group): [string, string | undefined] => [group.id ?? "", group.iconUrl ?? undefined]))
 );
+
+const canViewGroupHistory = computed(() => {
+  const D = moderateGroupDialog.value;
+  return Boolean(D.userId) && hasGroupPermission(currentUserGroups.value.get(D.groupId), "group-audit-view");
+});
+
+function showGroupHistory() {
+  const D = moderateGroupDialog.value;
+  showGroupMemberModerationDialog(D.groupId, "", "", {
+    id: D.userId,
+    displayName: D.userObject.displayName ?? D.userId,
+  });
+  D.visible = false;
+}
 
 function setGroupId(selectedGroupId: unknown) {
   moderateGroupDialog.value.groupId = typeof selectedGroupId === "string" ? selectedGroupId : "";

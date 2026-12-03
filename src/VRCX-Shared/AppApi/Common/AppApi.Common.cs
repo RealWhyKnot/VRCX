@@ -166,7 +166,77 @@ partial class AppApi
         AutoAppLaunchManager.Instance.RunProcessOnce = runProcessOnce;
     }
 
-    public virtual string? GetFileBase64(string path) => File.Exists(path) ? Convert.ToBase64String(File.ReadAllBytes(path)) : null;
+    private const long MaxScreenshotFileSize = 10_000_000;
+    private const long MaxAudioFileSize = 50_000_000;
+
+    private static readonly byte[] PngSignature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+    private static readonly byte[] WebmSignature = [0x1A, 0x45, 0xDF, 0xA3];
+
+    private static readonly Dictionary<string, Func<byte[], bool>> AudioSignatures =
+        new(StringComparer.OrdinalIgnoreCase)
+        {
+            { ".mp3", IsMp3 },
+            { ".wav", b => HasBytes(b, 0, "RIFF"u8) && HasBytes(b, 8, "WAVE"u8) },
+            { ".ogg", IsOgg },
+            { ".oga", IsOgg },
+            { ".opus", IsOgg },
+            { ".flac", b => HasBytes(b, 0, "fLaC"u8) },
+            { ".m4a", IsMp4 },
+            { ".mp4", IsMp4 },
+            { ".aac", b => IsAdts(b) || IsMp4(b) },
+            { ".webm", IsWebm },
+            { ".weba", IsWebm },
+        };
+
+    private static bool HasBytes(byte[] bytes, int offset, ReadOnlySpan<byte> expected) =>
+        bytes.Length >= offset + expected.Length &&
+        bytes.AsSpan(offset, expected.Length).SequenceEqual(expected);
+
+    private static bool IsAdts(byte[] b) => b.Length >= 2 && b[0] == 0xFF && (b[1] & 0xF6) == 0xF0;
+    private static bool IsMp3(byte[] b) => HasBytes(b, 0, "ID3"u8) || (b.Length >= 2 && b[0] == 0xFF && (b[1] & 0xE0) == 0xE0);
+    private static bool IsOgg(byte[] b) => HasBytes(b, 0, "OggS"u8);
+    private static bool IsMp4(byte[] b) => HasBytes(b, 4, "ftyp"u8);
+    private static bool IsWebm(byte[] b) => HasBytes(b, 0, WebmSignature);
+
+    private static byte[]? ReadValidatedFile(string path, long maxSize, Func<string, Func<byte[], bool>?> getValidator)
+    {
+        if (string.IsNullOrEmpty(path))
+        {
+            return null;
+        }
+
+        string fullPath = Path.GetFullPath(path);
+        Func<byte[], bool>? validator = getValidator(Path.GetExtension(fullPath));
+        if (validator is null)
+        {
+            return null;
+        }
+
+        var fileInfo = new FileInfo(fullPath);
+        if (!fileInfo.Exists || fileInfo.Length > maxSize)
+        {
+            return null;
+        }
+
+        byte[] bytes = File.ReadAllBytes(fullPath);
+        return validator(bytes) ? bytes : null;
+    }
+
+    public virtual string? GetScreenshotBase64(string path)
+    {
+        byte[]? bytes = ReadValidatedFile(path, MaxScreenshotFileSize, static ext =>
+            ext.Equals(".png", StringComparison.OrdinalIgnoreCase) ? static b => HasBytes(b, 0, PngSignature) : null);
+
+        return bytes is null ? null : Convert.ToBase64String(bytes);
+    }
+
+    public virtual string? GetAudioBase64(string path)
+    {
+        byte[]? bytes = ReadValidatedFile(path, MaxAudioFileSize, static ext =>
+            AudioSignatures.GetValueOrDefault(ext));
+
+        return bytes is null ? null : Convert.ToBase64String(bytes);
+    }
 
     public virtual Task<bool> TryOpenInstanceInVrcAsync(string launchLink, CancellationToken cancellationToken = default) => VRCIPC.SendAsync(launchLink, cancellationToken);
 

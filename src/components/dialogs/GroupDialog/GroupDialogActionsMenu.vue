@@ -70,6 +70,13 @@
           <ArrowRightLeft class="size-4" />
           {{ t("dialog.group.actions.transfer") }}
         </DropdownMenuItem>
+        <DropdownMenuItem
+          v-if="groupDialog.ref.ownerId === currentUser.id && groupDialog.ref.transferTargetId"
+          @click="groupDialogCommand('Cancel Group Transfer')"
+        >
+          <X class="size-4" />
+          {{ t("dialog.group.actions.cancel_transfer") }}
+        </DropdownMenuItem>
       </template>
 
       <template v-if="groupDialog.inGroup">
@@ -164,6 +171,7 @@ import {
   ShieldCheck,
   Ticket,
   Trash2,
+  X,
   XCircle,
 } from "lucide-vue-next";
 import { storeToRefs } from "pinia";

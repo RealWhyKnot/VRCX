@@ -134,6 +134,20 @@ export const groupManagementRequest = {
     });
   },
 
+  cancelGroupTransfer(params: { groupId: string }): Promise<{ json: Json<Success> | undefined; params: { groupId: string } }> {
+    return requestAck<Json<Success>>(`groups/${params.groupId}/transfer`, {
+      method: "DELETE",
+    }).then((json) => {
+      const args = {
+        json,
+        params,
+      };
+      applyGroup({ id: params.groupId, transferTargetId: null });
+      refetchActiveGroupScope(params.groupId);
+      return args;
+    });
+  },
+
   deleteGroup(
     params: { groupId: string } & DeleteGroup["query"]
   ): Promise<{ json: Json<Success> | undefined; params: { groupId: string } & DeleteGroup["query"] }> {

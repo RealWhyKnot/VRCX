@@ -2,6 +2,7 @@
   <GroupCalendarDialog :visible="groupCalendar" @close="closeDialog('groupCalendar')" />
   <BlockedGroupsDialog :is-blocked-groups-dialog-visible="blockedGroups" @close="closeDialog('blockedGroups')" />
   <GroupInvitesDialog :is-group-invites-dialog-visible="groupInvites" @close="closeDialog('groupInvites')" />
+  <GroupModerationDialog :visible="groupModeration" @close="closeDialog('groupModeration')" />
   <NoteExportDialog :is-note-export-dialog-visible="noteExport" @close="closeDialog('noteExport')" />
   <ExportDiscordNamesDialog v-model:discord-names-dialog-visible="exportDiscordNames" :friends="friends" />
   <ExportFriendsListDialog v-model:is-export-friends-list-dialog-visible="exportFriendsList" :friends="friends" />
@@ -36,6 +37,7 @@ import ExportDiscordNamesDialog from "../dialogs/ExportDiscordNamesDialog.vue";
 import ExportFriendsListDialog from "../dialogs/ExportFriendsListDialog.vue";
 import GroupCalendarDialog from "../dialogs/GroupCalendarDialog.vue";
 import GroupInvitesDialog from "../dialogs/GroupInvitesDialog.vue";
+import GroupModerationDialog from "../dialogs/GroupModerationDialog.vue";
 import InfoPushDialog from "../dialogs/InfoPushDialog.vue";
 import ModerationReportsDialog from "../dialogs/ModerationReportsDialog.vue";
 import PurchaseHistoryDialog from "../dialogs/PurchaseHistoryDialog.vue";
@@ -54,6 +56,7 @@ const {
   exportFriendsList,
   groupCalendar,
   groupInvites,
+  groupModeration,
   infoPush,
   moderationReports,
   purchaseHistory,

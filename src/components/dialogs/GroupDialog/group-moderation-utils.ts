@@ -1,5 +1,7 @@
 import type { GroupSearchSort } from "vrchat";
 
+export const AUDIT_LOG_MAX_DAYS = 182;
+
 type RoleLike = { id?: string | undefined; name?: string | undefined };
 
 export function toGroupSearchSort(value: string): GroupSearchSort {

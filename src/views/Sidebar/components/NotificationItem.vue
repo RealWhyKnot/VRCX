@@ -118,6 +118,17 @@
               </TooltipWrapper>
             </template>
 
+            <TooltipWrapper v-if="notification.type === 'group.joinRequest' && groupId" side="top" :content="t('view.notification.actions.open_moderation')">
+              <button
+                type="button"
+                class="inline-flex size-6 items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer"
+                :ariaLabel="t('view.notification.actions.open_moderation')"
+                @click.stop="showGroupMemberModerationDialog(groupId, '', 'join')"
+              >
+                <ShieldUser class="size-3" />
+              </button>
+            </TooltipWrapper>
+
             <TooltipWrapper v-if="canDeleteLog" side="top" :content="t('view.notification.actions.delete_log')">
               <button
                 type="button"
@@ -206,7 +217,7 @@
 
 <script setup lang="ts">
 import BadgeEventLabel from "@/components/history/BadgeEventLabel.vue";
-import { Ban, Bell, BellOff, CalendarDays, Check, Link, Mail, MessageCircle, Reply, Send, Tag, Trash2, UserPlus, Users, X } from "lucide-vue-next";
+import { Ban, Bell, BellOff, CalendarDays, Check, Link, Mail, MessageCircle, Reply, Send, ShieldUser, Tag, Trash2, UserPlus, Users, X } from "lucide-vue-next";
 import Item from "@/components/ui/item/Item.vue";
 import ItemContent from "@/components/ui/item/ItemContent.vue";
 import ItemDescription from "@/components/ui/item/ItemDescription.vue";
@@ -235,7 +246,7 @@ import { useUserStore } from "../../../stores/user";
 import type { NotificationEntry } from "../../../stores/notification/types";
 import { getNotificationMessage, hasNamedNotification, notificationName } from "@/shared/utils/notification-message";
 import { isInviteReply } from "../../../stores/notification/invite-reply-history";
-import { showGroupDialog } from "../../../coordinators/group-dialog-coordinator";
+import { showGroupDialog, showGroupMemberModerationDialog } from "../../../coordinators/group-dialog-coordinator";
 import { showUserDialog } from "../../../coordinators/user-coordinator";
 import { useInviteChecks } from "../../../composables/use-invite-checks";
 import { useUserDisplay } from "../../../composables/use-user-display";
@@ -314,6 +325,12 @@ const responses = computed<NotificationResponseItem[]>(() => {
 });
 
 const groupInviter = computed(() => (props.notification.type === "group.invite" ? notificationName(props.notification, "managerUserDisplayName") : undefined));
+
+const groupId = computed(() => {
+  const n = props.notification;
+  const userId = typeof n.senderUserId === "string" ? n.senderUserId : "";
+  return userId.startsWith("grp_") ? userId : firstText(textAt(n.data, "groupId"), textAt(n.details, "groupId"));
+});
 
 const senderName = computed(() => {
   const n = props.notification;
@@ -519,9 +536,8 @@ function openSender() {
   const userId = typeof n.senderUserId === "string" ? n.senderUserId : "";
 
   if (userId.startsWith("grp_") || n.type.startsWith("group.") || n.type === "groupChange") {
-    const groupId = userId.startsWith("grp_") ? userId : firstText(textAt(n.data, "groupId"), textAt(n.details, "groupId"));
-    if (groupId) {
-      showGroupDialog(groupId);
+    if (groupId.value) {
+      showGroupDialog(groupId.value);
       return;
     }
   }

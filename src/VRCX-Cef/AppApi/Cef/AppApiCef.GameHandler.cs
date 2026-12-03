@@ -134,6 +134,11 @@ internal partial class AppApiCef
 
     public override bool StartGameFromPath(string path, string arguments)
     {
+        if (IsNetworkPath(path))
+        {
+            return false;
+        }
+
         if (!path.EndsWith(".exe", StringComparison.Ordinal))
         {
             path = Path.Join(path, "launch.exe");
@@ -152,6 +157,25 @@ internal partial class AppApiCef
             Arguments = arguments,
         })?.Dispose();
         return true;
+    }
+
+    private static bool IsNetworkPath(string path)
+    {
+        if (string.IsNullOrEmpty(path))
+        {
+            return false;
+        }
+
+        try
+        {
+            path = Path.GetFullPath(path);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException or System.Security.SecurityException)
+        {
+            return true;
+        }
+
+        return path.StartsWith(@"\\", StringComparison.Ordinal) || path.StartsWith("//", StringComparison.Ordinal);
     }
 
     [GeneratedRegex("^\"(?<path>.+?)\\\\steam.exe\"", RegexOptions.ExplicitCapture, 2000)]

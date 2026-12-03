@@ -4,8 +4,42 @@
       <template #description>
         <span :class="{ 'text-destructive': currentUser.status === 'busy' }">{{ t("view.settings.notifications.notifications.busy_warning") }}</span>
       </template>
-      <SettingsItem :label="t('view.settings.notifications.notifications.notification_filter')">
+      <SettingsItem
+        :label="t('view.settings.notifications.notifications.notification_filter')"
+        :description="t('view.settings.notifications.notifications.notification_filter_description')"
+      >
         <Button size="sm" variant="outline" @click="showNotyFeedFiltersDialog">{{ t("view.settings.notifications.notifications.notification_filter") }}</Button>
+      </SettingsItem>
+
+      <SettingsItem
+        :label="t('view.settings.notifications.notifications.notification_alarm')"
+        :description="t('view.settings.notifications.notifications.notification_alarm_description')"
+      >
+        <Button size="sm" variant="outline" @click="showAlarmFeedFiltersDialog">{{ t("view.settings.notifications.notifications.notification_alarm") }}</Button>
+      </SettingsItem>
+
+      <SettingsItem
+        :label="t('view.settings.notifications.notifications.notification_alarm_sound')"
+        :description="notificationAlarmSound.split(/[\\/]/).pop() || t('view.settings.notifications.notifications.notification_alarm_sound_default')"
+      >
+        <Button size="sm" variant="outline" @click="browseNotificationAlarmSound">{{
+          t("view.settings.notifications.notifications.notification_alarm_sound_browse")
+        }}</Button>
+        <Button v-if="notificationAlarmSound" size="sm" variant="outline" @click="clearNotificationAlarmSound">{{
+          t("view.settings.notifications.notifications.notification_alarm_sound_reset")
+        }}</Button>
+        <Button v-if="isNotificationAlarmPlaying" size="sm" variant="outline" @click="stopNotificationAlarm"
+          ><Square />{{ t("view.settings.notifications.notifications.notification_alarm_sound_stop") }}</Button
+        >
+        <Button v-else size="sm" variant="outline" @click="playNotificationAlarm"
+          ><Play />{{ t("view.settings.notifications.notifications.notification_alarm_sound_preview") }}</Button
+        >
+      </SettingsItem>
+
+      <SettingsItem :label="t('view.settings.notifications.notifications.notification_alarm_volume')">
+        <div class="w-75 max-w-full pt-1">
+          <Slider v-model="notificationAlarmVolumeValue" :min="0" :max="100" />
+        </div>
       </SettingsItem>
 
       <SettingsItem :label="t('view.settings.notifications.notifications.test_notification')">
@@ -62,14 +96,6 @@
           :model-value="afkDesktopToast"
           :aria-label="t('view.settings.notifications.notifications.desktop_notifications.desktop_notification_while_afk')"
           @update:model-value="setAfkDesktopToast"
-        />
-      </SettingsItem>
-
-      <SettingsItem :label="t('view.settings.notifications.notifications.desktop_notifications.queue_ready_alarm')" toggle>
-        <Switch
-          :model-value="queueReadyAlarm"
-          :aria-label="t('view.settings.notifications.notifications.desktop_notifications.queue_ready_alarm')"
-          @update:model-value="setQueueReadyAlarm"
         />
       </SettingsItem>
     </SettingsGroup>
@@ -145,11 +171,12 @@ import SelectGroup from "@/components/ui/select/SelectGroup.vue";
 import SelectItem from "@/components/ui/select/SelectItem.vue";
 import SelectTrigger from "@/components/ui/select/SelectTrigger.vue";
 import SelectValue from "@/components/ui/select/SelectValue.vue";
+import Slider from "@/components/ui/slider/Slider.vue";
 import Switch from "@/components/ui/switch/Switch.vue";
 import { computed, ref } from "vue";
 import Button from "@/components/ui/button/Button.vue";
 import InputGroupTextareaField from "@/components/ui/input-group/InputGroupTextareaField.vue";
-import { Play } from "lucide-vue-next";
+import { Play, Square } from "lucide-vue-next";
 import { storeToRefs } from "pinia";
 import { useI18n } from "vue-i18n";
 
@@ -169,7 +196,9 @@ const notificationsSettingsStore = useNotificationsSettingsStore();
 const {
   desktopToast,
   afkDesktopToast,
-  queueReadyAlarm,
+  notificationAlarmSound,
+  notificationAlarmVolume,
+  isNotificationAlarmPlaying,
   notificationTTS,
   notificationTTSNickName,
   inventoryBundleNotifications,
@@ -182,7 +211,11 @@ const {
 const {
   setDesktopToast,
   setAfkDesktopToast,
-  setQueueReadyAlarm,
+  browseNotificationAlarmSound,
+  clearNotificationAlarmSound,
+  playNotificationAlarm,
+  stopNotificationAlarm,
+  setNotificationAlarmVolume,
   setNotificationTTSNickName,
   setInventoryBundleNotifications,
   setFreeStoreItemNotifications,
@@ -197,6 +230,16 @@ const { currentUser } = storeToRefs(useUserStore());
 const { testNotification } = useNotificationStore();
 
 const feedFiltersDialogMode = ref("");
+
+const notificationAlarmVolumeValue = computed({
+  get: () => [notificationAlarmVolume.value],
+  set: (value) => {
+    const next = value[0];
+    if (typeof next === "number") {
+      setNotificationAlarmVolume(next);
+    }
+  },
+});
 
 const ttsVoiceIndex = computed({
   get: () => {
@@ -231,5 +274,9 @@ function handleTTSVoiceIndexChange(value: unknown) {
 
 function showNotyFeedFiltersDialog() {
   feedFiltersDialogMode.value = "noty";
+}
+
+function showAlarmFeedFiltersDialog() {
+  feedFiltersDialogMode.value = "alarm";
 }
 </script>

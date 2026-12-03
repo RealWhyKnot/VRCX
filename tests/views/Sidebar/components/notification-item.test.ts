@@ -46,6 +46,7 @@ const mocks = vi.hoisted(() => ({
   },
   showUserDialog: vi.fn<(userId: string) => void>(),
   showGroupDialog: vi.fn<(groupId: string) => void>(),
+  showGroupMemberModerationDialog: vi.fn<(groupId: string, userId?: string, inviteTab?: string) => void>(),
 }));
 
 vi.mock("pinia", async (importOriginal) => {
@@ -84,6 +85,7 @@ vi.mock("../../../../src/coordinators/user-coordinator", () => ({
 
 vi.mock("../../../../src/coordinators/group-dialog-coordinator", () => ({
   showGroupDialog: mocks.showGroupDialog,
+  showGroupMemberModerationDialog: mocks.showGroupMemberModerationDialog,
 }));
 
 vi.mock("../../../../src/shared/utils/invite", () => ({
@@ -192,6 +194,7 @@ vi.mock("lucide-vue-next", () => {
     MessageCircle: icon("MessageCircle"),
     Reply: icon("Reply"),
     Send: icon("Send"),
+    ShieldUser: icon("ShieldUser"),
     Tag: icon("Tag"),
     Trash2: icon("Trash2"),
     UserPlus: icon("UserPlus"),
@@ -229,6 +232,7 @@ describe("NotificationItem.vue", () => {
     mocks.showUserDialog.mockReset();
     mocks.userStore.showSendBoopDialog.mockReset();
     mocks.showGroupDialog.mockReset();
+    mocks.showGroupMemberModerationDialog.mockReset();
     mocks.userStore.cachedUsers = new Map<string, unknown>();
     mocks.friendStore.friends = new Map<string, unknown>();
     mocks.instanceStore.cachedInstances = new Map<string, unknown>();
@@ -294,6 +298,28 @@ describe("NotificationItem.vue", () => {
 
     await wrapper.get('[data-icon="Link"]').trigger("click");
     expect(mocks.notificationStore.openNotificationLink).toHaveBeenCalledWith("group:grp_123");
+  });
+
+  test("join request opens group moderation on the join tab", async () => {
+    const wrapper = mount(NotificationItem, {
+      props: {
+        notification: makeNotification({ type: "group.joinRequest", details: { groupId: "grp_123" } }),
+      },
+    });
+
+    await wrapper.get('[data-icon="ShieldUser"]').trigger("click");
+    expect(mocks.showGroupMemberModerationDialog).toHaveBeenCalledWith("grp_123", "", "join");
+    expect(mocks.showUserDialog).not.toHaveBeenCalled();
+  });
+
+  test("join request without a group id hides the moderation button", () => {
+    const wrapper = mount(NotificationItem, {
+      props: {
+        notification: makeNotification({ type: "group.joinRequest" }),
+      },
+    });
+
+    expect(wrapper.find('[data-icon="ShieldUser"]').exists()).toBe(false);
   });
 
   test("unmount queues mark-as-seen for unseen notification", () => {

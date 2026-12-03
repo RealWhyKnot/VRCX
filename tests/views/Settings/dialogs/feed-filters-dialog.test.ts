@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mount } from "@vue/test-utils";
 
 type FeedFilterSettings = { status: string };
-type SharedFeedFilters = { noty: FeedFilterSettings; wrist: FeedFilterSettings };
+type SharedFeedFilters = { noty: FeedFilterSettings; wrist: FeedFilterSettings; alarm: FeedFilterSettings };
 
 const mocks = vi.hoisted(() => {
   const sharedFeedFilters: { __v_isRef: true; value: SharedFeedFilters } = {
@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => {
     value: {
       noty: { status: "all" },
       wrist: { status: "none" },
+      alarm: { status: "none" },
     },
   };
   const photonLoggingEnabled: { __v_isRef: true; value: boolean } = { __v_isRef: true, value: false };
@@ -70,6 +71,7 @@ vi.mock("../../../../src/shared/constants/feed-filters", () => ({
   sharedFeedFiltersDefaults: {
     noty: { status: "default-noty" },
     wrist: { status: "default-wrist" },
+    alarm: { status: "default-alarm" },
   },
 }));
 
@@ -121,6 +123,7 @@ describe("FeedFiltersDialog.vue", () => {
     mocks.sharedFeedFilters.value = {
       noty: { status: "all" },
       wrist: { status: "none" },
+      alarm: { status: "none" },
     };
     mocks.loadSharedFeed.mockClear();
     mocks.setString.mockClear();
@@ -170,5 +173,26 @@ describe("FeedFiltersDialog.vue", () => {
       status: "default-noty",
     });
     expect(mocks.setString).toHaveBeenCalled();
+  });
+
+  it("supports alarm mode and resets alarm filters to defaults", async () => {
+    const wrapper = mount(FeedFiltersDialog, {
+      props: {
+        feedFiltersDialogMode: "alarm",
+      },
+    });
+
+    expect(wrapper.get('[data-testid="dialog-title"]').text()).toBe("dialog.shared_feed_filters.alarm");
+    await wrapper.get('[data-testid="toggle-update"]').trigger("click");
+    expect(mocks.sharedFeedFilters.value.alarm.status).toBe("all");
+
+    const resetButton = wrapper.findAll('[data-testid="btn"]')[0];
+    if (!resetButton) {
+      throw new Error("reset button not found");
+    }
+    await resetButton.trigger("click");
+    expect(mocks.sharedFeedFilters.value.alarm).toEqual({
+      status: "default-alarm",
+    });
   });
 });

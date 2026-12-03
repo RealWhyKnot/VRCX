@@ -11,11 +11,18 @@ import { hasGroupPermission } from "../shared/utils/group";
 import { useGroupStore } from "../stores/group";
 import { useInstanceStore } from "../stores/instance";
 import { useUiStore } from "../stores/ui";
+import type { GroupMemberModerationState, GroupModerationHistoryUser } from "../stores/group-types";
 import type { Json, VrcxGroup, VrcxInstanceWorld } from "../types/vrcx";
-import type { Instance } from "vrchat";
+import type { GroupInstance, Instance } from "vrchat";
 import { applyGroup, logError, type GroupRoleEntry } from "./group-coordinator";
 
 type GroupDialogInstanceJson = Omit<Json<Instance>, "world"> & { world: VrcxInstanceWorld };
+type GroupModerationInstanceJson = Omit<Json<GroupInstance>, "world"> & {
+  world: VrcxInstanceWorld;
+  id?: string;
+  worldId?: string;
+  shortName?: string | null;
+};
 
 function crumbLabel(name: string | undefined, fallback: string) {
   if (name) {
@@ -137,29 +144,57 @@ export function clearGroupMemberModerationDialog() {
   D.tables.bans.pageIndex = 0;
   D.tables.invites.data = [];
   D.tables.invites.pageIndex = 0;
+  D.tables.joinRequests.data = [];
+  D.tables.joinRequests.pageIndex = 0;
+  D.tables.blocked.data = [];
+  D.tables.blocked.pageIndex = 0;
   D.tables.logs.data = [];
   D.tables.logs.pageIndex = 0;
+  D.tables.logs.eventTypes = [];
+  D.tables.logs.startDate = "";
+  D.tables.logs.endDate = "";
+  D.tables.logs.targetIds = [];
+  D.tables.logs.targetDisplayName = "";
+  D.tables.logs.actorIds = [];
+  D.tables.logs.actorDisplayName = "";
+  D.tables.logs.requestId++;
 }
 
-export function showGroupMemberModerationDialog(groupId: string, userId = "") {
+let moderationOpenRequestId = 0;
+
+export function showGroupMemberModerationDialog(groupId: string, userId = "", inviteTab = "", historyUser: GroupModerationHistoryUser | null = null) {
   const uiStore = useUiStore();
   const groupStore = useGroupStore();
   const isMainDialogOpen = uiStore.openDialog({
     type: "group-member-moderation",
     id: groupId,
   });
-  const D = groupStore.groupMemberModeration;
+  const D: GroupMemberModerationState = groupStore.groupMemberModeration;
   if (!isMainDialogOpen || groupId !== D.id) {
     clearGroupMemberModerationDialog();
   }
+  const reopenInviteTab = inviteTab || (groupId === D.id && D.activeTab === "invites" ? D.activeInviteTab : "");
   D.id = groupId;
   D.openWithUserId = userId;
+  D.loadInvitesOnOpen = Boolean(inviteTab);
+  D.openWithHistoryUser = historyUser;
+  if (D.activeTab === "invites") {
+    D.activeTab = "members";
+  }
 
   D.groupRef = {};
   D.auditLogTypes = [];
+  const requestId = ++moderationOpenRequestId;
   queryRequest
     .fetch("group.dialog", { groupId })
     .then((args) => {
+      if (requestId !== moderationOpenRequestId) {
+        return;
+      }
+      if (reopenInviteTab && hasGroupPermission(args.ref, "group-invites-manage")) {
+        D.activeTab = "invites";
+        D.activeInviteTab = reopenInviteTab;
+      }
       D.groupRef = args.ref;
       uiStore.setDialogCrumbLabel("group-member-moderation", D.id, crumbLabel(D.groupRef.name, D.id));
       if (hasGroupPermission(D.groupRef, "group-audit-view")) {
@@ -345,25 +380,28 @@ export function getGroupDialogGroup(groupId: string, existingRef?: VrcxGroup) {
       }
       void groupStore.getAllGroupPosts({ groupId }).catch(logError);
       D.isGetGroupDialogGroupLoading = true;
-      groupRequest
-        .getGroupInstances({
-          groupId,
-        })
-        .then((instancesArgs) => {
-          const instances: GroupDialogInstanceJson[] = instancesArgs.json.instances ?? [];
-          if (groupStore.groupDialog.id === instancesArgs.params.groupId) {
+      const canManageInstances = hasGroupPermission(ref, "group-instance-manage");
+      const instancesPromise: Promise<(GroupDialogInstanceJson | GroupModerationInstanceJson)[]> = canManageInstances
+        ? groupRequest.getGroupModerationInstances({ groupId }).then((res) => res.json as GroupModerationInstanceJson[])
+        : groupRequest.getGroupInstances({ groupId }).then((res) => res.json.instances ?? []);
+      instancesPromise
+        .then((instances) => {
+          if (groupStore.groupDialog.id === groupId) {
             instanceStore.applyGroupDialogInstances(instances);
           }
           for (const json of instances) {
             instanceStore.applyInstance(json);
-            queryRequest
-              .fetch("world.dialog", {
-                worldId: json.worldId,
-              })
-              .then((worldArgs) => {
-                json.world = worldArgs.ref;
-              })
-              .catch(logError);
+            const worldId = json.world.id ?? ("worldId" in json ? json.worldId : undefined);
+            if (worldId) {
+              queryRequest
+                .fetch("world.dialog", {
+                  worldId,
+                })
+                .then((worldArgs) => {
+                  json.world = worldArgs.ref;
+                })
+                .catch(logError);
+            }
           }
         })
         .catch(logError);

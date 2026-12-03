@@ -24,6 +24,9 @@ function createGroupDialog(overrides: Partial<CommandDialogState> = {}): Ref<Com
 function createDeps(overrides: Partial<CommandDeps> = {}): CommandDeps {
   return {
     t: vi.fn<(key: string) => string>((key) => key),
+    toast: {
+      success: vi.fn<(message: string) => void>(),
+    },
     modalStore: {
       confirm: vi.fn<(options: Parameters<CommandDeps["modalStore"]["confirm"]>[0]) => Promise<ConfirmResult>>().mockResolvedValue({ ok: true }),
     },
@@ -44,6 +47,9 @@ function createDeps(overrides: Partial<CommandDeps> = {}): CommandDeps {
         params: { groupId: "grp_123" },
       }),
       unblockGroup: vi.fn<CommandDeps["groupRequest"]["unblockGroup"]>().mockResolvedValue({
+        params: { groupId: "grp_123" },
+      }),
+      cancelGroupTransfer: vi.fn<CommandDeps["groupRequest"]["cancelGroupTransfer"]>().mockResolvedValue({
         params: { groupId: "grp_123" },
       }),
     },
@@ -113,6 +119,21 @@ describe("useGroupDialogCommands", () => {
         userId: "usr_current",
       });
       expect(deps.showGroupDialog).toHaveBeenCalledWith("grp_123");
+    });
+  });
+
+  it("Cancel Group Transfer confirms and cancels the transfer", async () => {
+    const groupDialog = createGroupDialog();
+    const deps = createDeps();
+    const { groupDialogCommand } = useGroupDialogCommands(groupDialog, deps);
+
+    groupDialogCommand("Cancel Group Transfer");
+    await vi.waitFor(() => {
+      expect(deps.modalStore.confirm).toHaveBeenCalled();
+      expect(deps.groupRequest.cancelGroupTransfer).toHaveBeenCalledWith({
+        groupId: "grp_123",
+      });
+      expect(deps.toast.success).toHaveBeenCalledWith("message.group.transfer_cancelled");
     });
   });
 

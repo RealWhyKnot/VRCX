@@ -1,7 +1,7 @@
 import type { GroupAuditLogEntry } from "vrchat";
 import type { RowData } from "@tanstack/vue-table";
 import type { MaybeRef } from "vue";
-import type { GroupMemberModerationTable } from "../../../stores/group-types";
+import type { GroupMemberModerationLogsTable, GroupMemberModerationTable } from "../../../stores/group-types";
 import type { GroupMemberRecord } from "../../../coordinators/group-coordinator";
 import type { groupRequest } from "../../../api/group";
 import type { useVrcxVueTable } from "../../../lib/table/use-vrcx-vue-table";
@@ -42,7 +42,7 @@ export type ModerationTables = {
   invites: GroupMemberModerationTable<ModerationRow>;
   joinRequests: GroupMemberModerationTable<ModerationRow>;
   blocked: GroupMemberModerationTable<ModerationRow>;
-  logs: GroupMemberModerationTable<ModerationLogRow>;
+  logs: GroupMemberModerationLogsTable<ModerationLogRow>;
 };
 
 export type ModerationSelection = {

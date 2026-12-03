@@ -57,7 +57,11 @@
               }}</Button>
             </div>
           </div>
-          <DataTableLayout auto-height :table="joinRequestsTanstackTable" :loading="loading" :page-sizes="pageSizes" :total-items="joinRequestsTotalItems" />
+          <DataTableLayout auto-height :table="joinRequestsTanstackTable" :loading="loading" :page-sizes="pageSizes" :total-items="joinRequestsTotalItems">
+            <template #row-context-menu="{ row }">
+              <GroupModerationRowMenu :member="row.original" :group-ref="groupRef" @show-history="(...args) => $emit('show-history', ...args)" />
+            </template>
+          </DataTableLayout>
         </div>
       </template>
 
@@ -103,6 +107,8 @@ import type { VrcxGroup } from "../../../types/vrcx";
 import { storeToRefs } from "pinia";
 import { useGroupStore } from "@/stores/group.ts";
 
+import GroupModerationRowMenu from "./GroupModerationRowMenu.vue";
+
 const { groupMemberModeration } = storeToRefs(useGroupStore());
 
 const props = withDefaults(
@@ -132,6 +138,7 @@ defineEmits<{
   "reject-invite-request": [];
   "block-join-request": [];
   "delete-blocked-request": [];
+  "show-history": [userId: string, displayName: string];
 }>();
 
 const { t } = useI18n();

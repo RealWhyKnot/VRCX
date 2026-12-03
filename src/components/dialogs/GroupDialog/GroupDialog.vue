@@ -52,6 +52,7 @@
 
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from "vue";
+import { toast } from "vue-sonner";
 import DialogDescription from "@/components/ui/dialog/DialogDescription.vue";
 import DialogHeader from "@/components/ui/dialog/DialogHeader.vue";
 import DialogTitle from "@/components/ui/dialog/DialogTitle.vue";
@@ -109,6 +110,7 @@ function showPreviousInstancesListDialog(groupRef: Partial<VrcxGroup>) {
 
 const { groupDialogCommand } = useGroupDialogCommands(groupDialog, {
   t,
+  toast,
   modalStore,
   currentUser,
   showGroupDialog,

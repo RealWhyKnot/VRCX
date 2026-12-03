@@ -6,8 +6,15 @@
       }}</span>
       <span v-else class="text-base font-bold">{{ t("dialog.group.members.friends_only") }}</span>
       <div class="mt-[8px]">
-        <Button class="rounded-full h-6 w-6" variant="ghost" size="icon-sm" :loading="isGroupMembersLoading" circle @click="loadAllGroupMembers">
-          <Spinner v-if="isGroupMembersLoading" /><RefreshCcw v-else
+        <Button
+          class="rounded-full h-6 w-6"
+          variant="ghost"
+          size="icon-sm"
+          :loading="isGroupMembersLoading"
+          circle
+          @click="isLoadingAllGroupMembers ? stopLoadAllGroupMembers() : loadAllGroupMembers()"
+        >
+          <Pause v-if="isLoadingAllGroupMembers" class="h-4 w-4" /><Spinner v-else-if="isGroupMembersLoading" /><RefreshCcw v-else
         /></Button>
         <Button
           class="rounded-full h-6 w-6 ml-[6px]"
@@ -183,7 +190,7 @@
 </template>
 
 <script setup lang="ts">
-import { Download, Eye, MessageSquare, Pencil, RefreshCcw, Tag, User } from "lucide-vue-next";
+import { Download, Eye, MessageSquare, Pause, Pencil, RefreshCcw, Tag, User } from "lucide-vue-next";
 import Avatar from "@/components/ui/avatar/Avatar.vue";
 import AvatarFallback from "@/components/ui/avatar/AvatarFallback.vue";
 import AvatarImage from "@/components/ui/avatar/AvatarImage.vue";
@@ -219,6 +226,7 @@ const { groupDialog } = storeToRefs(useGroupStore());
 const {
   isGroupMembersDone,
   isGroupMembersLoading,
+  isLoadingAllGroupMembers,
   groupDialogMemberSortValue,
   groupDialogMemberFilterKey,
   groupDialogMemberFilterGroups,
@@ -226,6 +234,7 @@ const {
   getGroupDialogGroupMembers,
   loadMoreGroupMembers,
   loadAllGroupMembers,
+  stopLoadAllGroupMembers,
 } = useGroupMembers(groupDialog, { currentUser, applyGroupMember, handleGroupMember, t });
 
 function getUserRoleNamesText(roleIds: string[] = []) {

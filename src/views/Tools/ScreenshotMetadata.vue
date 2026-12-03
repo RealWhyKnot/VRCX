@@ -429,7 +429,7 @@ function uploadScreenshotToGallery() {
     return;
   }
   D.isUploading = true;
-  void window.AppApi.GetFileBase64(filePath)
+  void window.AppApi.GetScreenshotBase64(filePath)
     .then((base64Body) => {
       void vrcPlusImageRequest
         .uploadGalleryImage(base64Body ?? "")

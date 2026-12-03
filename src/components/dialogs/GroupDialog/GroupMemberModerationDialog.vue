@@ -25,6 +25,7 @@
           <template #members>
             <GroupModerationMembersTab
               :loading="isGroupMembersLoading"
+              :load-all-active="isLoadingAllGroupMembers"
               :table-data="tables.members"
               :group-ref="groupMemberModeration.groupRef"
               :member-sort-order="memberSortOrder"
@@ -35,12 +36,14 @@
               :page-sizes="pageSizes"
               :column-context="membersColumnContext"
               :handle-page-change="(val: number) => (tables.members.pageIndex = Math.max(0, val - 1))"
-              @refresh="loadAllGroupMembers"
+              @refresh="loadAllGroupMembers()"
+              @stop="stopLoadAllGroupMembers"
               @update:member-search="memberSearch = $event"
               @search="groupMembersSearch"
               @sort-change="setGroupMemberSortOrder"
               @filter-change="setGroupMemberFilter"
               @select-all="selectAll"
+              @show-history="handleShowHistory"
             />
           </template>
 
@@ -56,6 +59,7 @@
               @select-all="selectAll"
               @export="isGroupBansExportDialogVisible = true"
               @import="isGroupBansImportDialogVisible = true"
+              @show-history="handleShowHistory"
             />
           </template>
 
@@ -77,19 +81,19 @@
               @reject-invite-request="handleRejectInviteRequest"
               @block-join-request="handleBlockJoinRequest"
               @delete-blocked-request="handleDeleteBlockedRequest"
+              @show-history="handleShowHistory"
             />
           </template>
 
           <template #logs>
             <GroupModerationLogsTab
-              ref="logsTabRef"
               :loading="isGroupMembersLoading"
               :table-data="tables.logs"
               :audit-log-types="groupMemberModeration.auditLogTypes"
               :page-sizes="pageSizes"
               :column-context="logsColumnContext"
               :handle-page-change="(val: number) => (tables.logs.pageIndex = Math.max(0, val - 1))"
-              @refresh="handleLogsRefresh"
+              @refresh="getAllGroupLogs(groupMemberModeration.id)"
               @export="isGroupLogsExportDialogVisible = true"
             />
           </template>
@@ -158,11 +162,12 @@ import { hasGroupPermission } from "../../../shared/utils/group";
 import { useUserDisplay } from "../../../composables/use-user-display";
 import { groupDialogFilterOptions, groupDialogSortingOptions } from "../../../shared/constants/group";
 import { groupRequest } from "../../../api/group";
-import { resolveRoleNames } from "./group-moderation-utils";
+import { AUDIT_LOG_MAX_DAYS, resolveRoleNames } from "./group-moderation-utils";
 import { useGroupBatchOperations, type GroupRoleChangeArgs } from "./use-group-batch-operations";
 import { useGroupModerationData } from "./use-group-moderation-data";
 import { useGroupModerationSelection } from "./use-group-moderation-selection";
 
+import dayjs from "dayjs";
 import GroupMemberModerationBanExportDialog from "./GroupMemberModerationBanExportDialog.vue";
 import GroupMemberModerationBanImportDialog from "./GroupMemberModerationBanImportDialog.vue";
 import GroupMemberModerationExportDialog from "./GroupMemberModerationExportDialog.vue";
@@ -246,10 +251,12 @@ const logsColumnContext = computed(() => ({
 
 const {
   isGroupMembersLoading,
+  isLoadingAllGroupMembers,
   memberFilter,
   memberSortOrder,
   memberSearch,
   loadAllGroupMembers,
+  stopLoadAllGroupMembers,
   setGroupMemberSortOrder,
   setGroupMemberFilter,
   groupMembersSearch,
@@ -307,7 +314,6 @@ const note = ref("");
 const isGroupLogsExportDialogVisible = ref(false);
 const isGroupBansExportDialogVisible = ref(false);
 const isGroupBansImportDialogVisible = ref(false);
-const logsTabRef = ref<{ selectedAuditLogTypes: string[] } | null>(null);
 
 function handleBan() {
   groupMembersBan({
@@ -326,7 +332,7 @@ function handleUnban() {
 function handleKick() {
   groupMembersKick({
     onComplete: () => {
-      loadAllGroupMembers().catch(console.error);
+      loadAllGroupMembers({ restart: true }).catch(console.error);
     },
   }).catch(console.error);
 }
@@ -378,9 +384,15 @@ async function handleSelectUser() {
   await selectGroupMemberUserId(selectUserId.value);
   selectUserId.value = "";
 }
-function handleLogsRefresh() {
-  const eventTypes = logsTabRef.value?.selectedAuditLogTypes ?? [];
-  getAllGroupLogs(groupMemberModeration.value.id, eventTypes).catch(console.error);
+function handleShowHistory(userId: string, displayName: string) {
+  groupMemberModeration.value.activeTab = "logs";
+  tables.logs.targetIds = [userId];
+  tables.logs.targetDisplayName = displayName;
+  tables.logs.actorIds = [];
+  tables.logs.actorDisplayName = "";
+  tables.logs.startDate = dayjs().subtract(AUDIT_LOG_MAX_DAYS, "day").startOf("day").toISOString();
+  tables.logs.endDate = dayjs().endOf("day").toISOString();
+  getAllGroupLogs(groupMemberModeration.value.id).catch(console.error);
 }
 
 function tabClick(newTab: string | number) {
@@ -394,6 +406,24 @@ watch(
       if (groupMemberModeration.value.openWithUserId) {
         addGroupMemberToSelection(groupMemberModeration.value.openWithUserId).catch(console.error);
       }
+    }
+  },
+  { immediate: true }
+);
+
+watch(
+  () => groupMemberModeration.value.groupRef,
+  () => {
+    const D = groupMemberModeration.value;
+    if (D.loadInvitesOnOpen && D.activeTab === "invites") {
+      D.loadInvitesOnOpen = false;
+      getAllGroupInvitesAndJoinRequests(D.id).catch(console.error);
+    }
+    if (D.openWithHistoryUser && D.groupRef.id) {
+      if (hasGroupPermission(D.groupRef, "group-audit-view")) {
+        handleShowHistory(D.openWithHistoryUser.id, D.openWithHistoryUser.displayName);
+      }
+      D.openWithHistoryUser = null;
     }
   },
   { immediate: true }

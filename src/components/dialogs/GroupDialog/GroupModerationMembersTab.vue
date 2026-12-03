@@ -1,8 +1,15 @@
 <template>
   <div class="flex h-full min-h-0 flex-col gap-2">
     <div class="flex items-center gap-2">
-      <Button class="rounded-full" variant="outline" size="icon-sm" :disabled="loading" @click="$emit('refresh')">
-        <Spinner v-if="loading" />
+      <Button
+        class="rounded-full"
+        variant="outline"
+        size="icon-sm"
+        :disabled="loading && !loadAllActive"
+        @click="loadAllActive ? $emit('stop') : $emit('refresh')"
+      >
+        <Pause v-if="loadAllActive" />
+        <Spinner v-else-if="loading" />
         <RefreshCw v-else />
       </Button>
       <span class="text-sm tabular-nums shrink-0">{{ tableData.data.length }}/{{ groupRef.memberCount }}</span>
@@ -59,12 +66,16 @@
       :loading="loading"
       :page-sizes="pageSizes"
       :total-items="totalItems"
-    />
+    >
+      <template #row-context-menu="{ row }">
+        <GroupModerationRowMenu :member="row.original" :group-ref="groupRef" @show-history="(...args) => $emit('show-history', ...args)" />
+      </template>
+    </DataTableLayout>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ArrowDown, RefreshCw } from "lucide-vue-next";
+import { ArrowDown, Pause, RefreshCw } from "lucide-vue-next";
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import Button from "@/components/ui/button/Button.vue";
@@ -82,9 +93,12 @@ import type { GroupMemberModerationTable } from "../../../stores/group-types";
 import type { VrcxGroup } from "../../../types/vrcx";
 import { useVrcxVueTable } from "@/lib/table/use-vrcx-vue-table";
 
+import GroupModerationRowMenu from "./GroupModerationRowMenu.vue";
+
 const props = withDefaults(
   defineProps<{
     loading?: boolean;
+    loadAllActive?: boolean;
     tableData: GroupMemberModerationTable<ModerationRow>;
     groupRef?: Partial<VrcxGroup>;
     memberSortOrder: GroupSortOption;
@@ -98,6 +112,7 @@ const props = withDefaults(
   }>(),
   {
     loading: false,
+    loadAllActive: false,
     groupRef: () => ({}),
     memberSearch: "",
   }
@@ -105,11 +120,13 @@ const props = withDefaults(
 
 defineEmits<{
   refresh: [];
+  stop: [];
   "update:memberSearch": [value: string];
   search: [];
   "sort-change": [item: GroupSortOption];
   "filter-change": [item: GroupFilterOption];
   "select-all": [rows: ModerationRow[]];
+  "show-history": [userId: string, displayName: string];
 }>();
 
 const { t } = useI18n();

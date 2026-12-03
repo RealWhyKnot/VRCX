@@ -6,6 +6,7 @@ import type {
   GetGroupBans,
   GetGroupGalleryImages,
   GetGroupGalleryImagesResponse,
+  GetGroupInstancesResponse,
   GetGroupInvites,
   GetGroupRequests,
   GetUserGroupInstancesForGroupResponse,
@@ -24,6 +25,17 @@ import type {
 } from "vrchat";
 import type { GroupRoleCreateParams, GroupRoleEditParams } from "./group-request-types";
 import { getCurrentUserId, refetchActiveGroupScope } from "./group-request-scope";
+
+export type GroupLogsParams = {
+  groupId: string;
+  n: number;
+  offset: number;
+  eventTypes?: string[];
+  startDate?: string;
+  endDate?: string;
+  targetIds?: string[];
+  actorIds?: string[];
+};
 
 export const groupRolesGalleryRequest = {
   getGroupBans(
@@ -51,9 +63,9 @@ export const groupRolesGalleryRequest = {
       return args;
     });
   },
-  getGroupLogs(params: { groupId: string; n: number; offset: number; eventTypes?: string[] }): Promise<{
+  getGroupLogs(params: GroupLogsParams): Promise<{
     json: Json<PaginatedGroupAuditLogEntryList>;
-    params: { groupId: string; n: number; offset: number; eventTypes?: string[] };
+    params: GroupLogsParams;
   }> {
     return requestJson<Json<PaginatedGroupAuditLogEntryList>>(`groups/${params.groupId}/auditLogs`, {
       method: "GET",
@@ -86,6 +98,17 @@ export const groupRolesGalleryRequest = {
     return requestJson<Json<GroupMember[]>>(`groups/${params.groupId}/requests`, {
       method: "GET",
       params,
+    }).then((json) => {
+      const args = {
+        json,
+        params,
+      };
+      return args;
+    });
+  },
+  getGroupModerationInstances(params: { groupId: string }): Promise<{ json: Json<GetGroupInstancesResponse>; params: { groupId: string } }> {
+    return requestJson<Json<GetGroupInstancesResponse>>(`groups/${params.groupId}/instances`, {
+      method: "GET",
     }).then((json) => {
       const args = {
         json,

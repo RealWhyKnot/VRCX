@@ -1,10 +1,10 @@
 <template>
   <Dialog :open="!!feedFiltersDialogMode" @update:open="(open) => !open && handleDialogClose()">
-    <DialogContent class="sm:max-w-140">
+    <DialogContent class="sm:max-w-140 flex flex-col overflow-hidden">
       <DialogHeader>
         <DialogTitle>{{ dialogTitle }}</DialogTitle>
       </DialogHeader>
-      <div class="text-[15px] h-[75vh] overflow-y-auto">
+      <div class="text-[15px] min-h-0 flex-1 overflow-y-auto">
         <div v-for="setting in currentOptions" :key="setting.key" class="mb-[5px] flex items-center">
           <span class="inline-block min-w-[190px] pr-2.5 text-right"
             >{{ setting.name
@@ -52,7 +52,7 @@
       </div>
 
       <DialogFooter>
-        <Button variant="secondary" @click="currentResetFunction">{{ t("dialog.shared_feed_filters.reset") }}</Button>
+        <Button variant="secondary" @click="resetFeedFilters">{{ t("dialog.shared_feed_filters.reset") }}</Button>
         <Button @click="handleDialogClose">{{ t("dialog.shared_feed_filters.close") }}</Button>
       </DialogFooter>
     </DialogContent>
@@ -90,22 +90,27 @@ const { loadSharedFeed } = useSharedFeedStore();
 
 const props = withDefaults(defineProps<{ feedFiltersDialogMode?: string }>(), { feedFiltersDialogMode: "" });
 
-const currentOptions = computed(() => {
-  return props.feedFiltersDialogMode === "noty" ? notyFeedFiltersOptions : wristFeedFiltersOptions;
-});
+const modes = {
+  noty: { options: notyFeedFiltersOptions, titleKey: "dialog.shared_feed_filters.notification" },
+  wrist: { options: wristFeedFiltersOptions, titleKey: "dialog.shared_feed_filters.wrist" },
+  alarm: { options: notyFeedFiltersOptions, titleKey: "dialog.shared_feed_filters.alarm" },
+} as const satisfies Record<"noty" | "wrist" | "alarm", { options: typeof notyFeedFiltersOptions; titleKey: string }>;
 
-const currentSharedFeedFilters = computed(() => {
-  return props.feedFiltersDialogMode === "noty" ? sharedFeedFilters.value.noty : sharedFeedFilters.value.wrist;
-});
+type FeedFiltersMode = keyof typeof modes;
 
-const dialogTitle = computed(() => {
-  const key = props.feedFiltersDialogMode === "noty" ? "dialog.shared_feed_filters.notification" : "dialog.shared_feed_filters.wrist";
-  return t(key);
-});
+function isFeedFiltersMode(value: string): value is FeedFiltersMode {
+  return value in modes;
+}
 
-const currentResetFunction = computed(() => {
-  return props.feedFiltersDialogMode === "noty" ? resetNotyFeedFilters : resetWristFeedFilters;
-});
+const mode = computed<FeedFiltersMode>(() => (isFeedFiltersMode(props.feedFiltersDialogMode) ? props.feedFiltersDialogMode : "wrist"));
+
+const currentOptions = computed(() => modes[mode.value].options);
+
+const currentSharedFeedFilters = computed<Record<string, string | undefined>>(
+  () => sharedFeedFilters.value[mode.value] ?? sharedFeedFiltersDefaults[mode.value]
+);
+
+const dialogTitle = computed(() => t(modes[mode.value].titleKey));
 
 const emit = defineEmits<{ "update:feedFiltersDialogMode": [value: string] }>();
 
@@ -116,23 +121,17 @@ function saveSharedFeedFilters() {
   }
 }
 
-function resetNotyFeedFilters() {
-  sharedFeedFilters.value.noty = {
-    ...sharedFeedFiltersDefaults.noty,
-  };
-  saveSharedFeedFilters();
-}
-
-function resetWristFeedFilters() {
-  sharedFeedFilters.value.wrist = {
-    ...sharedFeedFiltersDefaults.wrist,
+function resetFeedFilters() {
+  sharedFeedFilters.value[mode.value] = {
+    ...sharedFeedFiltersDefaults[mode.value],
   };
   saveSharedFeedFilters();
 }
 
 function handleSharedFeedFilterChange(key: string, value: unknown) {
   if (typeof value === "string") {
-    currentSharedFeedFilters.value[key] = value;
+    const filters = (sharedFeedFilters.value[mode.value] ??= { ...sharedFeedFiltersDefaults[mode.value] });
+    filters[key] = value;
   }
   saveSharedFeedFilters();
 }

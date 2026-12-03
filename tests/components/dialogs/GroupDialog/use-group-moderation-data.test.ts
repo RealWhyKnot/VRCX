@@ -2,7 +2,7 @@ import { reactive, ref } from "vue";
 import { describe, expect, test, vi, beforeEach, afterEach } from "vitest";
 import type { GroupMemberRecord } from "../../../../src/coordinators/group-coordinator";
 import type { GroupMemberModerationTable } from "../../../../src/stores/group-types";
-import type { ModerationLogRow, ModerationRow, ModerationTables } from "../../../../src/components/dialogs/GroupDialog/group-moderation-types";
+import type { ModerationRow, ModerationTables } from "../../../../src/components/dialogs/GroupDialog/group-moderation-types";
 
 vi.mock("vue-sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("vue-i18n", async () => {
@@ -127,9 +127,17 @@ function createTables(): ModerationTables {
     invites: reactive<GroupMemberModerationTable<ModerationRow>>({ data: [], pageSize: 15, pageIndex: 0 }),
     joinRequests: reactive<GroupMemberModerationTable<ModerationRow>>({ data: [], pageSize: 15, pageIndex: 0 }),
     blocked: reactive<GroupMemberModerationTable<ModerationRow>>({ data: [], pageSize: 15, pageIndex: 0 }),
-    logs: reactive<GroupMemberModerationTable<ModerationLogRow>>({
+    logs: reactive<ModerationTables["logs"]>({
       data: [],
       filters: [{ prop: ["description"], value: "" }],
+      eventTypes: [],
+      startDate: "",
+      endDate: "",
+      targetIds: [],
+      targetDisplayName: "",
+      actorIds: [],
+      actorDisplayName: "",
+      requestId: 0,
       pageSize: 15,
       pageIndex: 0,
     }),
@@ -219,6 +227,21 @@ describe("useGroupModerationData", () => {
       expect(deps.groupRequest.getGroupBans).toHaveBeenCalledTimes(2);
     });
 
+    test("stops without touching the table when the group changes mid-load", async () => {
+      const deps = createDeps();
+      deps.groupRequest.getGroupBans.mockImplementation((params: { groupId: string }) => {
+        deps.groupMemberModeration.value.id = "grp_other";
+        deps.tables.bans.data = [{ userId: "usr_other_group" }];
+        return Promise.resolve({ json: [{ userId: "usr_old" }], params });
+      });
+
+      const { getAllGroupBans } = useGroupModerationData(deps);
+      await getAllGroupBans("grp_test");
+
+      expect(deps.groupRequest.getGroupBans).toHaveBeenCalledTimes(1);
+      expect(deps.tables.bans.data.map((b) => b.userId)).toEqual(["usr_other_group"]);
+    });
+
     test("skips data from wrong group", async () => {
       const deps = createDeps();
       deps.groupRequest.getGroupBans.mockResolvedValue({
@@ -266,43 +289,6 @@ describe("useGroupModerationData", () => {
       await getAllGroupBans("grp_test");
 
       expect(deps.groupRequest.getGroupBans).toHaveBeenCalledTimes(2);
-    });
-  });
-
-  describe("getAllGroupLogs", () => {
-    test("populates logs table and deduplicates", async () => {
-      const deps = createDeps();
-      const logs = [
-        { id: "log_1", description: "event 1" },
-        { id: "log_2", description: "event 2" },
-        { id: "log_1", description: "event 1 dup" },
-      ];
-      deps.groupRequest.getGroupLogs.mockResolvedValue({
-        json: { results: logs, hasNext: false },
-        params: { groupId: "grp_test" },
-      });
-
-      const { getAllGroupLogs } = useGroupModerationData(deps);
-      await getAllGroupLogs("grp_test");
-
-      expect(deps.tables.logs.data).toHaveLength(2);
-    });
-
-    test("passes eventTypes filter when provided", async () => {
-      const deps = createDeps();
-      deps.groupRequest.getGroupLogs.mockResolvedValue({
-        json: { results: [], hasNext: false },
-        params: { groupId: "grp_test" },
-      });
-
-      const { getAllGroupLogs } = useGroupModerationData(deps);
-      await getAllGroupLogs("grp_test", ["group.member.ban", "group.member.kick"]);
-
-      expect(deps.groupRequest.getGroupLogs).toHaveBeenCalledWith(
-        expect.objectContaining({
-          eventTypes: ["group.member.ban", "group.member.kick"],
-        })
-      );
     });
   });
 

@@ -38,6 +38,22 @@ export type GroupMemberModerationTable<Row> = {
   filters?: TableFilter[];
 };
 
+export type GroupModerationHistoryUser = {
+  id: string;
+  displayName: string;
+};
+
+export type GroupMemberModerationLogsTable<Row = Json<GroupAuditLogEntry>> = GroupMemberModerationTable<Row> & {
+  eventTypes: string[];
+  startDate: string;
+  endDate: string;
+  targetIds: string[];
+  targetDisplayName: string;
+  actorIds: string[];
+  actorDisplayName: string;
+  requestId: number;
+};
+
 export type GroupDialogState = {
   visible: boolean;
   loading: boolean;
@@ -148,6 +164,8 @@ export type GroupMemberModerationState = {
   openWithUserId: string;
   activeTab: string;
   activeInviteTab: string;
+  loadInvitesOnOpen: boolean;
+  openWithHistoryUser: GroupModerationHistoryUser | null;
   selectedUsers: Record<string, GroupMemberSelection>;
   selectedUsersArray: GroupMemberSelection[];
   tables: {
@@ -156,7 +174,7 @@ export type GroupMemberModerationState = {
     invites: GroupMemberModerationTable<GroupMemberSelection>;
     joinRequests: GroupMemberModerationTable<GroupMemberSelection>;
     blocked: GroupMemberModerationTable<GroupMemberSelection>;
-    logs: GroupMemberModerationTable<Json<GroupAuditLogEntry>>;
+    logs: GroupMemberModerationLogsTable;
   };
 };
 

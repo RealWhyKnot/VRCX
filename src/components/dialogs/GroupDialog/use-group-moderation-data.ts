@@ -8,6 +8,7 @@ import type { GroupSearchSort } from "vrchat";
 import type { GroupMemberRecord } from "../../../coordinators/group-coordinator";
 import { hasUserId, toGroupSearchSort } from "./group-moderation-utils";
 import type { GroupMemberModerationState } from "../../../stores/group-types";
+import type { GroupLogsParams } from "../../../api/group-request-roles-gallery";
 import type {
   GroupFilterOption,
   GroupRequest,
@@ -45,13 +46,17 @@ type MemberQueryParams = {
   sort: GroupSearchSort;
   roleId?: string;
 };
-type GroupLogsParams = { groupId: string; n: number; offset: number; eventTypes?: string[] };
 
 export function useGroupModerationData(deps: GroupModerationDataDeps) {
   const { groupMemberModeration, currentUser, applyGroupMember, handleGroupMember, tables, selection, groupRequest } = deps;
 
   const isGroupMembersLoading = ref(false);
+  let logsLoadId = 0;
   const isGroupMembersDone = ref(false);
+  const isLoadingAllGroupMembers = ref(false);
+  let isLoadAllStopped = false;
+  let loadAllRunId = 0;
+  let skipLoadAllDelay: (() => void) | null = null;
   const memberFilter = ref<MemberFilter>({
     id: null,
     name: "dialog.group.members.filters.everyone",
@@ -71,6 +76,8 @@ export function useGroupModerationData(deps: GroupModerationDataDeps) {
   });
 
   async function getGroupMembers() {
+    cancelLoadAllGroupMembers();
+    isLoadAllStopped = false;
     members.value = [];
     isGroupMembersDone.value = false;
     loadMoreGroupMembersParams.value = {
@@ -156,19 +163,53 @@ export function useGroupModerationData(deps: GroupModerationDataDeps) {
       });
   }
 
-  async function loadAllGroupMembers() {
+  async function loadAllGroupMembers(options: { restart?: boolean } = {}) {
     if (isGroupMembersLoading.value) {
       return;
     }
-    await getGroupMembers();
-    while (groupMemberModeration.value.visible && !isGroupMembersDone.value) {
-      isGroupMembersLoading.value = true;
-      await new Promise<void>((resolve) => {
-        workerTimers.setTimeout(resolve, 1000);
-      });
-      isGroupMembersLoading.value = false;
-      await loadMoreGroupMembers();
+    if (options.restart || !isLoadAllStopped || isGroupMembersDone.value) {
+      await getGroupMembers();
     }
+    await loadRemainingGroupMembers();
+  }
+
+  async function loadRemainingGroupMembers() {
+    const runId = ++loadAllRunId;
+    isLoadAllStopped = false;
+    isLoadingAllGroupMembers.value = true;
+    try {
+      while (runId === loadAllRunId && groupMemberModeration.value.visible && !isGroupMembersDone.value) {
+        isGroupMembersLoading.value = true;
+        await new Promise<void>((resolve) => {
+          skipLoadAllDelay = resolve;
+          workerTimers.setTimeout(resolve, 1000);
+        });
+        isGroupMembersLoading.value = false;
+        if (runId !== loadAllRunId) {
+          return;
+        }
+        await loadMoreGroupMembers();
+      }
+    } finally {
+      if (runId === loadAllRunId) {
+        isLoadingAllGroupMembers.value = false;
+      }
+    }
+  }
+
+  function cancelLoadAllGroupMembers() {
+    loadAllRunId++;
+    isLoadingAllGroupMembers.value = false;
+    skipLoadAllDelay?.();
+    skipLoadAllDelay = null;
+  }
+
+  function stopLoadAllGroupMembers() {
+    if (!isLoadingAllGroupMembers.value) {
+      return;
+    }
+    cancelLoadAllGroupMembers();
+    isLoadAllStopped = true;
   }
 
   async function setGroupMemberSortOrder(sortOrder: MemberSortOrder) {
@@ -287,132 +328,69 @@ export function useGroupModerationData(deps: GroupModerationDataDeps) {
     }
   }
 
-  async function getAllGroupBans(groupId: string) {
-    tables.bans.data = [];
-    const params = { groupId, n: 100, offset: 0 };
+  type PaginatedGroupArgs = {
+    json: GroupMemberRecord[];
+    params: { groupId: string };
+  };
+
+  async function fetchPaginatedModerationRows(
+    targetTable: { data: ModerationRow[] },
+    errorMessage: string,
+    fetchPage: (params: { groupId: string; n: number; offset: number }) => Promise<PaginatedGroupArgs>,
+    groupId: string
+  ) {
+    targetTable.data = [];
+    const pageSize = 100;
     const count = 50;
+    let offset = 0;
     isGroupMembersLoading.value = true;
-    const fetchedBans: ModerationRow[] = [];
+    const rows: ModerationRow[] = [];
     try {
       for (let i = 0; i < count; i++) {
-        const args = await groupRequest.getGroupBans(params);
+        const args = await fetchPage({ groupId, n: pageSize, offset });
         if (groupMemberModeration.value.id !== args.params.groupId) {
-          continue;
+          return;
         }
-        args.json.forEach((json) => {
-          const ref = applyGroupMember(json);
-          fetchedBans.push(ref);
-        });
-        if (args.json.length < params.n) {
+        for (const json of args.json) {
+          rows.push(applyGroupMember(json));
+        }
+        if (args.json.length < pageSize || !groupMemberModeration.value.visible) {
           break;
         }
-        params.offset += params.n;
-        if (!groupMemberModeration.value.visible) {
-          break;
-        }
+        offset += pageSize;
       }
-      tables.bans.data = fetchedBans;
+      targetTable.data = rows;
     } catch {
-      toast.error("Failed to get group bans");
+      toast.error(errorMessage);
     } finally {
       isGroupMembersLoading.value = false;
     }
   }
 
-  async function getAllGroupInvites(groupId: string) {
-    tables.invites.data = [];
-    const params = { groupId, n: 100, offset: 0 };
-    const count = 50;
-    isGroupMembersLoading.value = true;
-    const newData: ModerationRow[] = [];
-    try {
-      for (let i = 0; i < count; i++) {
-        const args = await groupRequest.getGroupInvites(params);
-        if (groupMemberModeration.value.id !== args.params.groupId) {
-          return;
-        }
-        for (const json of args.json) {
-          const ref = applyGroupMember(json);
-          newData.push(ref);
-        }
-        params.offset += params.n;
-        if (args.json.length < params.n) {
-          break;
-        }
-        if (!groupMemberModeration.value.visible) {
-          break;
-        }
-      }
-      tables.invites.data = newData;
-    } catch {
-      toast.error("Failed to get group invites");
-    } finally {
-      isGroupMembersLoading.value = false;
-    }
+  function getAllGroupBans(groupId: string) {
+    return fetchPaginatedModerationRows(tables.bans, "Failed to get group bans", (params) => groupRequest.getGroupBans(params), groupId);
   }
 
-  async function getAllGroupJoinRequests(groupId: string) {
-    tables.joinRequests.data = [];
-    const params = { groupId, n: 100, offset: 0, blocked: false };
-    const count = 50;
-    isGroupMembersLoading.value = true;
-    const newData: ModerationRow[] = [];
-    try {
-      for (let i = 0; i < count; i++) {
-        const args = await groupRequest.getGroupJoinRequests(params);
-        if (groupMemberModeration.value.id !== args.params.groupId) {
-          return;
-        }
-        for (const json of args.json) {
-          const ref = applyGroupMember(json);
-          newData.push(ref);
-        }
-        params.offset += params.n;
-        if (args.json.length < params.n) {
-          break;
-        }
-        if (!groupMemberModeration.value.visible) {
-          break;
-        }
-      }
-      tables.joinRequests.data = newData;
-    } catch {
-      toast.error("Failed to get group join requests");
-    } finally {
-      isGroupMembersLoading.value = false;
-    }
+  function getAllGroupInvites(groupId: string) {
+    return fetchPaginatedModerationRows(tables.invites, "Failed to get group invites", (params) => groupRequest.getGroupInvites(params), groupId);
   }
 
-  async function getAllGroupBlockedRequests(groupId: string) {
-    tables.blocked.data = [];
-    const params = { groupId, n: 100, offset: 0, blocked: true };
-    const count = 50;
-    isGroupMembersLoading.value = true;
-    const newData: ModerationRow[] = [];
-    try {
-      for (let i = 0; i < count; i++) {
-        const args = await groupRequest.getGroupJoinRequests(params);
-        if (groupMemberModeration.value.id !== args.params.groupId) {
-          return;
-        }
-        for (const json of args.json) {
-          const ref = applyGroupMember(json);
-          newData.push(ref);
-        }
-        params.offset += params.n;
-        if (args.json.length < params.n) {
-          break;
-        }
-        if (!groupMemberModeration.value.visible) {
-          break;
-        }
-      }
-      tables.blocked.data = newData;
-    } catch {
-      toast.error("Failed to get group join requests");
-    } finally {
-      isGroupMembersLoading.value = false;
-    }
+  function getAllGroupJoinRequests(groupId: string) {
+    return fetchPaginatedModerationRows(
+      tables.joinRequests,
+      "Failed to get group join requests",
+      (params) => groupRequest.getGroupJoinRequests({ ...params, blocked: false }),
+      groupId
+    );
+  }
+
+  function getAllGroupBlockedRequests(groupId: string) {
+    return fetchPaginatedModerationRows(
+      tables.blocked,
+      "Failed to get group join requests",
+      (params) => groupRequest.getGroupJoinRequests({ ...params, blocked: true }),
+      groupId
+    );
   }
 
   async function getAllGroupInvitesAndJoinRequests(groupId: string) {
@@ -423,11 +401,26 @@ export function useGroupModerationData(deps: GroupModerationDataDeps) {
     }
   }
 
-  async function getAllGroupLogs(groupId: string, eventTypes: string[] = []) {
+  async function getAllGroupLogs(groupId: string) {
+    const requestId = ++tables.logs.requestId;
+    const loadId = ++logsLoadId;
+    const { eventTypes, startDate, endDate, targetIds, actorIds } = tables.logs;
     tables.logs.data = [];
     const params: GroupLogsParams = { groupId, n: 100, offset: 0 };
     if (eventTypes.length) {
       params.eventTypes = eventTypes;
+    }
+    if (startDate) {
+      params.startDate = startDate;
+    }
+    if (endDate) {
+      params.endDate = endDate;
+    }
+    if (targetIds.length) {
+      params.targetIds = targetIds;
+    }
+    if (actorIds.length) {
+      params.actorIds = actorIds;
     }
     const count = 50;
     isGroupMembersLoading.value = true;
@@ -435,8 +428,11 @@ export function useGroupModerationData(deps: GroupModerationDataDeps) {
     try {
       for (let i = 0; i < count; i++) {
         const args = await groupRequest.getGroupLogs(params);
+        if (requestId !== tables.logs.requestId) {
+          return;
+        }
         if (groupMemberModeration.value.id !== args.params.groupId) {
-          continue;
+          return;
         }
         for (const json of args.json.results ?? []) {
           const isInData = newData.some((dataItem) => dataItem.id === json.id);
@@ -454,9 +450,13 @@ export function useGroupModerationData(deps: GroupModerationDataDeps) {
       }
       tables.logs.data = newData;
     } catch {
-      toast.error("Failed to get group logs");
+      if (requestId === tables.logs.requestId) {
+        toast.error("Failed to get group logs");
+      }
     } finally {
-      isGroupMembersLoading.value = false;
+      if (loadId === logsLoadId) {
+        isGroupMembersLoading.value = false;
+      }
     }
   }
 
@@ -509,16 +509,20 @@ export function useGroupModerationData(deps: GroupModerationDataDeps) {
     memberSearch.value = "";
     members.value = [];
     isGroupMembersDone.value = false;
+    cancelLoadAllGroupMembers();
+    isLoadAllStopped = false;
   }
 
   return {
     isGroupMembersLoading,
     isGroupMembersDone,
+    isLoadingAllGroupMembers,
     memberFilter,
     memberSortOrder,
     memberSearch,
     members,
     loadAllGroupMembers,
+    stopLoadAllGroupMembers,
     getGroupMembers,
     setGroupMemberSortOrder,
     setGroupMemberFilter,

@@ -534,3 +534,60 @@ describe("notification store - setup order with the user store", () => {
     });
   });
 });
+
+describe("notification store - notification alarm", () => {
+  it("plays alarm and flashes window when alarm filter matches and throttles repeats", async () => {
+    setActivePinia(createPinia());
+    vi.clearAllMocks();
+    watchState.isFriendsLoaded = true;
+    const flashWindow = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("AppApi", { FlashWindow: flashWindow });
+
+    const { useNotificationsSettingsStore } = await import("../../src/stores/settings/notifications");
+    const settingsStore = useNotificationsSettingsStore();
+    const playSpy = vi.spyOn(settingsStore, "playNotificationAlarm").mockResolvedValue(undefined);
+    settingsStore.sharedFeedFilters.alarm = { "group.queueReady": "On" };
+
+    const notificationStore = useNotificationStore();
+    notificationStore.queueNotificationNoty({
+      type: "group.queueReady",
+      message: "ready",
+      created_at: new Date().toJSON(),
+    });
+
+    expect(playSpy).toHaveBeenCalledTimes(1);
+    expect(flashWindow).toHaveBeenCalledTimes(1);
+
+    notificationStore.queueNotificationNoty({
+      type: "group.queueReady",
+      message: "ready again",
+      created_at: new Date().toJSON(),
+    });
+
+    expect(playSpy).toHaveBeenCalledTimes(1);
+    expect(flashWindow).toHaveBeenCalledTimes(1);
+  });
+
+  it("skips alarm for notifications older than 60 seconds", async () => {
+    setActivePinia(createPinia());
+    vi.clearAllMocks();
+    watchState.isFriendsLoaded = true;
+    const flashWindow = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("AppApi", { FlashWindow: flashWindow });
+
+    const { useNotificationsSettingsStore } = await import("../../src/stores/settings/notifications");
+    const settingsStore = useNotificationsSettingsStore();
+    const playSpy = vi.spyOn(settingsStore, "playNotificationAlarm").mockResolvedValue(undefined);
+    settingsStore.sharedFeedFilters.alarm = { "group.queueReady": "On" };
+
+    const notificationStore = useNotificationStore();
+    notificationStore.queueNotificationNoty({
+      type: "group.queueReady",
+      message: "stale",
+      created_at: new Date(Date.now() - 120000).toJSON(),
+    });
+
+    expect(playSpy).not.toHaveBeenCalled();
+    expect(flashWindow).not.toHaveBeenCalled();
+  });
+});

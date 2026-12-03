@@ -547,4 +547,40 @@ describe("useGroupMembers", () => {
       expect(mockQueryFetch).not.toHaveBeenCalled();
     });
   });
+
+  describe("loadAllGroupMembers", () => {
+    test("stops on request and resumes from the next offset", async () => {
+      const groupDialog = createGroupDialog({ visible: true, inGroup: false });
+      const page1 = Array.from({ length: 100 }, (_, i) => createMember({ userId: `usr_${i}` }));
+      const requestedOffsets: number[] = [];
+      mockQueryFetch.mockImplementation((_endpoint: unknown, params: unknown) => {
+        const offset = typeof params === "object" && params !== null && "offset" in params && typeof params.offset === "number" ? params.offset : -1;
+        requestedOffsets.push(offset);
+        if (offset === 0) {
+          return Promise.resolve({ json: page1, params: { groupId: "grp_1", n: 100, offset: 0 } });
+        }
+        return Promise.resolve({ json: [createMember({ userId: "usr_last" })], params: { groupId: "grp_1", n: 100, offset: 100 } });
+      });
+
+      const { loadAllGroupMembers, stopLoadAllGroupMembers, isLoadingAllGroupMembers, loadMoreGroupMembersParams } = useGroupMembers(groupDialog, createDeps());
+
+      const firstRun = loadAllGroupMembers();
+      await vi.waitFor(() => {
+        expect(isLoadingAllGroupMembers.value).toBe(true);
+      });
+      stopLoadAllGroupMembers();
+      await firstRun;
+
+      expect(isLoadingAllGroupMembers.value).toBe(false);
+      expect(groupDialog.value.members).toHaveLength(100);
+      expect(loadMoreGroupMembersParams.value.offset).toBe(100);
+      expect(requestedOffsets).toEqual([0]);
+
+      await loadAllGroupMembers();
+
+      expect(requestedOffsets).toEqual([0, 100]);
+      expect(groupDialog.value.members).toHaveLength(101);
+      expect(isLoadingAllGroupMembers.value).toBe(false);
+    });
+  });
 });

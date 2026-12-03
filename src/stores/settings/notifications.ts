@@ -5,6 +5,7 @@ import { useI18n } from "vue-i18n";
 import { sharedFeedFiltersDefaults } from "../../shared/constants/feed-filters";
 import { useModalStore } from "../modal";
 import { useVrStore } from "../vr";
+import { createNotificationAlarm } from "./notification-alarm";
 
 import { configRepository } from "../../services/config";
 
@@ -13,6 +14,7 @@ type FeedFilterMap = Record<string, string | undefined>;
 type SharedFeedFilters = {
   noty: FeedFilterMap;
   wrist: FeedFilterMap;
+  alarm?: FeedFilterMap | undefined;
 };
 
 type PromptResult = {
@@ -35,7 +37,20 @@ function isFeedFilterMap(value: unknown): value is FeedFilterMap {
 }
 
 function isSharedFeedFilters(value: unknown): value is SharedFeedFilters {
-  return typeof value === "object" && value !== null && "noty" in value && isFeedFilterMap(value.noty) && "wrist" in value && isFeedFilterMap(value.wrist);
+  if (
+    typeof value !== "object" ||
+    value === null ||
+    !("noty" in value) ||
+    !isFeedFilterMap(value.noty) ||
+    !("wrist" in value) ||
+    !isFeedFilterMap(value.wrist)
+  ) {
+    return false;
+  }
+  if ("alarm" in value && value.alarm !== undefined) {
+    return isFeedFilterMap(value.alarm);
+  }
+  return true;
 }
 
 function isPromptResult(value: unknown): value is PromptResult {
@@ -57,7 +72,16 @@ export const useNotificationsSettingsStore = defineStore("NotificationsSettings"
   const imageNotifications = ref(true);
   const desktopToast = ref("Never");
   const afkDesktopToast = ref(false);
-  const queueReadyAlarm = ref(false);
+  const {
+    notificationAlarmSound,
+    notificationAlarmVolume,
+    isNotificationAlarmPlaying,
+    browseNotificationAlarmSound,
+    clearNotificationAlarmSound,
+    playNotificationAlarm,
+    stopNotificationAlarm,
+    setNotificationAlarmVolume,
+  } = createNotificationAlarm({ t, logRejection, saveSetting });
   const notificationTTS = ref("Never");
   const notificationTTSNickName = ref(false);
   const inventoryBundleNotifications = ref(true);
@@ -151,6 +175,7 @@ export const useNotificationsSettingsStore = defineStore("NotificationsSettings"
       Muted: "On",
       Unmuted: "On",
     },
+    alarm: { ...sharedFeedFiltersDefaults.alarm },
   });
   const isTestTTSVisible = ref(false);
   const notificationTTSVoice = ref(0);
@@ -171,6 +196,8 @@ export const useNotificationsSettingsStore = defineStore("NotificationsSettings"
       desktopToastConfig,
       isAfkDesktopToastConfig,
       isQueueReadyAlarmConfig,
+      notificationAlarmSoundConfig,
+      notificationAlarmVolumeConfig,
       notificationTTSConfig,
       isNotificationTTSNickNameConfig,
       isInventoryBundleNotificationsConfig,
@@ -190,6 +217,8 @@ export const useNotificationsSettingsStore = defineStore("NotificationsSettings"
       configRepository.getString("VRCX_desktopToast", "Never"),
       configRepository.getBool("VRCX_afkDesktopToast", false),
       configRepository.getBool("VRCX_queueReadyAlarm", false),
+      configRepository.getString("VRCX_notificationAlarmSound", ""),
+      configRepository.getInt("VRCX_notificationAlarmVolume", 100),
       configRepository.getString("VRCX_notificationTTS", "Never"),
       configRepository.getBool("VRCX_notificationTTSNickName", false),
       configRepository.getBool("VRCX_inventoryBundleNotifications", true),
@@ -209,7 +238,8 @@ export const useNotificationsSettingsStore = defineStore("NotificationsSettings"
     imageNotifications.value = isImageNotificationsConfig;
     desktopToast.value = desktopToastConfig;
     afkDesktopToast.value = isAfkDesktopToastConfig;
-    queueReadyAlarm.value = isQueueReadyAlarmConfig;
+    notificationAlarmSound.value = notificationAlarmSoundConfig;
+    notificationAlarmVolume.value = notificationAlarmVolumeConfig;
     notificationTTS.value = notificationTTSConfig;
     notificationTTSNickName.value = isNotificationTTSNickNameConfig;
     inventoryBundleNotifications.value = isInventoryBundleNotificationsConfig;
@@ -223,7 +253,7 @@ export const useNotificationsSettingsStore = defineStore("NotificationsSettings"
     notificationPosition.value = notificationPositionConfig;
     notificationTimeout.value = Number(notificationTimeoutConfig);
 
-    initSharedFeedFilters();
+    initSharedFeedFilters(isQueueReadyAlarmConfig);
 
     setTimeout(() => {
       updateTTSVoices();
@@ -271,10 +301,6 @@ export const useNotificationsSettingsStore = defineStore("NotificationsSettings"
     desktopToast.value = value;
     saveSetting(configRepository.setString("VRCX_desktopToast", value));
   }
-  function setQueueReadyAlarm() {
-    queueReadyAlarm.value = !queueReadyAlarm.value;
-    saveSetting(configRepository.setBool("VRCX_queueReadyAlarm", queueReadyAlarm.value));
-  }
 
   function setAfkDesktopToast() {
     afkDesktopToast.value = !afkDesktopToast.value;
@@ -297,7 +323,7 @@ export const useNotificationsSettingsStore = defineStore("NotificationsSettings"
     freeStoreItemNotifications.value = !freeStoreItemNotifications.value;
     saveSetting(configRepository.setBool("VRCX_freeStoreItemNotifications", freeStoreItemNotifications.value));
   }
-  function initSharedFeedFilters() {
+  function initSharedFeedFilters(isQueueReadyAlarm: boolean) {
     if (!sharedFeedFilters.value.noty["Blocked"]) {
       sharedFeedFilters.value.noty["Blocked"] = "Off";
       sharedFeedFilters.value.noty["Unblocked"] = "Off";
@@ -349,6 +375,14 @@ export const useNotificationsSettingsStore = defineStore("NotificationsSettings"
     }
     if (!sharedFeedFilters.value.wrist["boop"] || sharedFeedFilters.value.wrist["boop"] === "On") {
       sharedFeedFilters.value.wrist["boop"] = "Friends";
+    }
+    if (!sharedFeedFilters.value.alarm) {
+      sharedFeedFilters.value.alarm = { ...sharedFeedFiltersDefaults.alarm };
+      if (isQueueReadyAlarm) {
+        sharedFeedFilters.value.alarm["group.queueReady"] = "On";
+      }
+      saveSetting(configRepository.setString("sharedFeedFilters", JSON.stringify(sharedFeedFilters.value)));
+      saveSetting(configRepository.remove("VRCX_queueReadyAlarm"));
     }
   }
   function setNotificationTTSVoice(index: number) {
@@ -473,7 +507,9 @@ export const useNotificationsSettingsStore = defineStore("NotificationsSettings"
     imageNotifications,
     desktopToast,
     afkDesktopToast,
-    queueReadyAlarm,
+    notificationAlarmSound,
+    notificationAlarmVolume,
+    isNotificationAlarmPlaying,
     notificationTTS,
     notificationTTSNickName,
     inventoryBundleNotifications,
@@ -495,7 +531,11 @@ export const useNotificationsSettingsStore = defineStore("NotificationsSettings"
     setImageNotifications,
     setDesktopToast,
     setAfkDesktopToast,
-    setQueueReadyAlarm,
+    browseNotificationAlarmSound,
+    clearNotificationAlarmSound,
+    playNotificationAlarm,
+    stopNotificationAlarm,
+    setNotificationAlarmVolume,
     setNotificationTTS,
     setNotificationTTSNickName,
     setInventoryBundleNotifications,

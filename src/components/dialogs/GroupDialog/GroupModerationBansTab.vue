@@ -21,14 +21,11 @@
       </div>
     </div>
 
-    <DataTableLayout
-      auto-height
-      :table="tanstackTable"
-      :loading="loading"
-      :page-sizes="pageSizes"
-      :total-items="totalItems"
-      :on-page-change="handlePageChange"
-    />
+    <DataTableLayout auto-height :table="tanstackTable" :loading="loading" :page-sizes="pageSizes" :total-items="totalItems" :on-page-change="handlePageChange">
+      <template #row-context-menu="{ row }">
+        <GroupModerationRowMenu :member="row.original" :group-ref="groupRef" @show-history="(...args) => $emit('show-history', ...args)" />
+      </template>
+    </DataTableLayout>
   </div>
 </template>
 
@@ -47,6 +44,8 @@ import { createColumns, type GroupBansColumnContext } from "./group-member-moder
 import type { ModerationRow } from "./group-moderation-types";
 import { useGroupTableSearch } from "./use-group-table-search";
 import { useVrcxVueTable } from "@/lib/table/use-vrcx-vue-table";
+
+import GroupModerationRowMenu from "./GroupModerationRowMenu.vue";
 
 const props = withDefaults(
   defineProps<{
@@ -68,6 +67,7 @@ defineEmits<{
   "select-all": [rows: ModerationRow[]];
   export: [];
   import: [];
+  "show-history": [userId: string, displayName: string];
 }>();
 
 const { t } = useI18n();

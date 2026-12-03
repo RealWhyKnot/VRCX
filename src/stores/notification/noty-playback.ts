@@ -54,6 +54,7 @@ export function resolveNotyUserId(noty: NotyEntry, userStore: UserStore): string
 export function createNotyPlayback(deps: NotyPlaybackDeps) {
   const { userStore, friendStore, gameStore, locationStore, notificationsSettingsStore, wristOverlaySettingsStore, overlay } = deps;
   const notyMap = new Map<string, string>();
+  let lastAlarmAt = 0;
 
   async function playNotyTTS(noty: NotyEntry, displayName: string, message: string) {
     let speakName = displayName;
@@ -184,18 +185,36 @@ export function createNotyPlayback(deps: NotyPlaybackDeps) {
     }
   }
 
-  function notyFilterMode(noty: NotyEntry): string | undefined {
-    const notyFilter: Record<string, string | undefined> = notificationsSettingsStore.sharedFeedFilters.noty;
-    return notyFilter[noty.type];
+  function playFilteredNoty(noty: NotyEntry, isMatch: (filter: string | undefined) => boolean) {
+    const { noty: notyFilter, alarm: alarmFilter } = notificationsSettingsStore.sharedFeedFilters;
+    if (isMatch(notyFilter[noty.type])) {
+      playNoty(noty);
+    }
+    if (isMatch(alarmFilter?.[noty.type])) {
+      playNotyAlarm(noty);
+    }
+  }
+
+  function playNotyAlarm(noty: NotyEntry) {
+    if (!watchState.isFriendsLoaded) {
+      return;
+    }
+    if (noty.created_at < new Date(Date.now() - 60000).toJSON()) {
+      return;
+    }
+    const now = Date.now();
+    if (now - lastAlarmAt < 2000) {
+      return;
+    }
+    lastAlarmAt = now;
+    void notificationsSettingsStore.playNotificationAlarm().catch(logError);
+    AppApi.FlashWindow().catch(logError);
   }
 
   function queueNotificationNoty(noty: NotyEntry) {
     noty.isFriend = friendStore.friends.has(noty.senderUserId ?? "");
     noty.isFavorite = friendStore.localFavoriteFriends.has(noty.senderUserId ?? "");
-    const mode = notyFilterMode(noty);
-    if (mode && (mode === "On" || mode === "Friends" || (mode === "VIP" && noty.isFavorite))) {
-      playNoty(noty);
-    }
+    playFilteredNoty(noty, (filter) => filter === "On" || filter === "Friends" || (filter === "VIP" && Boolean(noty.isFavorite)));
   }
 
   function queueGameLogNoty(gamelog: NotyEntry) {
@@ -240,10 +259,10 @@ export function createNotyPlayback(deps: NotyPlaybackDeps) {
         noty.isFavorite = friendStore.localFavoriteFriends.has(refId);
       }
     }
-    const mode = notyFilterMode(noty);
-    if (mode && (mode === "On" || mode === "Everyone" || (mode === "Friends" && noty.isFriend) || (mode === "VIP" && noty.isFavorite))) {
-      playNoty(noty);
-    }
+    playFilteredNoty(
+      noty,
+      (filter) => filter === "On" || filter === "Everyone" || (filter === "Friends" && Boolean(noty.isFriend)) || (filter === "VIP" && Boolean(noty.isFavorite))
+    );
   }
 
   function queueFeedNoty(feed: NotyEntry) {
@@ -257,10 +276,10 @@ export function createNotyPlayback(deps: NotyPlaybackDeps) {
     }
     noty.isFriend = friendStore.friends.has(noty.userId ?? "");
     noty.isFavorite = friendStore.localFavoriteFriends.has(noty.userId ?? "");
-    const mode = notyFilterMode(noty);
-    if (mode && (mode === "Everyone" || (mode === "Friends" && noty.isFriend) || (mode === "VIP" && noty.isFavorite))) {
-      playNoty(noty);
-    }
+    playFilteredNoty(
+      noty,
+      (filter) => filter === "Everyone" || (filter === "Friends" && Boolean(noty.isFriend)) || (filter === "VIP" && Boolean(noty.isFavorite))
+    );
   }
 
   function queueFriendLogNoty(noty: NotyEntry) {
@@ -269,10 +288,7 @@ export function createNotyPlayback(deps: NotyPlaybackDeps) {
     }
     noty.isFriend = friendStore.friends.has(noty.userId ?? "");
     noty.isFavorite = friendStore.localFavoriteFriends.has(noty.userId ?? "");
-    const mode = notyFilterMode(noty);
-    if (mode && (mode === "On" || mode === "Friends" || (mode === "VIP" && noty.isFavorite))) {
-      playNoty(noty);
-    }
+    playFilteredNoty(noty, (filter) => filter === "On" || filter === "Friends" || (filter === "VIP" && Boolean(noty.isFavorite)));
   }
 
   function queueModerationNoty(noty: NotyEntry) {
@@ -282,9 +298,7 @@ export function createNotyPlayback(deps: NotyPlaybackDeps) {
       noty.isFriend = friendStore.friends.has(noty.userId);
       noty.isFavorite = friendStore.localFavoriteFriends.has(noty.userId);
     }
-    if (notyFilterMode(noty) === "On") {
-      playNoty(noty);
-    }
+    playFilteredNoty(noty, (filter) => filter === "On");
   }
 
   return {

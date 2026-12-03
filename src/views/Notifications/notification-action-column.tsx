@@ -1,10 +1,11 @@
-import { Ban, BellOff, Check, Link, MessageCircle, Reply, Tag, Trash2, X } from "lucide-vue-next";
+import { Ban, BellOff, Check, Link, MessageCircle, Reply, ShieldUser, Tag, Trash2, X } from "lucide-vue-next";
 import Tooltip from "../../components/ui/tooltip/Tooltip.vue";
 import TooltipContent from "../../components/ui/tooltip/TooltipContent.vue";
 import TooltipTrigger from "../../components/ui/tooltip/TooltipTrigger.vue";
+import { showGroupMemberModerationDialog } from "../../coordinators/group-dialog-coordinator";
 import type { NotificationResponse } from "../../stores/notification/types";
 import type { VrcxColumn } from "../FriendList/vrcx-column";
-import { t } from "./notification-column-helpers";
+import { isGroupId, t, textOf } from "./notification-column-helpers";
 import type { NotificationColumnDeps, NotificationRow } from "./notification-column-types";
 
 const getResponseIcon = (response: NotificationResponse, notificationType: string) => {
@@ -72,6 +73,7 @@ export const createActionColumn = ({
       original.$friendRequestOutcome === undefined
         ? original.type !== "friendRequest" && original.type !== "ignoredFriendRequest"
         : isNotificationExpired(original);
+    const groupId = isGroupId(original.senderUserId) ? original.senderUserId : (textOf(original.data, "groupId") ?? textOf(original.details, "groupId") ?? "");
 
     return (
       <div class="flex items-center justify-end gap-2">
@@ -218,6 +220,23 @@ export const createActionColumn = ({
               </Tooltip>
             ) : null}
           </span>
+        ) : null}
+        {original.type === "group.joinRequest" && groupId ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                class="inline-flex h-6 ml-1 items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer"
+                aria-label={t("view.notification.actions.open_moderation")}
+                onClick={() => showGroupMemberModerationDialog(groupId, "", "join")}
+              >
+                <ShieldUser class="h-4 w-4" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="top">
+              <span>{t("view.notification.actions.open_moderation")}</span>
+            </TooltipContent>
+          </Tooltip>
         ) : null}
         {canShowDeleteLog ? (
           <Tooltip>
