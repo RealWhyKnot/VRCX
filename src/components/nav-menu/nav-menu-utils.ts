@@ -2,6 +2,40 @@ import type { NavDefinition, NavLayoutEntry, NavLayoutFolderEntry, NavMenuChild,
 
 const DEFAULT_FOLDER_ICON = "ri-folder-line";
 
+const LEGACY_NAV_KEYS = new Map([
+  ["tool-instance-browser", "instance-browser"],
+  ["tool-people-patterns", "people-patterns"],
+  ["tool-my-groups", "my-groups"],
+]);
+
+const NAV_PLACEMENTS = new Map<string, { after: string } | { folderId: string }>([
+  ["instance-browser", { after: "player-list" }],
+  ["people-patterns", { folderId: "default-folder-social" }],
+  ["my-groups", { folderId: "default-folder-social" }],
+]);
+
+function canonicalNavKey(key: string): string {
+  return LEGACY_NAV_KEYS.get(key) ?? key;
+}
+
+function placeNavItem(layout: NavLayoutEntry[], key: string): boolean {
+  const placement = NAV_PLACEMENTS.get(key);
+  if (!placement) {
+    return false;
+  }
+  if ("folderId" in placement) {
+    const folder = layout.find((entry): entry is NavLayoutFolderEntry => entry.type === "folder" && entry.id === placement.folderId);
+    folder?.items.push(key);
+    return Boolean(folder);
+  }
+  const index = layout.findIndex((entry) => entry.type === "item" && entry.key === placement.after);
+  if (index === -1) {
+    return false;
+  }
+  layout.splice(index + 1, 0, { type: "item", key });
+  return true;
+}
+
 export type NavDefinitionLike = Pick<NavDefinition, "key" | "routeName" | "action">;
 
 function isStringKey(value: unknown): value is string {
@@ -38,7 +72,8 @@ export function sanitizeLayout(
   const normalized: NavLayoutEntry[] = [];
   const chartsKeys = ["charts-instance", "charts-mutual", "charts-hot-worlds"];
 
-  const appendItemEntry = (key: string, target: NavLayoutEntry[] = normalized) => {
+  const appendItemEntry = (rawKey: string, target: NavLayoutEntry[] = normalized) => {
+    const key = canonicalNavKey(rawKey);
     if (!key || usedKeys.has(key) || !definitionMap.has(key)) {
       return;
     }
@@ -75,7 +110,8 @@ export function sanitizeLayout(
     }
 
     const folderItems: string[] = [];
-    entry.items.forEach((key) => {
+    entry.items.forEach((rawKey) => {
+      const key = canonicalNavKey(rawKey);
       if (!key || usedKeys.has(key) || !definitionMap.has(key)) {
         return;
       }
@@ -109,6 +145,10 @@ export function sanitizeLayout(
           usedKeys.add(item.key);
           return;
         }
+      }
+      if (placeNavItem(normalized, item.key)) {
+        usedKeys.add(item.key);
+        return;
       }
       appendItemEntry(item.key);
     }

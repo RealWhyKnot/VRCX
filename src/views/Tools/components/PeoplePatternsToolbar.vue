@@ -1,12 +1,5 @@
 <template>
   <div class="flex min-w-0 flex-col" data-testid="people-toolbar">
-    <div class="ml-2 flex items-center gap-2">
-      <Button variant="ghost" size="sm" class="mr-3" @click="emit('back')">
-        <ArrowLeft />
-        {{ t("nav_tooltip.tools") }}
-      </Button>
-      <span class="header">{{ t("view.tools.user.people_patterns") }}</span>
-    </div>
     <TabsUnderline :model-value="view" :items="tabs" @update:model-value="pick">
       <template v-for="entry in PEOPLE_VIEWS" :key="entry" #[`label-${entry}`]>
         <span :data-testid="`people-tab-${entry}`">{{ t(`view.tools.people_patterns.tab_${entry}`) }}</span>
@@ -33,7 +26,7 @@
 </template>
 
 <script setup lang="ts">
-import { ArrowLeft, RefreshCw } from "lucide-vue-next";
+import { RefreshCw } from "lucide-vue-next";
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 
@@ -47,7 +40,7 @@ import { PEOPLE_VIEWS, isPeopleView, type PeopleView } from "@/shared/utils/peop
 defineOptions({ name: "PeoplePatternsToolbar" });
 
 defineProps<{ view: PeopleView; isLoading: boolean }>();
-const emit = defineEmits<{ "update:view": [view: PeopleView]; refresh: []; back: [] }>();
+const emit = defineEmits<{ "update:view": [view: PeopleView]; refresh: [] }>();
 const search = defineModel<string>("search", { required: true });
 
 const { t } = useI18n();

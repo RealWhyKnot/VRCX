@@ -13,7 +13,8 @@ import {
   readSightingFilters,
   sightingFilterQuery,
   sightingSignature,
-  splitNames,
+  splitList,
+  splitPeople,
   type Sighting,
 } from "../../../src/shared/utils/instance-sightings";
 
@@ -121,10 +122,19 @@ describe("createSightingThrottle", () => {
   });
 });
 
-describe("splitNames", () => {
-  test("splits on the separator the query joins with", () => {
-    expect(splitNames("Ann\u001fBob, Jr.\u001f\u001fCy")).toEqual(["Ann", "Bob, Jr.", "Cy"]);
-    expect(splitNames("")).toEqual([]);
+describe("splitList and splitPeople", () => {
+  test("splits joined lists and keeps empty slots aligned", () => {
+    expect(splitList("usr_a\u001f\u001fusr_c")).toEqual(["usr_a", "", "usr_c"]);
+    expect(splitList("")).toEqual([]);
+  });
+
+  test("reads friend flag, id and name and skips unnamed people", () => {
+    const joined = ["1\u001eusr_a\u001eAnn", "0\u001e\u001eBob, Jr.", "0\u001eusr_c\u001e"].join("\u001f");
+    expect(splitPeople(joined)).toEqual([
+      { userId: "usr_a", displayName: "Ann", isFriend: true },
+      { userId: "", displayName: "Bob, Jr.", isFriend: false },
+    ]);
+    expect(splitPeople("")).toEqual([]);
   });
 });
 

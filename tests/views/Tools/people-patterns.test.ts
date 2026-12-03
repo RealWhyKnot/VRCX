@@ -25,13 +25,11 @@ const mocks = vi.hoisted(() => ({
   openInstanceLog: vi.fn<(filters: Record<string, string>) => void>(),
   getVoteKickEvents: vi.fn<() => Promise<VoteKickEvent[]>>(),
   lookupUser: vi.fn<(ref: { displayName?: string }) => Promise<void>>(),
-  routerPush: vi.fn<(to: { name: string }) => Promise<void>>(),
   toastError: vi.fn<(message: string) => void>(),
   logError: vi.fn<(err: unknown) => void>(),
 }));
 
 vi.mock("vue-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
-vi.mock("vue-router", () => ({ useRouter: () => ({ push: mocks.routerPush }) }));
 vi.mock("vue-sonner", () => ({ toast: { error: mocks.toastError } }));
 vi.mock("../../../src/plugins/i18n", () => ({ i18n: { global: { t: (key: string) => key } } }));
 vi.mock("../../../src/coordinators/date-coordinator", () => ({ formatDateFilter: (value: string, format: string) => `${format}:${value}` }));

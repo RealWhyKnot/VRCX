@@ -7,7 +7,8 @@ const MAX_SIGHTING_PEOPLE = 80;
 const MAX_TRACKED_LOCATIONS = 500;
 const MAX_SIGHTING_ROWS = 1000;
 const MAX_FILTER_LENGTH = 100;
-const NAME_SEPARATOR = "\u001f";
+const LIST_SEPARATOR = "\u001f";
+const FIELD_SEPARATOR = "\u001e";
 const DATE_ONLY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const ISO_TIMESTAMP_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?$/i;
 
@@ -34,6 +35,12 @@ type Sighting = {
   people: SightedPerson[];
 };
 
+type SightingPersonRef = {
+  userId: string;
+  displayName: string;
+  isFriend: boolean;
+};
+
 type SightingRow = {
   id: string;
   at: string;
@@ -43,7 +50,7 @@ type SightingRow = {
   creatorName: string;
   userCount: number;
   capacity: number;
-  names: string[];
+  people: SightingPersonRef[];
   peopleCount: number;
   unnamedCount: number;
   source: SightingSource | "";
@@ -141,8 +148,20 @@ function createSightingThrottle(): SightingThrottle {
   };
 }
 
-function splitNames(joined: string): string[] {
-  return joined ? joined.split(NAME_SEPARATOR).filter((name) => name.length > 0) : [];
+function splitList(joined: string): string[] {
+  return joined ? joined.split(LIST_SEPARATOR) : [];
+}
+
+function splitPeople(joined: string): SightingPersonRef[] {
+  const people: SightingPersonRef[] = [];
+  for (const item of splitList(joined)) {
+    const [flag = "", userId = "", ...rest] = item.split(FIELD_SEPARATOR);
+    const displayName = rest.join(FIELD_SEPARATOR);
+    if (displayName) {
+      people.push({ userId, displayName, isFriend: flag === "1" });
+    }
+  }
+  return people;
 }
 
 function asSightingSource(value: unknown): SightingSource | "" {
@@ -266,6 +285,7 @@ export {
   readSightingFilters,
   sightingFilterQuery,
   sightingSignature,
-  splitNames,
+  splitList,
+  splitPeople,
 };
-export type { PictureOwnerKind, SightedPerson, Sighting, SightingFilters, SightingRow, SightingSource, SightingThrottle };
+export type { PictureOwnerKind, SightedPerson, Sighting, SightingFilters, SightingPersonRef, SightingRow, SightingSource, SightingThrottle };

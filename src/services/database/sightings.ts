@@ -1,16 +1,20 @@
 import { cellNumber, cellText } from "./cells.ts";
 
 import { sqliteService } from "../sqlite.ts";
-import { MAX_SIGHTING_ROWS, asSightingSource, normalizeSightingDateRange, splitNames } from "../../shared/utils/instance-sightings.ts";
-import type { PictureOwnerKind, Sighting, SightingFilters, SightingRow } from "../../shared/utils/instance-sightings.ts";
-import { MAX_INSIGHTS, MAX_WHERE_SEEN_PER_KIND, asWhereSeenKind, parseSources, worldIdOf } from "../../shared/utils/where-seen.ts";
-import type { SeenWithPerson, WhereSeenEntry } from "../../shared/utils/where-seen.ts";
+import { MAX_SIGHTING_ROWS, asSightingSource, normalizeSightingDateRange, splitList, splitPeople } from "../../shared/utils/instance-sightings.ts";
+import type { PictureOwnerKind, Sighting, SightingFilters, SightingPersonRef, SightingRow } from "../../shared/utils/instance-sightings.ts";
+import { MAX_WHERE_SEEN_PER_KIND, asWhereSeenKind, pairFriends, parseSources, worldIdOf } from "../../shared/utils/where-seen.ts";
+import type { WhereSeenEntry } from "../../shared/utils/where-seen.ts";
 
 type SavedPictureOwner = {
   fileId: string;
   kind: string;
   userId: string;
   displayName: string;
+};
+
+type InstancePerson = SightingPersonRef & {
+  createdAt: string;
 };
 
 type SightingSummary = {
@@ -106,7 +110,7 @@ async function searchInstanceSightings(filters: SightingFilters): Promise<Sighti
     }
     const worldName = cellText(row[3]) ?? "";
     const creatorName = cellText(row[5]) ?? "";
-    const names = splitNames(cellText(row[8]) ?? "");
+    const people = splitPeople(cellText(row[8]) ?? "");
     const peopleCount = cellNumber(row[9]) ?? 0;
     sightings.push({
       id: String(id),
@@ -117,9 +121,9 @@ async function searchInstanceSightings(filters: SightingFilters): Promise<Sighti
       creatorName,
       userCount: cellNumber(row[6]) ?? 0,
       capacity: cellNumber(row[7]) ?? 0,
-      names,
+      people,
       peopleCount,
-      unnamedCount: Math.max(0, peopleCount - names.length),
+      unnamedCount: Math.max(0, peopleCount - people.length),
       source: asSightingSource(row[10]),
     });
   }
@@ -147,19 +151,21 @@ async function getUserWhereSeen(userId: string): Promise<WhereSeenEntry[]> {
       creatorId: cellText(row[6]) ?? "",
       creatorName: cellText(row[7]) ?? "",
       sources: parseSources(cellText(row[8]) ?? ""),
-      mutuals: cellNumber(row[9]) ?? 0,
+      friends: pairFriends(splitList(cellText(row[9]) ?? ""), splitList(cellText(row[10]) ?? "")),
+      hasDetails: cellNumber(row[11]) === 1,
     });
   }
   return entries;
 }
 
-async function getUserSeenWith(userId: string, selfId: string): Promise<SeenWithPerson[]> {
-  const rows = await sqliteService.rows(DatabaseApi.GetUserSeenWith(userId, selfId, MAX_INSIGHTS));
-  const people: SeenWithPerson[] = [];
+async function getSightingPeopleFromInstance(location: string): Promise<InstancePerson[]> {
+  const rows = await sqliteService.rows(DatabaseApi.GetSightingPeopleFromInstance(location));
+  const people: InstancePerson[] = [];
   for (const row of rows) {
-    const id = cellText(row[0]);
-    if (id) {
-      people.push({ userId: id, displayName: cellText(row[1]) ?? "", places: cellNumber(row[2]) ?? 0, lastAt: cellText(row[3]) ?? "" });
+    const userId = cellText(row[0]);
+    const displayName = cellText(row[1]) ?? "";
+    if (userId) {
+      people.push({ userId, displayName: displayName || userId, isFriend: cellNumber(row[2]) === 1, createdAt: cellText(row[3]) ?? "" });
     }
   }
   return people;
@@ -198,7 +204,7 @@ const sightings = {
   addInstanceSighting,
   searchInstanceSightings,
   getUserWhereSeen,
-  getUserSeenWith,
+  getSightingPeopleFromInstance,
   getSightingSummary,
   getLocationSightingSummary,
   getWorldSightingSummary,
@@ -208,4 +214,4 @@ const sightings = {
 };
 
 export { sightings };
-export type { LocationSightingSummary, SightingSummary, SavedPictureOwner, WorldSightingSummary };
+export type { LocationSightingSummary, SightingSummary, SavedPictureOwner, InstancePerson, WorldSightingSummary };

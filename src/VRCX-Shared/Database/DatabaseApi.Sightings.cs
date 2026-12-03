@@ -9,6 +9,12 @@ sealed partial class DatabaseApi
 {
     private const long KeptSightings = 50_000;
 
+    private const string SightingPersonId = "COALESCE(NULLIF(p.user_id, ''), o.user_id, '')";
+
+    private const string SightingPersonName = "COALESCE(NULLIF(p.display_name, ''), NULLIF(o.display_name, ''), '')";
+
+    private const string SightingPersonOwner = "LEFT JOIN picture_owners o ON p.user_id = '' AND p.file_id != '' AND o.file_id = p.file_id AND o.user_id != ''";
+
     public void AddInstanceSighting(string createdAt, string location, string worldId, string worldName, string creatorId, string creatorName, long userCount, long capacity, string source, string[] userIds, string[] fileIds, string[] displayNames, string[] isFriend)
     {
         if (userIds.Length != fileIds.Length || userIds.Length != displayNames.Length || userIds.Length != isFriend.Length)
@@ -64,6 +70,28 @@ sealed partial class DatabaseApi
             ) seen)
         """,
         ("@id", id));
+
+    public string GetSightingPeopleFromInstance(string location) => Rows($"""
+        WITH seen AS (
+            SELECT {SightingPersonId} AS user_id, {SightingPersonName} AS display_name, p.is_friend, s.created_at
+            FROM {UserTable("instance_sightings")} s
+            JOIN {UserTable("instance_sighting_people")} p ON p.sighting_id = s.id
+            {SightingPersonOwner}
+            WHERE s.location = @location
+        )
+        SELECT r.user_id,
+            COALESCE(NULLIF(MAX(r.display_name), ''), {ResolvedName("r.user_id")}),
+            {SightingFriendFlag("MAX(r.is_friend)", "r.user_id")},
+            MIN(r.created_at)
+        FROM seen r
+        WHERE r.user_id != ''
+        GROUP BY r.user_id
+        ORDER BY 3 DESC, 2 COLLATE NOCASE
+        """,
+        ("@location", location));
+
+    private string SightingFriendFlag(string flag, string userId) =>
+        $"CASE WHEN {flag} = 1 OR EXISTS (SELECT 1 FROM {UserTable("friend_log_current")} f WHERE f.user_id = {userId}) THEN 1 ELSE 0 END";
 
     public string GetLocationSightingSummary(string location) => Rows($"""
         SELECT COUNT(*), MAX(user_count), MAX(capacity), MAX(created_at)

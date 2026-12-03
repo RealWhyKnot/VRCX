@@ -20,12 +20,16 @@ sealed partial class DatabaseApi
                 s.creator_id,
                 COALESCE(NULLIF(s.creator_name, ''), {ResolvedName("s.creator_id")}),
                 s.user_count, s.capacity,
-                (SELECT group_concat(person, char(31)) FROM (
-                    SELECT COALESCE(NULLIF(p.display_name, ''), NULLIF(o.display_name, '')) AS person
-                    FROM {people} p
-                    LEFT JOIN picture_owners o ON p.file_id != '' AND o.file_id = p.file_id
-                    WHERE p.sighting_id = s.id
-                    ORDER BY p.is_friend DESC, person
+                (SELECT group_concat(is_friend || char(30) || user_id || char(30) || person, char(31)) FROM (
+                    SELECT q.user_id,
+                        COALESCE(NULLIF(q.name, ''), NULLIF({ResolvedName("q.user_id")}, '')) AS person,
+                        {SightingFriendFlag("q.is_friend", "q.user_id")} AS is_friend
+                    FROM (
+                        SELECT {SightingPersonId} AS user_id, {SightingPersonName} AS name, p.is_friend
+                        FROM {people} p
+                        {SightingPersonOwner}
+                        WHERE p.sighting_id = s.id) q
+                    ORDER BY is_friend DESC, person COLLATE NOCASE
                 ) WHERE person IS NOT NULL),
                 (SELECT COUNT(*) FROM {people} p WHERE p.sighting_id = s.id),
                 s.source

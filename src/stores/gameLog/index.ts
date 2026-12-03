@@ -28,7 +28,15 @@ import { createLatestRequestGuard } from "../../shared/utils/async-sequence";
 import * as workerTimers from "worker-timers";
 
 import type { NotyEntry } from "../notification/types";
-import type { GameLogEntry, GameLogLocationInput, GameLogTableState, NowPlaying, NowPlayingUpdate, PersistedGameLogEntry } from "./types";
+import {
+  isSessionsViewMode,
+  type GameLogEntry,
+  type GameLogLocationInput,
+  type GameLogTableState,
+  type NowPlaying,
+  type NowPlayingUpdate,
+  type PersistedGameLogEntry,
+} from "./types";
 
 function createEmptyNowPlaying(): NowPlaying {
   return {
@@ -163,7 +171,7 @@ export const useGameLogStore = defineStore("GameLog", () => {
       if (value.name === "game-log" || isDashboardPanel) {
         if (sessionsViewMode.value === "sessions") {
           await loadSessionsSegments();
-        } else {
+        } else if (sessionsViewMode.value === "table") {
           await gameLogTableLookup();
         }
       } else {
@@ -197,7 +205,7 @@ export const useGameLogStore = defineStore("GameLog", () => {
     gameLogTable.value.filter = parseSavedFilters(await configRepository.getString("VRCX_gameLogTableFilters", "[]"));
     gameLogTable.value.vip = await configRepository.getBool("VRCX_gameLogTableVIPFilter", false);
     const savedViewMode = await configRepository.getString("VRCX_gameLogViewMode", "table");
-    if (savedViewMode === "sessions" || savedViewMode === "table") {
+    if (isSessionsViewMode(savedViewMode)) {
       sessionsViewMode.value = savedViewMode;
     }
   }
@@ -511,19 +519,20 @@ export const useGameLogStore = defineStore("GameLog", () => {
   }
 
   async function setSessionsViewMode(mode: string) {
-    if (mode !== "sessions" && mode !== "table") {
-      return;
-    }
-    if (sessionsViewMode.value === mode) {
+    if (!isSessionsViewMode(mode) || sessionsViewMode.value === mode) {
       return;
     }
     sessionsViewMode.value = mode;
     configRepository.setString("VRCX_gameLogViewMode", mode).catch(logGameLogError);
     if (mode === "table") {
       await gameLogTableLookup();
-    } else {
-      clearTableData();
+      return;
+    }
+    clearTableData();
+    if (mode === "sessions") {
       await loadSessionsSegments();
+    } else {
+      resetSessionsData();
     }
   }
 

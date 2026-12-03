@@ -1,4 +1,10 @@
-export type SessionsViewMode = "sessions" | "table";
+export const SESSIONS_VIEW_MODES = ["sessions", "table", "sightings"] as const;
+
+export type SessionsViewMode = (typeof SESSIONS_VIEW_MODES)[number];
+
+export function isSessionsViewMode(value: unknown): value is SessionsViewMode {
+  return SESSIONS_VIEW_MODES.some((mode) => mode === value);
+}
 
 export type GameLogSessionMember = {
   displayName: string | null;

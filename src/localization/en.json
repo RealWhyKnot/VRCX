@@ -321,6 +321,7 @@
       "sessions": {
         "switch_to_table": "Table view",
         "switch_to_sessions": "Sessions view",
+        "switch_to_sightings": "Sightings view",
         "date_range": "Date range",
         "players_joined": "{count} players joined",
         "players_left": "{count} players left",
@@ -1763,23 +1764,17 @@
         }
       },
       "where_seen": {
-        "header": "Where Seen",
+        "header": "Instances",
         "refresh": "Refresh",
         "all": "All",
         "visited": "With you",
         "sighted": "Sighted",
         "friend_gps": "Friend GPS",
         "hosted": "Hosted",
-        "creator_placeholder": "Creator",
-        "search_placeholder": "World",
-        "hosts": "Hosts",
-        "seen_with": "Seen with",
+        "search_placeholder": "Search",
+        "friends": "Friends",
         "times": "{count}×",
-        "mutuals": "{count} friends there",
-        "instance_info": "Instance info",
-        "open_instance_log": "Open in Instance Log",
-        "show_more": "Show {count} more",
-        "empty": "Not seen anywhere yet"
+        "instance_info": "Instance info"
       },
       "activity": {
         "header": "Activity",
@@ -2842,7 +2837,8 @@
       "search_placeholder": "Search",
       "table_view": "Table View",
       "chart_view": "Chart View",
-      "seen_summary": "Seen {count}×, peak {peak}"
+      "seen_summary": "Seen {count}×, peak {peak}",
+      "spotted": "Spotted"
     },
     "group_member_moderation": {
       "header": "Group Member Moderation",

@@ -30,6 +30,13 @@ const navDefinitions = [
     routeName: "player-list",
   },
   {
+    key: "instance-browser",
+    icon: "ri-planet-line",
+    tooltip: "view.tools.instance_browser.title",
+    labelKey: "view.tools.instance_browser.title",
+    routeName: "instance-browser",
+  },
+  {
     key: "search",
     icon: "ri-search-line",
     tooltip: "nav_tooltip.search",
@@ -77,6 +84,20 @@ const navDefinitions = [
     tooltip: "nav_tooltip.moderation",
     labelKey: "nav_tooltip.moderation",
     routeName: "moderation",
+  },
+  {
+    key: "people-patterns",
+    icon: "ri-user-search-line",
+    tooltip: "view.tools.user.people_patterns",
+    labelKey: "view.tools.user.people_patterns",
+    routeName: "people-patterns",
+  },
+  {
+    key: "my-groups",
+    icon: "ri-team-line",
+    tooltip: "view.tools.group.my_groups",
+    labelKey: "view.tools.group.my_groups",
+    routeName: "my-groups",
   },
   {
     key: "notification",

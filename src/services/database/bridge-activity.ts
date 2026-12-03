@@ -90,7 +90,7 @@ type ActivityBridge = {
     offset: number
   ): Promise<string>;
   GetUserWhereSeen(userId: string, limit: number): Promise<string>;
-  GetUserSeenWith(userId: string, selfId: string, limit: number): Promise<string>;
+  GetSightingPeopleFromInstance(location: string): Promise<string>;
   GetTopInstanceHosts(limit: number): Promise<string>;
   GetSpottedPeople(selfId: string, limit: number): Promise<string>;
   GetSightingSummary(id: string): Promise<string>;

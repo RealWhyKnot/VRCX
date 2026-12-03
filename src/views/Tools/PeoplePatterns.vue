@@ -10,7 +10,7 @@
       :on-page-size-change="(size) => resizeTable(repeatTable, size)"
     >
       <template #toolbar>
-        <PeoplePatternsToolbar v-model:view="view" v-model:search="searchText" :is-loading="isLoading" @refresh="reload" @back="goBack" />
+        <PeoplePatternsToolbar v-model:view="view" v-model:search="searchText" :is-loading="isLoading" @refresh="reload" />
       </template>
     </DataTableLayout>
     <DataTableLayout
@@ -23,7 +23,7 @@
       :on-page-size-change="(size) => resizeTable(gatheringTable, size)"
     >
       <template #toolbar>
-        <PeoplePatternsToolbar v-model:view="view" v-model:search="searchText" :is-loading="isLoading" @refresh="reload" @back="goBack" />
+        <PeoplePatternsToolbar v-model:view="view" v-model:search="searchText" :is-loading="isLoading" @refresh="reload" />
       </template>
     </DataTableLayout>
     <DataTableLayout
@@ -36,7 +36,7 @@
       :on-page-size-change="(size) => resizeTable(voteKickTable, size)"
     >
       <template #toolbar>
-        <PeoplePatternsToolbar v-model:view="view" v-model:search="searchText" :is-loading="isLoading" @refresh="reload" @back="goBack" />
+        <PeoplePatternsToolbar v-model:view="view" v-model:search="searchText" :is-loading="isLoading" @refresh="reload" />
       </template>
     </DataTableLayout>
     <DataTableLayout
@@ -49,7 +49,7 @@
       :on-page-size-change="(size) => resizeTable(hostTable, size)"
     >
       <template #toolbar>
-        <PeoplePatternsToolbar v-model:view="view" v-model:search="searchText" :is-loading="isLoading" @refresh="reload" @back="goBack" />
+        <PeoplePatternsToolbar v-model:view="view" v-model:search="searchText" :is-loading="isLoading" @refresh="reload" />
       </template>
     </DataTableLayout>
     <DataTableLayout
@@ -62,7 +62,7 @@
       :on-page-size-change="(size) => resizeTable(spottedTable, size)"
     >
       <template #toolbar>
-        <PeoplePatternsToolbar v-model:view="view" v-model:search="searchText" :is-loading="isLoading" @refresh="reload" @back="goBack" />
+        <PeoplePatternsToolbar v-model:view="view" v-model:search="searchText" :is-loading="isLoading" @refresh="reload" />
       </template>
     </DataTableLayout>
     <DataTableLayout
@@ -75,7 +75,7 @@
       :on-page-size-change="(size) => resizeTable(overlapTable, size)"
     >
       <template #toolbar>
-        <PeoplePatternsToolbar v-model:view="view" v-model:search="searchText" :is-loading="isLoading" @refresh="reload" @back="goBack" />
+        <PeoplePatternsToolbar v-model:view="view" v-model:search="searchText" :is-loading="isLoading" @refresh="reload" />
       </template>
     </DataTableLayout>
   </div>
@@ -85,7 +85,6 @@
 import { computed, onActivated, ref, shallowRef, watch } from "vue";
 import { toast } from "vue-sonner";
 import { useI18n } from "vue-i18n";
-import { useRouter } from "vue-router";
 
 import DataTableLayout from "@/components/ui/data-table/DataTableLayout.vue";
 import { showGroupDialog } from "@/coordinators/group-dialog-coordinator";
@@ -128,7 +127,6 @@ import {
 defineOptions({ name: "PeoplePatternsView" });
 
 const { t } = useI18n();
-const router = useRouter();
 const userStore = useUserStore();
 const appearanceSettingsStore = useAppearanceSettingsStore();
 
@@ -195,10 +193,6 @@ async function load(target: PeopleView) {
 
 function reload() {
   void load(view.value).catch(logError);
-}
-
-function goBack() {
-  void router.push({ name: "tools" }).catch(logError);
 }
 
 const columnOptions = { onOpenUser: showUserDialog };

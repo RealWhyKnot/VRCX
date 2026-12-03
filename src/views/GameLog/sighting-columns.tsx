@@ -4,8 +4,8 @@ import Location from "../../components/Location.vue";
 import { i18n } from "../../plugins/i18n";
 import type { SightingRow } from "../../shared/utils/instance-sightings";
 import type { VrcxColumn } from "../FriendList/vrcx-column";
-import { personButton, spacer } from "./people-patterns-columns.tsx";
-import { dateCell, sortButton } from "./table-cells.tsx";
+import { personButton, spacer } from "../Tools/people-patterns-columns.tsx";
+import { dateCell, sortButton } from "../Tools/table-cells.tsx";
 
 const { t } = i18n.global;
 
@@ -57,7 +57,7 @@ function creatorCell(row: SightingRow, options: SightingColumnsOptions) {
 }
 
 function createSightingColumns(options: SightingColumnsOptions): VrcxColumn<SightingRow>[] {
-  const { onLookUp } = options;
+  const { onLookUp, onOpenUser } = options;
   return [
     spacer<SightingRow>(),
     {
@@ -119,17 +119,26 @@ function createSightingColumns(options: SightingColumnsOptions): VrcxColumn<Sigh
       meta: { stretch: true, label: () => t("view.tools.people_patterns.people") },
       header: ({ column }) => sortButton(column, t("view.tools.people_patterns.people")),
       cell: ({ row }) => {
-        const hidden = row.original.names.length - MAX_NAMES_SHOWN;
-        const extra = Math.max(0, hidden) + row.original.unnamedCount;
+        const { people } = row.original;
+        const extra = Math.max(0, people.length - MAX_NAMES_SHOWN) + row.original.unnamedCount;
         return (
           <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 pl-2" data-testid="sighting-people">
-            {row.original.names.slice(0, MAX_NAMES_SHOWN).map((name) => (
-              <span key={name} class="flex max-w-40 min-w-0">
-                {personButton(name, name, onLookUp)}
+            {people.slice(0, MAX_NAMES_SHOWN).map((person) => (
+              <span key={person.userId || person.displayName} class="flex max-w-40 min-w-0 items-center gap-1">
+                {person.userId ? personButton(person.userId, person.displayName, onOpenUser) : personButton(person.displayName, person.displayName, onLookUp)}
+                {person.isFriend ? (
+                  <span class="shrink-0" data-testid="sighting-friend">
+                    💚
+                  </span>
+                ) : null}
               </span>
             ))}
             {extra > 0 ? (
-              <span class="shrink-0 text-xs text-muted-foreground tabular-nums" title={row.original.names.join(", ")} data-testid="sighting-extra">
+              <span
+                class="shrink-0 text-xs text-muted-foreground tabular-nums"
+                title={people.map((person) => person.displayName).join(", ")}
+                data-testid="sighting-extra"
+              >
                 +{extra}
               </span>
             ) : null}

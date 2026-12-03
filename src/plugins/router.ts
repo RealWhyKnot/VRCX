@@ -15,7 +15,6 @@ import Dashboard from "./../views/Dashboard/Dashboard.vue";
 import Gallery from "./../views/Tools/Gallery.vue";
 import GameLog from "./../views/GameLog/GameLog.vue";
 import InstanceBrowser from "./../views/Tools/InstanceBrowser.vue";
-import InstanceLog from "./../views/Tools/InstanceLog.vue";
 import MyGroups from "./../views/Tools/MyGroups.vue";
 import PeoplePatterns from "./../views/Tools/PeoplePatterns.vue";
 import Login from "./../views/Login/Login.vue";
@@ -51,6 +50,7 @@ const routes: RouteRecordRaw[] = [
       },
       { path: "game-log", name: "game-log", component: GameLog },
       { path: "player-list", name: "player-list", component: PlayerList },
+      { path: "instance-browser", name: "instance-browser", component: InstanceBrowser },
       { path: "search", name: "search", component: Search },
       {
         path: "dashboard/:id",
@@ -99,6 +99,8 @@ const routes: RouteRecordRaw[] = [
         name: "friend-list",
         component: FriendList,
       },
+      { path: "social/people-patterns", name: "people-patterns", component: PeoplePatterns },
+      { path: "social/my-groups", name: "my-groups", component: MyGroups },
       {
         path: "charts",
         name: "charts",
@@ -144,30 +146,10 @@ const routes: RouteRecordRaw[] = [
         component: VRChatStore,
         meta: { navKeys: ["tool-vrchat-store", "tools"] },
       },
-      {
-        path: "tools/instance-browser",
-        name: "instance-browser",
-        component: InstanceBrowser,
-        meta: { navKeys: ["tool-instance-browser", "tools"] },
-      },
-      {
-        path: "tools/instance-log",
-        name: "instance-log",
-        component: InstanceLog,
-        meta: { navKeys: ["tool-instance-log", "tools"] },
-      },
-      {
-        path: "tools/my-groups",
-        name: "my-groups",
-        component: MyGroups,
-        meta: { navKeys: ["tool-my-groups", "tools"] },
-      },
-      {
-        path: "tools/people-patterns",
-        name: "people-patterns",
-        component: PeoplePatterns,
-        meta: { navKeys: ["tool-people-patterns", "tools"] },
-      },
+      { path: "tools/instance-browser", redirect: (to) => ({ name: "instance-browser", query: to.query }) },
+      { path: "tools/instance-log", redirect: (to) => ({ name: "game-log", query: { ...to.query, view: "sightings" } }) },
+      { path: "tools/my-groups", redirect: (to) => ({ name: "my-groups", query: to.query }) },
+      { path: "tools/people-patterns", redirect: (to) => ({ name: "people-patterns", query: to.query }) },
       {
         path: "settings",
         name: "settings",

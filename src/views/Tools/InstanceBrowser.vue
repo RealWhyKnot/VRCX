@@ -1,12 +1,7 @@
 <template>
   <div class="x-container flex flex-col overflow-hidden">
     <div class="flex items-center gap-2 ml-2">
-      <Button variant="ghost" size="sm" class="mr-3" @click="goBack">
-        <ArrowLeft />
-        {{ t("nav_tooltip.tools") }}
-      </Button>
-      <span class="header">{{ t("view.tools.instance_browser.title") }}</span>
-      <div class="ml-auto flex min-w-0 items-center gap-2">
+      <div class="flex min-w-0 items-center gap-2">
         <InputGroupField v-model="searchText" :maxlength="100" :placeholder="t('view.tools.instance_browser.search_placeholder')" class="w-[220px] min-w-0" />
         <TooltipWrapper side="bottom" :content="t('view.tools.instance_browser.refresh')">
           <Button
@@ -205,12 +200,11 @@
 </template>
 
 <script setup lang="ts">
-import { ArrowLeft, History, LogIn, Mail, RefreshCw, Users } from "lucide-vue-next";
+import { History, LogIn, Mail, RefreshCw, Users } from "lucide-vue-next";
 import { computed, onActivated } from "vue";
 import { storeToRefs } from "pinia";
 import { toast } from "vue-sonner";
 import { useI18n } from "vue-i18n";
-import { useRouter } from "vue-router";
 
 import Badge from "@/components/ui/badge/Badge.vue";
 import Button from "@/components/ui/button/Button.vue";
@@ -253,7 +247,6 @@ defineOptions({ name: "InstanceBrowserView" });
 const ANY = "any";
 
 const { t } = useI18n();
-const router = useRouter();
 const instanceStore = useInstanceStore();
 const { instanceCategories, instanceVibes } = storeToRefs(instanceStore);
 const launchStore = useLaunchStore();
@@ -290,10 +283,6 @@ function pickSource(value: string | number) {
   if (picked) {
     source.value = picked;
   }
-}
-
-function goBack() {
-  void router.push({ name: "tools" }).catch(logError);
 }
 
 function reload() {

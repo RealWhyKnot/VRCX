@@ -1,33 +1,33 @@
 import { computed, ref, watch } from "vue";
 
 import { database } from "@/services/database";
-import { countByKind, filterWhereSeen, frequentHosts, type SeenWithPerson, type WhereSeenEntry, type WhereSeenFilter } from "@/shared/utils/where-seen";
+import { filterWhereSeen, type WhereSeenEntry, type WhereSeenFilter } from "@/shared/utils/where-seen";
 import { useUserStore } from "@/stores/user";
 
-export const WHERE_SEEN_TAB = "seen";
+const ACTIVITY_TAB = "Activity";
 
-const pendingKind = ref<WhereSeenFilter["kind"]>("");
+const pendingKind = ref<WhereSeenFilter["kind"] | null>(null);
+
+export const isWhereSeenPending = computed(() => pendingKind.value !== null);
 
 function emptyFilter(): WhereSeenFilter {
-  return { kind: "", creator: "", text: "" };
+  return { kind: "", text: "" };
 }
 
 export function openWhereSeen(kind: WhereSeenFilter["kind"] = ""): void {
   const { userDialog } = useUserStore();
   pendingKind.value = kind;
-  userDialog.activeTab = WHERE_SEEN_TAB;
-  userDialog.lastActiveTab = WHERE_SEEN_TAB;
+  userDialog.activeTab = ACTIVITY_TAB;
+  userDialog.lastActiveTab = ACTIVITY_TAB;
 }
 
 type WhereSeenSource = {
   userId: () => string;
-  selfId: () => string;
   isActive: () => boolean;
 };
 
 export function useWhereSeen(source: WhereSeenSource, onError: (error: unknown) => void) {
   const entries = ref<WhereSeenEntry[]>([]);
-  const seenWith = ref<SeenWithPerson[]>([]);
   const isLoading = ref(false);
   const filter = ref<WhereSeenFilter>(emptyFilter());
   let loadedFor = "";
@@ -43,10 +43,9 @@ export function useWhereSeen(source: WhereSeenSource, onError: (error: unknown) 
     loadedFor = userId;
     isLoading.value = true;
     try {
-      const [seen, people] = await Promise.all([database.getUserWhereSeen(userId), database.getUserSeenWith(userId, source.selfId())]);
+      const seen = await database.getUserWhereSeen(userId);
       if (current === ticket) {
         entries.value = seen;
-        seenWith.value = people;
       }
     } catch (error) {
       if (current === ticket) {
@@ -66,7 +65,6 @@ export function useWhereSeen(source: WhereSeenSource, onError: (error: unknown) 
       ticket += 1;
       loadedFor = "";
       entries.value = [];
-      seenWith.value = [];
       filter.value = emptyFilter();
       isLoading.value = false;
     },
@@ -86,21 +84,15 @@ export function useWhereSeen(source: WhereSeenSource, onError: (error: unknown) 
   watch(
     pendingKind,
     (kind) => {
-      if (kind) {
+      if (kind !== null) {
         filter.value = { ...emptyFilter(), kind };
-        pendingKind.value = "";
+        pendingKind.value = null;
       }
     },
     { immediate: true }
   );
 
   const shown = computed(() => filterWhereSeen(entries.value, filter.value));
-  const counts = computed(() => countByKind(entries.value));
-  const hosts = computed(() => frequentHosts(entries.value));
 
-  function toggleCreator(creatorId: string): void {
-    filter.value.creator = filter.value.creator === creatorId ? "" : creatorId;
-  }
-
-  return { entries, seenWith, isLoading, filter, shown, counts, hosts, load, toggleCreator };
+  return { entries, isLoading, filter, shown, load };
 }

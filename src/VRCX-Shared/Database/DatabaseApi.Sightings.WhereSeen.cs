@@ -7,64 +7,45 @@ internal
 #endif
 sealed partial class DatabaseApi
 {
-    private const long SeenWithVisits = 500;
-
-    public string GetUserWhereSeen(string userId, long limit) => Rows($"""
-        WITH {SeenSightingIds()}, seen_rows AS (
-            {VisitedRows()}
-            UNION ALL
-            {SightedRows()}
-            UNION ALL
-            {FriendGpsRows()}
-            UNION ALL
-            {HostedRows()}
-        )
-        SELECT r.kind, r.location, r.first_at, r.last_at, r.times,
-            COALESCE(NULLIF(r.world_name, ''), (SELECT w.name FROM cache_world w WHERE w.id = substr(r.location, 1, instr(r.location, ':') - 1)), ''),
-            r.creator_id,
-            COALESCE(NULLIF(CASE WHEN r.creator_id LIKE 'grp%' THEN r.group_name ELSE '' END, ''), {ResolvedName("r.creator_id")}),
-            COALESCE(r.source, ''), r.mutuals
-        FROM seen_rows r
-        ORDER BY r.last_at DESC
-        """,
-        ("@id", userId),
-        ("@limit", limit));
-
-    public string GetUserSeenWith(string userId, string selfId, long limit)
+    public string GetUserWhereSeen(string userId, long limit)
     {
+        string sightings = UserTable("instance_sightings");
         string people = UserTable("instance_sighting_people");
         return Rows($"""
-            WITH {SeenSightingIds()}, visits AS MATERIALIZED (
-                SELECT location, created_at, time FROM gamelog_join_leave
-                WHERE user_id = @id AND type = 'OnPlayerLeft'
-                ORDER BY created_at DESC
-                LIMIT @visits
-            ), together AS (
-                SELECT COALESCE(NULLIF(p.user_id, ''), o.user_id) AS user_id,
-                    COALESCE(NULLIF(p.display_name, ''), o.display_name) AS display_name,
-                    s.location, s.created_at
-                FROM seen_ids i
-                JOIN {UserTable("instance_sightings")} s ON s.id = i.id
-                JOIN {people} p ON p.sighting_id = s.id
-                LEFT JOIN picture_owners o ON p.user_id = '' AND o.file_id = p.file_id
+            WITH {SeenSightingIds()}, seen_rows AS MATERIALIZED (
+                {VisitedRows()}
                 UNION ALL
-                SELECT g.user_id, g.display_name, g.location, g.created_at
-                FROM visits v
-                JOIN gamelog_join_leave g ON g.location = v.location
-                WHERE g.type = 'OnPlayerLeft'
-                    AND julianday(g.created_at) > julianday(v.created_at) - v.time / 86400000.0
-                    AND julianday(g.created_at) - g.time / 86400000.0 < julianday(v.created_at)
+                {SightedRows()}
+                UNION ALL
+                {FriendGpsRows()}
+                UNION ALL
+                {HostedRows()}
+            ), friend_rows AS (
+                {FriendRows()}
+            ), friend_lists AS (
+                SELECT kind, location, group_concat(user_id, char(31)) AS ids, group_concat(display_name, char(31)) AS names
+                FROM (SELECT * FROM friend_rows ORDER BY display_name COLLATE NOCASE)
+                GROUP BY kind, location
             )
-            SELECT user_id, MAX(display_name), COUNT(DISTINCT location) AS places, MAX(created_at)
-            FROM together
-            WHERE user_id IS NOT NULL AND user_id != '' AND user_id != @id AND user_id != @self
-            GROUP BY user_id
-            ORDER BY places DESC, MAX(created_at) DESC
-            LIMIT @limit
+            SELECT r.kind, r.location, r.first_at, r.last_at, r.times,
+                COALESCE(NULLIF(r.world_name, ''), (SELECT w.name FROM cache_world w WHERE w.id = substr(r.location, 1, instr(r.location, ':') - 1)), ''),
+                r.creator_id,
+                COALESCE(NULLIF(CASE WHEN r.creator_id LIKE 'grp%' THEN r.group_name ELSE '' END, ''), {ResolvedName("r.creator_id")}),
+                COALESCE(r.source, ''),
+                COALESCE(l.ids, ''),
+                COALESCE(l.names, ''),
+                CASE WHEN EXISTS (SELECT 1 FROM gamelog_join_leave g WHERE g.location = r.location)
+                    OR EXISTS (
+                        SELECT 1 FROM {sightings} s
+                        JOIN {people} p ON p.sighting_id = s.id
+                        {SightingPersonOwner}
+                        WHERE s.location = r.location AND {SightingPersonId} != '')
+                    THEN 1 ELSE 0 END
+            FROM seen_rows r
+            LEFT JOIN friend_lists l ON l.kind = r.kind AND l.location = r.location
+            ORDER BY r.last_at DESC
             """,
             ("@id", userId),
-            ("@self", selfId),
-            ("@visits", SeenWithVisits),
             ("@limit", limit));
     }
 
@@ -87,7 +68,7 @@ sealed partial class DatabaseApi
                 (SELECT l.world_name FROM gamelog_location l WHERE l.location = g.location ORDER BY l.created_at DESC LIMIT 1) AS world_name,
                 {CreatorFromLocation("g.location")} AS creator_id,
                 (SELECT l.group_name FROM gamelog_location l WHERE l.location = g.location ORDER BY l.created_at DESC LIMIT 1) AS group_name,
-                '' AS source, 0 AS mutuals
+                '' AS source
             FROM gamelog_join_leave g
             WHERE g.user_id = @id AND g.location LIKE 'wrld%:%'
             GROUP BY g.location
@@ -98,8 +79,7 @@ sealed partial class DatabaseApi
     private string SightedRows() => $"""
         SELECT * FROM (
             SELECT 'sighted', s.location, MIN(s.created_at), MAX(s.created_at) AS last_at, COUNT(*),
-                MAX(s.world_name), MAX(s.creator_id), '', group_concat(DISTINCT s.source),
-                MAX((SELECT COUNT(*) FROM {UserTable("instance_sighting_people")} f WHERE f.sighting_id = s.id AND f.is_friend = 1 AND f.user_id != @id))
+                MAX(s.world_name), MAX(s.creator_id), '', group_concat(DISTINCT s.source)
             FROM {UserTable("instance_sightings")} s
             WHERE s.id IN (SELECT id FROM seen_ids)
             GROUP BY s.location
@@ -110,7 +90,7 @@ sealed partial class DatabaseApi
     private string FriendGpsRows() => $"""
         SELECT * FROM (
             SELECT 'friend_gps', f.location, MIN(f.created_at), MAX(f.created_at) AS last_at, COUNT(*),
-                MAX(f.world_name), {CreatorFromLocation("f.location")}, MAX(f.group_name), '', 0
+                MAX(f.world_name), {CreatorFromLocation("f.location")}, MAX(f.group_name), ''
             FROM {UserTable("feed_gps")} f
             WHERE f.user_id = @id AND f.location LIKE 'wrld%:%'
             GROUP BY f.location
@@ -121,14 +101,45 @@ sealed partial class DatabaseApi
     private string HostedRows() => $"""
         SELECT * FROM (
             SELECT 'hosted', s.location, MIN(s.created_at), MAX(s.created_at) AS last_at, COUNT(*),
-                MAX(s.world_name), @id, '', group_concat(DISTINCT s.source),
-                MAX((SELECT COUNT(*) FROM {UserTable("instance_sighting_people")} f WHERE f.sighting_id = s.id AND f.is_friend = 1))
+                MAX(s.world_name), @id, '', group_concat(DISTINCT s.source)
             FROM {UserTable("instance_sightings")} s
             WHERE s.creator_id = @id
             GROUP BY s.location
             ORDER BY last_at DESC
             LIMIT @limit)
         """;
+
+    private string FriendRows()
+    {
+        string sightings = UserTable("instance_sightings");
+        string people = UserTable("instance_sighting_people");
+        return $"""
+            SELECT u.kind, u.location, u.user_id, COALESCE(NULLIF(MAX(u.display_name), ''), {ResolvedName("u.user_id")}) AS display_name
+            FROM (
+                SELECT r.kind, r.location, {SightingPersonId} AS user_id, {SightingPersonName} AS display_name, p.is_friend
+                FROM seen_rows r
+                JOIN {sightings} s ON s.location = r.location AND s.id IN (SELECT id FROM seen_ids)
+                JOIN {people} p ON p.sighting_id = s.id
+                {SightingPersonOwner}
+                WHERE r.kind = 'sighted'
+                UNION ALL
+                SELECT r.kind, r.location, {SightingPersonId}, {SightingPersonName}, p.is_friend
+                FROM seen_rows r
+                JOIN {sightings} s ON s.location = r.location AND s.creator_id = @id
+                JOIN {people} p ON p.sighting_id = s.id
+                {SightingPersonOwner}
+                WHERE r.kind = 'hosted'
+                UNION ALL
+                SELECT r.kind, r.location, g.user_id, g.display_name, 0
+                FROM seen_rows r
+                CROSS JOIN gamelog_join_leave g ON g.location = r.location
+                WHERE r.kind = 'visited'
+            ) u
+            WHERE u.user_id != '' AND u.user_id != @id
+            GROUP BY u.kind, u.location, u.user_id
+            HAVING {SightingFriendFlag("MAX(u.is_friend)", "u.user_id")} = 1
+            """;
+    }
 
     private static string CreatorFromLocation(string column) => $"""
         CASE

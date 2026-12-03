@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => {
     value: { vip: false, filter: [] as string[], search: "", creator: "", participant: "" },
   };
   const lookup = vi.fn<(...args: unknown[]) => Promise<void>>(() => Promise.resolve());
+  const route: { name: string; query: Record<string, unknown> } = { name: "game-log", query: {} };
   return {
     lookup,
     clearGameLogTableEntityFilters: vi.fn<(...args: unknown[]) => Promise<void>>(() => {
@@ -14,9 +15,10 @@ const mocks = vi.hoisted(() => {
       table.value.participant = "";
       return lookup();
     }),
-    setSessionsViewMode: vi.fn<(...args: unknown[]) => unknown>(),
+    setSessionsViewMode: vi.fn<(...args: unknown[]) => Promise<void>>(() => Promise.resolve()),
     table,
     sessionsViewMode: { value: "table", __v_isRef: true },
+    route,
   };
 });
 
@@ -29,6 +31,7 @@ mocks.clearGameLogTableEntityFilters.mockImplementation(() => {
 
 vi.mock("pinia", async (importOriginal) => ({ ...(await importOriginal<typeof import("pinia")>()), storeToRefs: <T>(store: T) => store }));
 vi.mock("vue-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
+vi.mock("vue-router", () => ({ useRoute: () => mocks.route }));
 vi.mock("../../../src/stores/gameLog", () => ({
   useGameLogStore: () => ({
     gameLogTableLookup: (...args: unknown[]) => mocks.lookup(...args),
@@ -117,10 +120,14 @@ vi.mock("lucide-vue-next", () => ({
   Star: { template: "<i />" },
   Logs: { template: "<i />" },
   Table2: { template: "<i />" },
+  Binoculars: { template: "<i />" },
   X: { template: "<i />" },
 }));
 vi.mock("../../../src/views/GameLog/components/GameLogSessions.vue", () => ({
   default: { template: "<div />" },
+}));
+vi.mock("../../../src/views/GameLog/components/GameLogSightings.vue", () => ({
+  default: { template: '<div data-testid="sightings-stub" />' },
 }));
 vi.mock("../../../src/services/database", () => ({
   database: { deleteGameLogEntry: vi.fn() },
@@ -145,10 +152,26 @@ describe("GameLog.vue", () => {
     mocks.clearGameLogTableEntityFilters.mockClear();
     mocks.table.value.creator = "";
     mocks.table.value.participant = "";
+    mocks.setSessionsViewMode.mockClear();
+    mocks.route.name = "game-log";
+    mocks.route.query = {};
   });
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it("switches to sightings when the link asks for that view", () => {
+    mocks.route.query = { view: "sightings", participant: "usr_x" };
+    const wrapper = mount(GameLog);
+    expect(mocks.setSessionsViewMode).toHaveBeenCalledWith("sightings");
+    wrapper.unmount();
+  });
+
+  it("stays on the table when the link has no view", () => {
+    const wrapper = mount(GameLog);
+    expect(mocks.setSessionsViewMode).not.toHaveBeenCalled();
+    wrapper.unmount();
   });
 
   it("updates filter and triggers lookup when filter changes", async () => {

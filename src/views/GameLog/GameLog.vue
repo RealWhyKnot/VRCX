@@ -3,26 +3,16 @@
     <template v-if="sessionsViewMode === 'sessions'">
       <GameLogSessions>
         <template #leading>
-          <ToggleGroup type="single" variant="outline" size="sm" :model-value="sessionsViewMode" class="shrink-0" @update:model-value="handleViewModeChange">
-            <TooltipWrapper side="bottom" :content="t('view.game_log.sessions.switch_to_sessions')">
-              <ToggleGroupItem
-                value="sessions"
-                class="px-2"
-                :class="sessionsViewMode === 'sessions' && 'bg-accent text-accent-foreground'"
-                :aria-label="t('view.game_log.sessions.switch_to_sessions')"
-              >
-                <Logs class="size-4" />
-              </ToggleGroupItem>
-            </TooltipWrapper>
-            <TooltipWrapper side="bottom" :content="t('view.game_log.sessions.switch_to_table')">
-              <ToggleGroupItem value="table" class="px-2" :aria-label="t('view.game_log.sessions.switch_to_table')">
-                <Table2 class="size-4" />
-              </ToggleGroupItem>
-            </TooltipWrapper>
-          </ToggleGroup>
+          <GameLogViewToggle :mode="sessionsViewMode" @change="handleViewModeChange" />
         </template>
       </GameLogSessions>
     </template>
+
+    <GameLogSightings v-else-if="sessionsViewMode === 'sightings'">
+      <template #leading>
+        <GameLogViewToggle :mode="sessionsViewMode" @change="handleViewModeChange" />
+      </template>
+    </GameLogSightings>
 
     <template v-else>
       <DataTableLayout
@@ -36,23 +26,7 @@
         <template #toolbar>
           <LogTableToolbar v-model:search="gameLogTable.search" :search-placeholder="t('view.game_log.search_placeholder')" @commit-search="lookupGameLog">
             <template #leading>
-              <ToggleGroup type="single" variant="outline" size="sm" :model-value="sessionsViewMode" @update:model-value="handleViewModeChange">
-                <TooltipWrapper side="bottom" :content="t('view.game_log.sessions.switch_to_sessions')">
-                  <ToggleGroupItem value="sessions" class="px-2" :aria-label="t('view.game_log.sessions.switch_to_sessions')">
-                    <Logs class="size-4" />
-                  </ToggleGroupItem>
-                </TooltipWrapper>
-                <TooltipWrapper side="bottom" :content="t('view.game_log.sessions.switch_to_table')">
-                  <ToggleGroupItem
-                    value="table"
-                    class="px-2"
-                    :class="sessionsViewMode === 'table' && 'bg-accent text-accent-foreground'"
-                    :aria-label="t('view.game_log.sessions.switch_to_table')"
-                  >
-                    <Table2 class="size-4" />
-                  </ToggleGroupItem>
-                </TooltipWrapper>
-              </ToggleGroup>
+              <GameLogViewToggle :mode="sessionsViewMode" @change="handleViewModeChange" />
               <FavoritesOnlyToggle :is-active="gameLogTable.vip" @update="setFavoritesOnly" />
             </template>
             <template #filters>
@@ -101,7 +75,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, watch } from "vue";
+import { useRoute } from "vue-router";
 import Button from "@/components/ui/button/Button.vue";
 import InputGroupField from "@/components/ui/input-group/InputGroupField.vue";
 import Select from "@/components/ui/select/Select.vue";
@@ -110,9 +85,7 @@ import SelectGroup from "@/components/ui/select/SelectGroup.vue";
 import SelectItem from "@/components/ui/select/SelectItem.vue";
 import SelectTrigger from "@/components/ui/select/SelectTrigger.vue";
 import SelectValue from "@/components/ui/select/SelectValue.vue";
-import { Logs, Table2, X } from "lucide-vue-next";
-import ToggleGroup from "@/components/ui/toggle-group/ToggleGroup.vue";
-import ToggleGroupItem from "@/components/ui/toggle-group/ToggleGroupItem.vue";
+import { X } from "lucide-vue-next";
 import { storeToRefs } from "pinia";
 import { useI18n } from "vue-i18n";
 
@@ -123,13 +96,15 @@ import type { GameLogEntry } from "../../stores/gameLog/types";
 import DataTableLayout from "../../components/ui/data-table/DataTableLayout.vue";
 import FavoritesOnlyToggle from "../../components/ui/data-table/FavoritesOnlyToggle.vue";
 import LogTableToolbar from "../../components/ui/data-table/LogTableToolbar.vue";
-import TooltipWrapper from "../../components/ui/tooltip/TooltipWrapper.vue";
 import { createColumns } from "./columns.tsx";
 import { database } from "../../services/database";
 import { usePagedDataTable } from "../../composables/use-paged-data-table";
 import { createTableRowIds } from "../../shared/utils/row-keys";
 import { useEntityFilterInputs } from "./composables/use-entity-filter-inputs";
 import GameLogSessions from "./components/GameLogSessions.vue";
+import GameLogSightings from "./components/GameLogSightings.vue";
+import GameLogViewToggle from "./components/GameLogViewToggle.vue";
+import type { SessionsViewMode } from "../../stores/gameLog/types";
 
 const gameLogStore = useGameLogStore();
 const { gameLogTableLookup, setSessionsViewMode } = gameLogStore;
@@ -247,9 +222,19 @@ const { table, pageSizes, totalItems, handlePageSizeChange } = usePagedDataTable
   { isClampedToMaxTableSize: true }
 );
 
-function handleViewModeChange(mode: unknown) {
-  if (mode === "sessions" || mode === "table") {
-    void setSessionsViewMode(mode).catch(logFailure("Failed to change sessions view mode:"));
-  }
+const route = useRoute();
+
+function handleViewModeChange(mode: SessionsViewMode) {
+  void setSessionsViewMode(mode).catch(logFailure("Failed to change sessions view mode:"));
 }
+
+watch(
+  () => (route.name === "game-log" ? route.query["view"] : undefined),
+  (view) => {
+    if (view === "sightings") {
+      handleViewModeChange(view);
+    }
+  },
+  { immediate: true }
+);
 </script>

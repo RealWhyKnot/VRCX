@@ -250,3 +250,55 @@ describe("sanitizeLayout", () => {
     expect(result.find((e) => e.type === "folder" && e.id === "empty-folder")).toBeUndefined();
   });
 });
+
+describe("sanitizeLayout with promoted views", () => {
+  const definitions: NavDefinitionLike[] = [
+    { key: "feed", routeName: "feed" },
+    { key: "player-list", routeName: "player-list" },
+    { key: "friend-log", routeName: "friend-log" },
+    { key: "tools", routeName: "tools" },
+    { key: "instance-browser", routeName: "instance-browser" },
+    { key: "people-patterns", routeName: "people-patterns" },
+    { key: "my-groups", routeName: "my-groups" },
+  ];
+  const definitionMap = new Map(definitions.map((definition) => [definition.key, definition]));
+  const run = (layout: NavLayoutEntry[]) => sanitizeLayout(layout, [], definitionMap, definitions, mockT, mockGenerateFolderId);
+  const socialFolder = (items: string[]): NavLayoutEntry => ({
+    type: "folder",
+    id: "default-folder-social",
+    nameKey: "nav_tooltip.social",
+    icon: "ri-group-line",
+    items,
+  });
+
+  test("places views a saved layout has never seen next to their siblings", () => {
+    const result = run([{ type: "item", key: "feed" }, { type: "item", key: "player-list" }, socialFolder(["friend-log"]), { type: "item", key: "tools" }]);
+    expect(result.map((entry) => (entry.type === "item" ? entry.key : entry.items))).toEqual([
+      "feed",
+      "player-list",
+      "instance-browser",
+      ["friend-log", "people-patterns", "my-groups"],
+      "tools",
+    ]);
+  });
+
+  test("renames old Tools keys in place instead of adding them twice", () => {
+    const result = run([
+      { type: "item", key: "tool-instance-browser" },
+      { type: "item", key: "player-list" },
+      socialFolder(["tool-my-groups", "friend-log", "tool-people-patterns"]),
+    ]);
+    expect(result.slice(0, 3).map((entry) => (entry.type === "item" ? entry.key : entry.items))).toEqual([
+      "instance-browser",
+      "player-list",
+      ["my-groups", "friend-log", "people-patterns"],
+    ]);
+  });
+
+  test("appends promoted views when their siblings are gone", () => {
+    const result = run([{ type: "item", key: "feed" }]);
+    const keys = result.flatMap((entry) => (entry.type === "item" ? [entry.key] : entry.items));
+    expect(keys).toEqual(expect.arrayContaining(["instance-browser", "people-patterns", "my-groups"]));
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+});

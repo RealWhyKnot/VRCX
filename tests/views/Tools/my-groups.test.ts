@@ -13,14 +13,12 @@ const mocks = vi.hoisted(() => ({
   getCurrentUserGroups: vi.fn<() => Promise<void>>(),
   leaveGroupPrompt: vi.fn<(groupId: string) => void>(),
   showGroupDialog: vi.fn<(groupId: string) => Promise<void>>(),
-  routerPush: vi.fn<(to: { name: string }) => Promise<void>>(),
   toastError: vi.fn<(message: string) => void>(),
   logError: vi.fn<(err: unknown) => void>(),
   groups: { value: new Map<string, GroupEntry>() },
 }));
 
 vi.mock("vue-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
-vi.mock("vue-router", () => ({ useRouter: () => ({ push: mocks.routerPush }) }));
 vi.mock("vue-sonner", () => ({ toast: { error: mocks.toastError } }));
 vi.mock("../../../src/plugins/i18n", () => ({ i18n: { global: { t: (key: string) => key } } }));
 vi.mock("../../../src/coordinators/date-coordinator", () => ({ formatDateFilter: (value: string, format: string) => `${format}:${value}` }));

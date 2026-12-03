@@ -59,10 +59,6 @@
           </UserDialogHistoryTab>
         </template>
 
-        <template #seen>
-          <UserDialogWhereSeenTab :user-id="userDialog.id" :is-active="userDialog.visible && userDialog.activeTab === 'seen'" />
-        </template>
-
         <template #JSON>
           <DialogJsonTab
             class="rounded-xl bg-(--profile-card) p-2"
@@ -128,7 +124,6 @@ import UserDialogFavoriteWorldsTab from "./UserDialogFavoriteWorldsTab.vue";
 import UserDialogGroupsTab from "./UserDialogGroupsTab.vue";
 import UserDialogInfoTab from "./UserDialogInfoTab.vue";
 import UserDialogMutualFriendsTab from "./UserDialogMutualFriendsTab.vue";
-import UserDialogWhereSeenTab from "./UserDialogWhereSeenTab.vue";
 import UserDialogWorldsTab from "./UserDialogWorldsTab.vue";
 import UserSummaryHeader from "./UserSummaryHeader.vue";
 
@@ -160,7 +155,6 @@ const userDialogTabs = computed(() => {
     { value: "favorite-worlds", label: t("dialog.user.favorite_worlds.header") },
     { value: "Avatars", label: t("dialog.user.avatars.header") },
     { value: "Activity", label: t("dialog.user.activity.header") },
-    { value: "seen", label: t("dialog.user.where_seen.header") },
     { value: "JSON", label: t("dialog.user.json.header") },
   ];
   if (userDialog.value.id !== currentUser.value.id && !currentUser.value.hasSharedConnectionsOptOut) {

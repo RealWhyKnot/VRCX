@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Globalization;
 using System.Text.Json;
 using VRCX.Database;
 
@@ -16,6 +18,7 @@ internal static partial class DatabaseNative
             Ensure(Number(db, "SELECT COUNT(*) FROM usrreview001_instance_sightings WHERE source = ''") == 1, "An unknown sighting source was stored");
             CheckSightingFilters(api);
             CheckWhereSeen(api);
+            CheckSightingPeople(api);
             CheckSightingPatterns(api);
             CheckGameLogEntityFilters(api);
         }
@@ -27,6 +30,8 @@ internal static partial class DatabaseNative
                 DELETE FROM picture_owners;
                 DELETE FROM gamelog_location;
                 DELETE FROM gamelog_join_leave;
+                DELETE FROM usrreview001_friend_log_current;
+                DELETE FROM usrreview001_feed_gps;
                 """);
         }
     }
@@ -44,6 +49,8 @@ internal static partial class DatabaseNative
         _ = api.AddGamelogJoinLeave("2026-11-23T10:00:00.000Z", "OnPlayerLeft", "Target", "wrld_c:3~friends(usr_cfriend)", "usr_target", 3_600_000);
         _ = api.AddGamelogJoinLeave("2026-11-23T09:30:00.000Z", "OnPlayerLeft", "Buddy", "wrld_c:3~friends(usr_cfriend)", "usr_buddy", 600_000);
         _ = api.AddGamelogJoinLeave("2026-11-24T09:15:00.000Z", "OnPlayerJoined", "Otto", "wrld_d:4~group(grp_club)", "usr_other", 0);
+        _ = api.AddFeedGps("2026-11-19T09:00:00.000Z", "usr_target", "Target", "wrld_e:5", "Empty Room", string.Empty, 0, string.Empty);
+        api.SetFriendLogCurrent("usr_buddy", "Buddy", "known", 1);
     }
 
     private static void CheckSightingFilters(DatabaseApi api)
@@ -65,21 +72,113 @@ internal static partial class DatabaseNative
         using (var seen = JsonDocument.Parse(api.GetUserWhereSeen("usr_target", 50)))
         {
             JsonElement rows = seen.RootElement;
-            Ensure(rows.GetArrayLength() == 2, "Where-seen returned the wrong rows");
+            Ensure(rows.GetArrayLength() == 3, "Where-seen returned the wrong rows");
             Ensure(Same(rows[0][0], "visited") && Same(rows[0][6], "usr_cfriend"), "Visited row lost its creator");
-            Ensure(Same(rows[1][0], "sighted") && Same(rows[1][8], "discover") && rows[1][9].GetInt64() == 1, "Sighted row lost its source or mutuals");
+            Ensure(Same(rows[0][9], "usr_buddy") && Same(rows[0][10], "Buddy") && rows[0][11].GetInt64() == 1, "Visited row lost its friends or details");
+            Ensure(Same(rows[1][0], "sighted") && Same(rows[1][8], "discover"), "Sighted row lost its source");
             Ensure(Same(rows[1][7], "Hosty"), "Sighted row lost its creator name");
+            Ensure(Same(rows[1][9], "usr_friend") && Same(rows[1][10], "Friendly") && rows[1][11].GetInt64() == 1, "Sighted row lost its friends or details");
+            Ensure(Same(rows[2][0], "friend_gps") && Same(rows[2][9], string.Empty) && rows[2][11].GetInt64() == 0, "A bare GPS row claimed details");
         }
 
-        using (var hosted = JsonDocument.Parse(api.GetUserWhereSeen("usr_host", 50)))
-        {
-            Ensure(hosted.RootElement.GetArrayLength() == 1 && Same(hosted.RootElement[0][0], "hosted"), "Hosted instances were missed");
-        }
-
-        using var with = JsonDocument.Parse(api.GetUserSeenWith("usr_target", Account, 10));
-        string together = string.Join(',', with.RootElement.EnumerateArray().Select(row => row[0].GetString() ?? string.Empty).Order(StringComparer.Ordinal));
-        Ensure(Same(together, "usr_buddy,usr_friend,usr_pictured"), "Seen-with missed or invented people");
+        using var hosted = JsonDocument.Parse(api.GetUserWhereSeen("usr_host", 50));
+        JsonElement host = hosted.RootElement;
+        Ensure(host.GetArrayLength() == 1 && Same(host[0][0], "hosted"), "Hosted instances were missed");
+        Ensure(Same(host[0][9], "usr_friend") && Same(host[0][10], "Friendly") && host[0][11].GetInt64() == 1, "Hosted row lost its friends or details");
     }
+
+    private static void CheckSightingPeople(DatabaseApi api)
+    {
+        using (var people = JsonDocument.Parse(api.GetSightingPeopleFromInstance("wrld_a:1~private(usr_host)")))
+        {
+            JsonElement rows = people.RootElement;
+            Ensure(Same(Column(rows, 0), "usr_friend,usr_pictured,usr_target"), "Sighting people missed or invented users");
+            Ensure(Same(Column(rows, 1), "Friendly,Pic Person,Target"), "Sighting people lost their names");
+            Ensure(Same(string.Join(',', rows.EnumerateArray().Select(row => row[2].GetInt64())), "1,0,0"), "Sighting people lost their friend flags");
+            Ensure(rows.EnumerateArray().All(row => Same(row[3], "2026-11-20T10:00:00.000Z")), "Sighting people lost their sighting time");
+        }
+
+        using (var empty = JsonDocument.Parse(api.GetSightingPeopleFromInstance("wrld_b:3")))
+        {
+            Ensure(empty.RootElement.GetArrayLength() == 0, "An empty sighting returned people");
+        }
+
+        using var search = JsonDocument.Parse(api.SearchInstanceSightings(string.Empty, "usr_host", string.Empty, string.Empty, string.Empty, string.Empty, 50, 0));
+        string[] found = (search.RootElement[0][8].GetString() ?? string.Empty).Split('\u001f');
+        Ensure(found.Length == 3 && Same(found[0], "1\u001eusr_friend\u001eFriendly") && Same(found[1], "0\u001eusr_pictured\u001ePic Person"),
+            "Sighting search lost person ids or friend flags");
+    }
+
+    private static void CheckRealSightings(SQLiteDatabase db, DatabaseApi api)
+    {
+        object[][] accounts = db.Execute("""
+            SELECT substr(name, 1, length(name) - length('_instance_sightings')) FROM sqlite_schema
+            WHERE type = 'table' AND name LIKE '%\_instance\_sightings' ESCAPE '\'
+            """);
+        foreach (string account in accounts.Select(row => Convert.ToString(row[0], CultureInfo.InvariantCulture) ?? string.Empty))
+        {
+            if (Number(db, $"SELECT COUNT(*) FROM {account}_instance_sightings") == 0)
+            {
+                continue;
+            }
+
+            api.InitializeAccount(account);
+            CheckRealAccountSightings(db, api, account);
+        }
+        api.InitializeAccount("usr_review001");
+    }
+
+    private static void CheckRealAccountSightings(SQLiteDatabase db, DatabaseApi api, string account)
+    {
+        object[][] quiet = db.Execute($"""
+            SELECT s.location FROM {account}_instance_sightings s
+            JOIN {account}_instance_sighting_people p ON p.sighting_id = s.id AND p.user_id != ''
+            WHERE NOT EXISTS (SELECT 1 FROM gamelog_join_leave g WHERE g.location = s.location)
+            ORDER BY s.id DESC LIMIT 1
+            """);
+        int peopleCount = 0;
+        if (quiet.Length > 0)
+        {
+            using var people = JsonDocument.Parse(api.GetSightingPeopleFromInstance(Convert.ToString(quiet[0][0], CultureInfo.InvariantCulture) ?? string.Empty));
+            peopleCount = people.RootElement.GetArrayLength();
+            Ensure(peopleCount > 0, "A sighted location with people returned nobody");
+            Ensure(people.RootElement.EnumerateArray().All(row => (row[0].GetString() ?? string.Empty).Length > 0), "Sighting people returned a blank user id");
+        }
+
+        object[][] busiest = db.Execute($"""
+            SELECT p.user_id FROM {account}_instance_sighting_people p WHERE p.user_id != ''
+            GROUP BY p.user_id ORDER BY COUNT(*) DESC LIMIT 1
+            """);
+        if (busiest.Length == 0)
+        {
+            return;
+        }
+
+        var watch = Stopwatch.StartNew();
+        using var seen = JsonDocument.Parse(api.GetUserWhereSeen(Convert.ToString(busiest[0][0], CultureInfo.InvariantCulture) ?? string.Empty, 300));
+        watch.Stop();
+        JsonElement rows = seen.RootElement;
+        Ensure(rows.GetArrayLength() > 0, "Where-seen returned nothing for the most-sighted user");
+        int named = 0;
+        foreach (JsonElement row in rows.EnumerateArray())
+        {
+            string[] ids = SplitList(row[9]);
+            string[] names = SplitList(row[10]);
+            Ensure(ids.Length == names.Length, "Where-seen friend ids and names are out of step");
+            Ensure(names.All(name => name.Length > 0), "Where-seen returned a blank friend name");
+            named += names.Length;
+        }
+
+        using var search = JsonDocument.Parse(api.SearchInstanceSightings(string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, 200, 0));
+        Ensure(search.RootElement.EnumerateArray().All(row => SplitList(row[8]).All(person => person.Split('\u001e').Length == 3)), "Sighting search returned a malformed person");
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+            $"Passed real sightings: {peopleCount} people at a quiet location, {rows.GetArrayLength()} where-seen rows with {named} friend names in {watch.ElapsedMilliseconds} ms"));
+    }
+
+    private static string[] SplitList(JsonElement value) =>
+        (value.GetString() ?? string.Empty).Split('\u001f', StringSplitOptions.RemoveEmptyEntries);
+
+    private static string Column(JsonElement rows, int index) => string.Join(',', rows.EnumerateArray().Select(row => row[index].GetString() ?? string.Empty));
 
     private static void CheckSightingPatterns(DatabaseApi api)
     {

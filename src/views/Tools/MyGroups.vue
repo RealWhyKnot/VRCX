@@ -10,32 +10,27 @@
     >
       <template #toolbar>
         <div class="flex min-w-0 flex-col">
-          <div class="ml-2 flex items-center gap-2">
-            <Button variant="ghost" size="sm" class="mr-3" @click="goBack">
-              <ArrowLeft />
-              {{ t("nav_tooltip.tools") }}
-            </Button>
-            <span class="header">{{ t("view.tools.group.my_groups") }}</span>
+          <div class="mb-2 ml-2 flex min-w-0 items-center justify-between gap-2">
             <span :class="['text-xs tabular-nums', groupCount >= GROUP_LIMIT ? 'text-destructive' : 'text-muted-foreground']" data-testid="group-count"
               >{{ groupCount }} / {{ GROUP_LIMIT }}</span
             >
-          </div>
-          <div class="my-2 flex min-w-0 items-center justify-end gap-2">
-            <InputGroupField v-model="searchText" :maxlength="100" :placeholder="t('view.tools.my_groups.search_placeholder')" class="w-[220px] min-w-0" />
-            <TooltipWrapper side="bottom" :content="t('view.tools.my_groups.refresh')">
-              <Button
-                class="shrink-0 rounded-full"
-                size="icon-sm"
-                variant="ghost"
-                :aria-label="t('view.tools.my_groups.refresh')"
-                :disabled="isLoading"
-                data-testid="groups-refresh"
-                @click="reload"
-              >
-                <Spinner v-if="isLoading" />
-                <RefreshCw v-else />
-              </Button>
-            </TooltipWrapper>
+            <div class="flex min-w-0 items-center gap-2">
+              <InputGroupField v-model="searchText" :maxlength="100" :placeholder="t('view.tools.my_groups.search_placeholder')" class="w-[220px] min-w-0" />
+              <TooltipWrapper side="bottom" :content="t('view.tools.my_groups.refresh')">
+                <Button
+                  class="shrink-0 rounded-full"
+                  size="icon-sm"
+                  variant="ghost"
+                  :aria-label="t('view.tools.my_groups.refresh')"
+                  :disabled="isLoading"
+                  data-testid="groups-refresh"
+                  @click="reload"
+                >
+                  <Spinner v-if="isLoading" />
+                  <RefreshCw v-else />
+                </Button>
+              </TooltipWrapper>
+            </div>
           </div>
         </div>
       </template>
@@ -44,11 +39,10 @@
 </template>
 
 <script setup lang="ts">
-import { ArrowLeft, RefreshCw } from "lucide-vue-next";
+import { RefreshCw } from "lucide-vue-next";
 import { computed, onActivated, ref, shallowRef } from "vue";
 import { toast } from "vue-sonner";
 import { useI18n } from "vue-i18n";
-import { useRouter } from "vue-router";
 
 import Button from "@/components/ui/button/Button.vue";
 import DataTableLayout from "@/components/ui/data-table/DataTableLayout.vue";
@@ -69,7 +63,6 @@ import { createColumns } from "./my-groups-columns.tsx";
 defineOptions({ name: "MyGroupsView" });
 
 const { t } = useI18n();
-const router = useRouter();
 const groupStore = useGroupStore();
 const userStore = useUserStore();
 const appearanceSettingsStore = useAppearanceSettingsStore();
@@ -109,10 +102,6 @@ function reload() {
     await getCurrentUserGroups();
     await loadStats();
   }).catch(logError);
-}
-
-function goBack() {
-  void router.push({ name: "tools" }).catch(logError);
 }
 
 const columns = createColumns({

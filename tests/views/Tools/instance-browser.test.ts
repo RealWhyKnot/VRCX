@@ -9,7 +9,6 @@ const mocks = vi.hoisted(() => ({
   selfInvite: vi.fn<(params: { worldId: string; instanceId: string; shortName?: string }) => Promise<unknown>>(),
   showLaunchDialog: vi.fn<(location: string, shortName: string | null) => Promise<void>>(),
   showWorldDialog: vi.fn<(worldId: string) => void>(),
-  routerPush: vi.fn<(to: { name: string }) => Promise<void>>(),
   toastSuccess: vi.fn<(message: string) => void>(),
   logError: vi.fn<(err: unknown) => void>(),
   toastInfo: vi.fn<(message: string) => void>(),
@@ -22,7 +21,6 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("vue-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
-vi.mock("vue-router", () => ({ useRouter: () => ({ push: mocks.routerPush }) }));
 vi.mock("vue-sonner", () => ({ toast: { success: mocks.toastSuccess, info: mocks.toastInfo } }));
 vi.mock("../../../src/api/image", () => ({ imageRequest: { getAvatarImages: mocks.getAvatarImages } }));
 vi.mock("../../../src/api/user", () => ({ userRequest: { getUser: mocks.getUser } }));
@@ -95,7 +93,6 @@ describe("InstanceBrowser.vue", () => {
     mocks.getActiveInstances.mockResolvedValue([row("9")]);
     mocks.selfInvite.mockResolvedValue({});
     mocks.showLaunchDialog.mockResolvedValue();
-    mocks.routerPush.mockResolvedValue();
   });
 
   test("lists discovered instances with their details", async () => {
@@ -315,11 +312,5 @@ describe("InstanceBrowser.vue", () => {
     expect(mocks.getActiveInstances).toHaveBeenCalledWith({ n: 50, offset: 0 });
     expect(wrapper.findAll('[data-testid="instance-card"]')).toHaveLength(1);
     expect(wrapper.text()).not.toContain("view.tools.instance_browser.group_hosted");
-  });
-
-  test("goes back to the tools page", async () => {
-    const wrapper = mount(InstanceBrowser, mountOptions);
-    await wrapper.get("button").trigger("click");
-    expect(mocks.routerPush).toHaveBeenCalledWith({ name: "tools" });
   });
 });

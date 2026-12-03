@@ -98,6 +98,7 @@ import ToggleGroup from "../../ui/toggle-group/ToggleGroup.vue";
 import ToggleGroupItem from "../../ui/toggle-group/ToggleGroupItem.vue";
 import TooltipWrapper from "../../ui/tooltip/TooltipWrapper.vue";
 import { createColumns, type InstancePlayerRow } from "./previous-instances-info-columns.tsx";
+import { mergeSpottedPeople } from "./instance-people";
 import { database } from "../../../services/database";
 import { useVrcxVueTable } from "../../../lib/table/use-vrcx-vue-table";
 import { lookupUser } from "../../../coordinators/user-coordinator";
@@ -313,20 +314,24 @@ function refreshPreviousInstancesInfoTable() {
       }
     })
     .catch(logError);
-  void database
-    .getPlayersFromInstance(location.value.tag)
-    .then((data) => {
-      const array: InstancePlayerRow[] = [];
+  void Promise.all([database.getPlayersFromInstance(tag), database.getSightingPeopleFromInstance(tag)])
+    .then(([data, spotted]) => {
+      if (location.value.tag !== tag) {
+        return;
+      }
+      const visited: InstancePlayerRow[] = [];
       for (const entry of data.values()) {
-        array.push({
+        visited.push({
           ...entry,
           timer: timeToText(entry.time),
           isFriend: gameLogIsFriend(entry),
           isFavorite: gameLogIsFavorite(entry),
+          isSpotted: false,
         });
       }
-      array.sort(compareByCreatedAt);
-      rawRows.value = array;
+      const rows = mergeSpottedPeople(visited, spotted, (userId) => gameLogIsFavorite({ userId }));
+      rows.sort(compareByCreatedAt);
+      rawRows.value = rows;
       loading.value = false;
     })
     .catch(logError);

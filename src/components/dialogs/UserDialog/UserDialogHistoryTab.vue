@@ -9,12 +9,14 @@
       @update:model-value="selectKind"
     >
       <ToggleGroupItem value="charts">{{ t("nav_tooltip.charts") }}</ToggleGroupItem>
+      <ToggleGroupItem value="instances" data-testid="history-instances">{{ t("dialog.user.where_seen.header") }}</ToggleGroupItem>
       <ToggleGroupItem value="avatar">{{ t("dialog.user.avatars.header") }}</ToggleGroupItem>
       <ToggleGroupItem value="profile">{{ t("dialog.retained_history.profile") }}</ToggleGroupItem>
       <ToggleGroupItem v-if="isFriend" value="platform">{{ t("dialog.avatar.info.platform") }}</ToggleGroupItem>
     </ToggleGroup>
     <div v-show="kind === 'charts'" class="min-h-0 flex-1"><slot /></div>
-    <RetainedHistoryTable v-if="isActive && userId && kind !== 'charts'" :kind="kind" :user-id="userId" />
+    <UserDialogInstancesTab v-if="kind === 'instances'" :user-id="userId" :is-active="isActive" />
+    <RetainedHistoryTable v-else-if="isActive && userId && kind !== 'charts'" :kind="kind" :user-id="userId" />
   </div>
 </template>
 
@@ -24,10 +26,14 @@ import { useI18n } from "vue-i18n";
 import ToggleGroup from "@/components/ui/toggle-group/ToggleGroup.vue";
 import ToggleGroupItem from "@/components/ui/toggle-group/ToggleGroupItem.vue";
 import RetainedHistoryTable from "@/components/history/RetainedHistoryTable.vue";
+import UserDialogInstancesTab from "./UserDialogInstancesTab.vue";
+import { isWhereSeenPending } from "./composables/use-where-seen";
+
+type HistoryView = "charts" | "instances" | "avatar" | "profile" | "platform";
 
 const props = defineProps<{ userId: string; isFriend: boolean; isActive: boolean }>();
 const { t } = useI18n();
-const kind = ref<"charts" | "avatar" | "profile" | "platform">("charts");
+const kind = ref<HistoryView>("charts");
 watch(
   () => props.userId,
   () => {
@@ -35,8 +41,15 @@ watch(
   },
   { flush: "sync" }
 );
+watch(
+  isWhereSeenPending,
+  (isPending) => {
+    if (isPending) kind.value = "instances";
+  },
+  { immediate: true }
+);
 function selectKind(value: unknown) {
-  if (value === "charts" || value === "avatar" || value === "profile" || (value === "platform" && props.isFriend)) kind.value = value;
+  if (value === "charts" || value === "instances" || value === "avatar" || value === "profile" || (value === "platform" && props.isFriend)) kind.value = value;
 }
 watch(
   () => props.isFriend,

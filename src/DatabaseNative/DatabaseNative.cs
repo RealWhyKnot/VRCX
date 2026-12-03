@@ -77,6 +77,7 @@ internal static partial class DatabaseNative
             DatabaseApi api = Start(db, legacy, freshConfig: false);
             CheckSchema(db);
             CheckExistingPlatformUpgrade(db, api);
+            CheckRealSightings(db, api);
             Ensure(Number(db, "SELECT COUNT(*) FROM gamelog_join_leave") == expected, "Startup changed the existing game-log row count");
             if (previousVersion < SchemaVersion)
             {

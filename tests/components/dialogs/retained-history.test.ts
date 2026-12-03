@@ -265,14 +265,14 @@ test("uses the newest matching badge metadata even when its image is missing", a
   wrapper.unmount();
 });
 
-test("keeps all four Activity choices and the full timestamp with an oversized platform name", async () => {
+test("keeps all five Activity choices and the full timestamp with an oversized platform name", async () => {
   const platform = "new-platform".repeat(300);
   db.getFriendPlatformHistory.mockResolvedValue([row(1, "Offline", { platform })]);
   const wrapper = mount(UserDialogHistoryTab, { props: { userId: "usr_a", isFriend: true, isActive: true }, global });
   const group = wrapper.get('[data-slot="toggle-group"]');
   expect(group.classes()).toContain("flex-nowrap");
   const choices = group.findAll("button");
-  expect(choices.map((button) => button.text())).toEqual(["Charts", "Avatars", "Profile", "Platform"]);
+  expect(choices.map((button) => button.text())).toEqual(["Charts", "Instances", "Avatars", "Profile", "Platform"]);
   await wrapper.get('button[value="platform"]').trigger("click");
   await flushPromises();
   const time = wrapper.get("time");

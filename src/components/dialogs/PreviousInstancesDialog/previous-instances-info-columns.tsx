@@ -16,6 +16,7 @@ export type InstancePlayerRow = {
   timer: string;
   isFriend: boolean;
   isFavorite: boolean;
+  isSpotted: boolean;
 };
 
 type SortableColumn = {
@@ -115,13 +116,20 @@ export const createColumns = ({
     accessorFn: (row) => row.time,
     size: 100,
     header: ({ column }) => sortButton({ column, label: t("table.previous_instances.time") }),
-    cell: ({ row }) => <span>{row.original.timer}</span>,
+    cell: ({ row }) =>
+      row.original.isSpotted ? (
+        <span class="text-muted-foreground" data-testid="instance-spotted">
+          {t("dialog.previous_instances.spotted")}
+        </span>
+      ) : (
+        <span>{row.original.timer}</span>
+      ),
   },
   {
     id: "count",
     accessorFn: (row) => row.count,
     size: 100,
     header: ({ column }) => sortButton({ column, label: t("table.previous_instances.count") }),
-    cell: ({ row }) => <span>{row.original.count}</span>,
+    cell: ({ row }) => (row.original.isSpotted ? null : <span>{row.original.count}</span>),
   },
 ];
