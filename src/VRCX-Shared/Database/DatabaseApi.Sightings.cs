@@ -9,7 +9,7 @@ sealed partial class DatabaseApi
 {
     private const long KeptSightings = 50_000;
 
-    public void AddInstanceSighting(string createdAt, string location, string worldId, string worldName, string creatorId, string creatorName, long userCount, long capacity, string[] userIds, string[] fileIds, string[] displayNames, string[] isFriend)
+    public void AddInstanceSighting(string createdAt, string location, string worldId, string worldName, string creatorId, string creatorName, long userCount, long capacity, string source, string[] userIds, string[] fileIds, string[] displayNames, string[] isFriend)
     {
         if (userIds.Length != fileIds.Length || userIds.Length != displayNames.Length || userIds.Length != isFriend.Length)
         {
@@ -19,7 +19,7 @@ sealed partial class DatabaseApi
         Store.ExecuteTransaction(() =>
         {
             long sightingId = Insert(
-                $"INSERT INTO {UserTable("instance_sightings")} (created_at, location, world_id, world_name, creator_id, creator_name, user_count, capacity) VALUES (@created_at, @location, @world_id, @world_name, @creator_id, @creator_name, @user_count, @capacity)",
+                $"INSERT INTO {UserTable("instance_sightings")} (created_at, location, world_id, world_name, creator_id, creator_name, user_count, capacity, source) VALUES (@created_at, @location, @world_id, @world_name, @creator_id, @creator_name, @user_count, @capacity, @source)",
                 ("@created_at", createdAt),
                 ("@location", location),
                 ("@world_id", worldId),
@@ -27,7 +27,8 @@ sealed partial class DatabaseApi
                 ("@creator_id", creatorId),
                 ("@creator_name", creatorName),
                 ("@user_count", userCount),
-                ("@capacity", capacity));
+                ("@capacity", capacity),
+                ("@source", SightingSources.Contains(source, StringComparer.Ordinal) ? source : string.Empty));
             if (userIds.Length == 0)
             {
                 return;
@@ -47,30 +48,6 @@ sealed partial class DatabaseApi
             InsertValueRows($"INSERT OR IGNORE INTO {UserTable("instance_sighting_people")} (sighting_id, user_id, file_id, display_name, is_friend) VALUES", rows);
         });
     }
-
-    public string GetInstanceSightings(long limit) => Rows($"""
-        SELECT s.id, s.created_at, s.location,
-            COALESCE(NULLIF(s.world_name, ''), (SELECT w.name FROM cache_world w WHERE w.id = s.world_id), ''),
-            s.creator_id,
-            COALESCE(
-                NULLIF(s.creator_name, ''),
-                (SELECT o.display_name FROM picture_owners o WHERE o.user_id = s.creator_id AND o.display_name != '' LIMIT 1),
-                (SELECT g.display_name FROM gamelog_join_leave g WHERE g.user_id = s.creator_id ORDER BY g.created_at DESC LIMIT 1),
-                ''),
-            s.user_count, s.capacity,
-            (SELECT group_concat(person, char(31)) FROM (
-                SELECT COALESCE(NULLIF(p.display_name, ''), NULLIF(o.display_name, '')) AS person
-                FROM {UserTable("instance_sighting_people")} p
-                LEFT JOIN picture_owners o ON p.file_id != '' AND o.file_id = p.file_id
-                WHERE p.sighting_id = s.id
-                ORDER BY p.is_friend DESC, person
-            ) WHERE person IS NOT NULL),
-            (SELECT COUNT(*) FROM {UserTable("instance_sighting_people")} p WHERE p.sighting_id = s.id)
-        FROM {UserTable("instance_sightings")} s
-        ORDER BY s.id DESC
-        LIMIT @limit
-        """,
-        ("@limit", limit));
 
     public string GetSightingSummary(string id) => Rows($"""
         SELECT s.created_at, s.location, COALESCE(NULLIF(s.world_name, ''), (SELECT w.name FROM cache_world w WHERE w.id = s.world_id), ''),
@@ -164,12 +141,20 @@ sealed partial class DatabaseApi
     {
         string sightings = UserTable("instance_sightings");
         string people = UserTable("instance_sighting_people");
-        _ = Run($"CREATE TABLE IF NOT EXISTS {sightings} (id INTEGER PRIMARY KEY, created_at TEXT NOT NULL, location TEXT NOT NULL, world_id TEXT NOT NULL DEFAULT '', world_name TEXT NOT NULL DEFAULT '', creator_id TEXT NOT NULL DEFAULT '', creator_name TEXT NOT NULL DEFAULT '', user_count INTEGER NOT NULL DEFAULT 0, capacity INTEGER NOT NULL DEFAULT 0)");
+        _ = Run($"CREATE TABLE IF NOT EXISTS {sightings} (id INTEGER PRIMARY KEY, created_at TEXT NOT NULL, location TEXT NOT NULL, world_id TEXT NOT NULL DEFAULT '', world_name TEXT NOT NULL DEFAULT '', creator_id TEXT NOT NULL DEFAULT '', creator_name TEXT NOT NULL DEFAULT '', user_count INTEGER NOT NULL DEFAULT 0, capacity INTEGER NOT NULL DEFAULT 0, source TEXT NOT NULL DEFAULT '')");
+        if (Store.Execute("SELECT 1 FROM pragma_table_info(@table) WHERE name = 'source'", ToArguments([("@table", sightings)])).Length == 0)
+        {
+            _ = Run($"ALTER TABLE {sightings} ADD COLUMN source TEXT NOT NULL DEFAULT ''");
+        }
+
         _ = Run($"CREATE INDEX IF NOT EXISTS {sightings}_location_idx ON {sightings} (location, created_at)");
         _ = Run($"CREATE INDEX IF NOT EXISTS {sightings}_creator_idx ON {sightings} (creator_id)");
+        _ = Run($"CREATE INDEX IF NOT EXISTS {sightings}_created_idx ON {sightings} (created_at DESC)");
+        _ = Run($"CREATE INDEX IF NOT EXISTS {sightings}_world_created_idx ON {sightings} (world_id, created_at DESC)");
         _ = Run($"CREATE TABLE IF NOT EXISTS {people} (sighting_id INTEGER NOT NULL, user_id TEXT NOT NULL DEFAULT '', file_id TEXT NOT NULL DEFAULT '', display_name TEXT NOT NULL DEFAULT '', is_friend INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (sighting_id, user_id, file_id)) WITHOUT ROWID");
         _ = Run($"CREATE INDEX IF NOT EXISTS {people}_user_idx ON {people} (user_id)");
         _ = Run($"CREATE INDEX IF NOT EXISTS {people}_file_idx ON {people} (file_id)");
+        _ = Run($"CREATE INDEX IF NOT EXISTS {people}_name_idx ON {people} (display_name)");
     }
 
     private void CreatePictureOwnerTable()

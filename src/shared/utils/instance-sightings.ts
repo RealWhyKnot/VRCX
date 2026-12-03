@@ -6,6 +6,7 @@ const SIGHTING_MIN_GAP_MS = 60 * 1000;
 const MAX_SIGHTING_PEOPLE = 80;
 const MAX_TRACKED_LOCATIONS = 500;
 const MAX_SIGHTING_ROWS = 1000;
+const MAX_FILTER_LENGTH = 100;
 const NAME_SEPARATOR = "\u001f";
 
 type SightedPerson = {
@@ -15,6 +16,10 @@ type SightedPerson = {
   isFriend: boolean;
 };
 
+const SIGHTING_SOURCES = ["discover", "active", "applied"] as const;
+
+type SightingSource = (typeof SIGHTING_SOURCES)[number];
+
 type Sighting = {
   location: string;
   worldId: string;
@@ -23,6 +28,7 @@ type Sighting = {
   creatorName: string;
   userCount: number;
   capacity: number;
+  source: SightingSource;
   people: SightedPerson[];
 };
 
@@ -38,7 +44,14 @@ type SightingRow = {
   names: string[];
   peopleCount: number;
   unnamedCount: number;
-  search: string;
+  source: SightingSource | "";
+};
+
+type SightingFilters = {
+  query: string;
+  creator: string;
+  participant: string;
+  source: SightingSource | "";
 };
 
 type PictureOwnerKind = "user" | "wearer" | "avatar" | "unknown" | "failed";
@@ -126,19 +139,46 @@ function splitNames(joined: string): string[] {
   return joined ? joined.split(NAME_SEPARATOR).filter((name) => name.length > 0) : [];
 }
 
-function filterSightings(rows: SightingRow[], query: string): SightingRow[] {
-  const needle = query.trim().toLowerCase();
-  return needle ? rows.filter((row) => row.search.includes(needle)) : rows;
+function asSightingSource(value: unknown): SightingSource | "" {
+  return SIGHTING_SOURCES.find((source) => source === value) ?? "";
+}
+
+function firstText(value: unknown): string {
+  const first: unknown = Array.isArray(value) ? value[0] : value;
+  return typeof first === "string" ? first.trim().slice(0, MAX_FILTER_LENGTH) : "";
+}
+
+function readSightingFilters(query: Readonly<Record<string, unknown>>): SightingFilters {
+  return {
+    query: firstText(query["query"]),
+    creator: firstText(query["creator"]),
+    participant: firstText(query["participant"]),
+    source: asSightingSource(firstText(query["source"])),
+  };
+}
+
+function sightingFilterQuery(filters: Partial<SightingFilters>): Record<string, string> {
+  const entries = (["query", "creator", "participant", "source"] as const).map((key): [string, string] => [key, filters[key]?.trim() ?? ""]);
+  return Object.fromEntries(entries.filter(([, value]) => value));
+}
+
+function hasSightingFilters(filters: SightingFilters): boolean {
+  return Object.keys(sightingFilterQuery(filters)).length > 0;
 }
 
 export {
+  MAX_FILTER_LENGTH,
   MAX_SIGHTING_PEOPLE,
   MAX_SIGHTING_ROWS,
+  SIGHTING_SOURCES,
+  asSightingSource,
   buildSightingPeople,
   createSightingThrottle,
-  filterSightings,
+  hasSightingFilters,
   isInstanceLocation,
+  readSightingFilters,
+  sightingFilterQuery,
   sightingSignature,
   splitNames,
 };
-export type { PictureOwnerKind, SightedPerson, Sighting, SightingRow, SightingThrottle };
+export type { PictureOwnerKind, SightedPerson, Sighting, SightingFilters, SightingRow, SightingSource, SightingThrottle };

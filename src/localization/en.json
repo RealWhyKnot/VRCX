@@ -781,10 +781,20 @@
         "description": "Instances you've seen and who was in them",
         "search_placeholder": "Search",
         "refresh": "Refresh",
-        "load_failed": "Couldn't load the instance log."
+        "load_failed": "Couldn't load the instance log.",
+        "creator_placeholder": "Creator",
+        "participant_placeholder": "Who was there",
+        "source": "Found via",
+        "source_all": "Any source",
+        "source_discover": "Discover",
+        "source_active": "All active",
+        "source_applied": "Joined",
+        "clear_filters": "Clear",
+        "filter_creator": "Filter by creator"
       },
       "instance_browser": {
         "title": "Instance Browser",
+        "creator_history": "Creator's instances",
         "description": "Find open instances by region, category and vibe",
         "source_discover": "Discover",
         "source_active": "All active",
@@ -1726,6 +1736,25 @@
           "last_active": "Last Active",
           "friend_order": "Friend Order"
         }
+      },
+      "where_seen": {
+        "header": "Where Seen",
+        "refresh": "Refresh",
+        "all": "All",
+        "visited": "With you",
+        "sighted": "Sighted",
+        "friend_gps": "Friend GPS",
+        "hosted": "Hosted",
+        "creator_placeholder": "Creator",
+        "search_placeholder": "World",
+        "hosts": "Hosts",
+        "seen_with": "Seen with",
+        "times": "{count}×",
+        "mutuals": "{count} friends there",
+        "instance_info": "Instance info",
+        "open_instance_log": "Open in Instance Log",
+        "show_more": "Show {count} more",
+        "empty": "Not seen anywhere yet"
       },
       "activity": {
         "header": "Activity",

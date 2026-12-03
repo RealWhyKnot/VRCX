@@ -3,26 +3,31 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { KeepAlive, defineComponent, h } from "vue";
 import { TooltipProvider } from "reka-ui";
 
-import type { SightingRow } from "../../../src/shared/utils/instance-sightings";
+import type { SightingFilters, SightingRow } from "../../../src/shared/utils/instance-sightings";
 
-const mocks = vi.hoisted(() => ({
-  showUserDialog: vi.fn<(userId: unknown) => void>(),
-  showGroupDialog: vi.fn<(groupId: string) => void>(),
-  getInstanceSightings: vi.fn<() => Promise<SightingRow[]>>(),
-  lookupUser: vi.fn<(ref: { displayName?: string }) => Promise<void>>(),
-  routerPush: vi.fn<(to: { name: string }) => Promise<void>>(),
-  toastError: vi.fn<(message: string) => void>(),
-  logError: vi.fn<(err: unknown) => void>(),
-}));
+type RouteMock = { name: string; query: Readonly<Record<string, unknown>> };
+const mocks = vi.hoisted(() => {
+  const route: RouteMock = { name: "instance-log", query: {} };
+  return {
+    showUserDialog: vi.fn<(userId: unknown) => void>(),
+    showGroupDialog: vi.fn<(groupId: string) => void>(),
+    searchInstanceSightings: vi.fn<(filters: SightingFilters) => Promise<SightingRow[]>>(),
+    route,
+    lookupUser: vi.fn<(ref: { displayName?: string }) => Promise<void>>(),
+    routerPush: vi.fn<(to: { name: string }) => Promise<void>>(),
+    toastError: vi.fn<(message: string) => void>(),
+    logError: vi.fn<(err: unknown) => void>(),
+  };
+});
 
 vi.mock("vue-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
-vi.mock("vue-router", () => ({ useRouter: () => ({ push: mocks.routerPush }) }));
+vi.mock("vue-router", () => ({ useRouter: () => ({ push: mocks.routerPush }), useRoute: () => mocks.route }));
 vi.mock("vue-sonner", () => ({ toast: { error: mocks.toastError } }));
 vi.mock("../../../src/plugins/i18n", () => ({ i18n: { global: { t: (key: string) => key } } }));
 vi.mock("../../../src/coordinators/date-coordinator", () => ({ formatDateFilter: (value: string, format: string) => `${format}:${value}` }));
 vi.mock("../../../src/coordinators/user-coordinator", () => ({ showUserDialog: mocks.showUserDialog, lookupUser: mocks.lookupUser }));
 vi.mock("../../../src/coordinators/group-dialog-coordinator", () => ({ showGroupDialog: mocks.showGroupDialog }));
-vi.mock("../../../src/services/database", () => ({ database: { getInstanceSightings: mocks.getInstanceSightings } }));
+vi.mock("../../../src/services/database", () => ({ database: { searchInstanceSightings: mocks.searchInstanceSightings } }));
 vi.mock("../../../src/stores/settings/appearance", () => ({ useAppearanceSettingsStore: () => ({ tablePageSizes: [10, 25, 50], tablePageSize: 25 }) }));
 vi.mock("../../../src/stores/vrcx-messages", () => ({ logError: mocks.logError }));
 vi.mock("../../../src/components/Location.vue", () => ({
@@ -47,7 +52,7 @@ function seen(id: string, at: string, worldName: string, creatorId: string, crea
     names: people,
     peopleCount: people.length + unnamedCount,
     unnamedCount,
-    search: [worldName, creatorName, ...people].join("\n").toLowerCase(),
+    source: "discover",
   };
 }
 
@@ -66,7 +71,8 @@ function names(wrapper: Awaited<ReturnType<typeof open>>): string[] {
 describe("InstanceLog.vue", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    mocks.route.query = {};
     vi.setSystemTime(NOW);
     localStorage.clear();
     mocks.lookupUser.mockResolvedValue();
@@ -78,7 +84,7 @@ describe("InstanceLog.vue", () => {
   });
 
   test("lists the instances seen with who made them and who was inside", async () => {
-    mocks.getInstanceSightings.mockResolvedValue([
+    mocks.searchInstanceSightings.mockResolvedValue([
       seen("1", "2026-11-10T10:00:00.000Z", "Black Cat", "", "", ["Ann"], 0),
       seen("2", "2026-11-12T10:00:00.000Z", "Miami Beach", "usr_owner", "Sheepa", ["Amnesty"], 4),
       seen("3", "2026-11-11T10:00:00.000Z", "", "grp_1", "Party Club", [], 0),
@@ -103,15 +109,56 @@ describe("InstanceLog.vue", () => {
     expect(mocks.lookupUser).toHaveBeenCalledWith({ displayName: "Amnesty" });
     await people[2]?.trigger("click");
     expect(mocks.showGroupDialog).toHaveBeenCalledWith("grp_1");
-    await wrapper.get("input").setValue("black");
-    expect(names(wrapper)).toEqual(["Ann"]);
     expect(wrapper.get("input").attributes("maxlength")).toBe("100");
+    wrapper.unmount();
+  });
+
+  test("asks the database again once typing stops and clears back to everything", async () => {
+    mocks.searchInstanceSightings.mockResolvedValue([seen("1", "2026-11-10T10:00:00.000Z", "Black Cat", "", "", ["Ann"], 0)]);
+    const wrapper = await open();
+    expect(mocks.searchInstanceSightings).toHaveBeenLastCalledWith({ query: "", creator: "", participant: "", source: "" });
+    expect(wrapper.find('[data-testid="filter-clear"]').exists()).toBe(false);
+    await wrapper.get('[data-testid="filter-query"]').setValue("bl");
+    await wrapper.get('[data-testid="filter-query"]').setValue("black");
+    await wrapper.get('[data-testid="filter-participant"]').setValue("Ann");
+    expect(mocks.searchInstanceSightings).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(300);
+    await flushPromises();
+    expect(mocks.searchInstanceSightings).toHaveBeenCalledTimes(2);
+    expect(mocks.searchInstanceSightings).toHaveBeenLastCalledWith({ query: "black", creator: "", participant: "Ann", source: "" });
+    await wrapper.get('[data-testid="filter-clear"]').trigger("click");
+    await vi.advanceTimersByTimeAsync(300);
+    await flushPromises();
+    expect(mocks.searchInstanceSightings).toHaveBeenLastCalledWith({ query: "", creator: "", participant: "", source: "" });
+    expect(wrapper.find('[data-testid="filter-clear"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  test("filters by a row's creator from its filter button", async () => {
+    mocks.searchInstanceSightings.mockResolvedValue([seen("2", "2026-11-12T10:00:00.000Z", "Miami Beach", "usr_owner", "Sheepa", [], 0)]);
+    const wrapper = await open();
+    await wrapper.get('[data-testid="sighting-filter-creator"]').trigger("click");
+    await vi.advanceTimersByTimeAsync(300);
+    await flushPromises();
+    expect(mocks.searchInstanceSightings).toHaveBeenLastCalledWith({ query: "", creator: "usr_owner", participant: "", source: "" });
+    expect(wrapper.get<HTMLInputElement>('[data-testid="filter-creator"]').element.value).toBe("usr_owner");
+    wrapper.unmount();
+  });
+
+  test("opens already filtered from a link", async () => {
+    mocks.route.query = { participant: "usr_x", source: "applied", creator: ["grp_1", "grp_2"] };
+    mocks.searchInstanceSightings.mockResolvedValue([]);
+    const wrapper = await open();
+    expect(mocks.searchInstanceSightings).toHaveBeenCalledTimes(1);
+    expect(mocks.searchInstanceSightings).toHaveBeenCalledWith({ query: "", creator: "grp_1", participant: "usr_x", source: "applied" });
+    expect(wrapper.get<HTMLInputElement>('[data-testid="filter-participant"]').element.value).toBe("usr_x");
+    expect(wrapper.find('[data-testid="filter-clear"]').exists()).toBe(true);
     wrapper.unmount();
   });
 
   test("keeps a crowded sighting with oversized names inside its cell", async () => {
     const crowd = Array.from({ length: 80 }, (_, position) => (position === 0 ? LONG : `Guest ${String(position).padStart(2, "0")}`));
-    mocks.getInstanceSightings.mockResolvedValue([seen("1", "2026-11-12T10:00:00.000Z", LONG, "usr_owner", LONG, crowd, 9)]);
+    mocks.searchInstanceSightings.mockResolvedValue([seen("1", "2026-11-12T10:00:00.000Z", LONG, "usr_owner", LONG, crowd, 9)]);
     const wrapper = await open();
     expect(names(wrapper)).toHaveLength(7);
     for (const cell of wrapper.findAll('[data-testid="person-name"]')) {
@@ -124,18 +171,18 @@ describe("InstanceLog.vue", () => {
   });
 
   test("refresh reads the log again and back returns to Tools", async () => {
-    mocks.getInstanceSightings.mockResolvedValue([]);
+    mocks.searchInstanceSightings.mockResolvedValue([]);
     const wrapper = await open();
     await wrapper.get('[data-testid="instance-log-refresh"]').trigger("click");
     await flushPromises();
-    expect(mocks.getInstanceSightings).toHaveBeenCalledTimes(2);
+    expect(mocks.searchInstanceSightings).toHaveBeenCalledTimes(2);
     await wrapper.findAll("button")[0]?.trigger("click");
     expect(mocks.routerPush).toHaveBeenCalledWith({ name: "tools" });
     wrapper.unmount();
   });
 
   test("says so when the log cannot be read and leaves refresh usable", async () => {
-    mocks.getInstanceSightings.mockRejectedValue(new Error("locked"));
+    mocks.searchInstanceSightings.mockRejectedValue(new Error("locked"));
     const wrapper = await open();
     expect(mocks.toastError).toHaveBeenCalledWith("view.tools.instance_log.load_failed");
     expect(names(wrapper)).toEqual([]);

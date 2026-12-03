@@ -7,7 +7,7 @@ internal
 #endif
 sealed partial class DatabaseApi
 {
-    private const long AccountSchemaVersion = 4;
+    private const long AccountSchemaVersion = 5;
 
     public void InitializeAccount(string userId) => Store.ExecuteExclusive(() =>
     {
@@ -79,6 +79,7 @@ sealed partial class DatabaseApi
             _ = Run($"CREATE INDEX IF NOT EXISTS {table}_user_created_idx ON {table} (user_id, created_at)");
         }
 
+        _ = Run($"CREATE INDEX IF NOT EXISTS {feedGps}_location_idx ON {feedGps} (location)");
         string[] feeds = [feedGps, feedStatus, feedBio, feedAvatar, feedOnlineOffline];
         foreach (string table in feeds)
         {

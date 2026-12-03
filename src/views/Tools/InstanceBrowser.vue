@@ -160,9 +160,21 @@
                   @peek="peekFace"
                 />
                 <ItemDescription v-if="vibeNames(instance.vibeIds)" class="line-clamp-1 text-xs">{{ vibeNames(instance.vibeIds) }}</ItemDescription>
-                <div v-if="instance.ownerName" class="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+                <div v-if="instance.ownerName || instance.ownerId" class="flex min-h-6 min-w-0 items-center gap-1 text-xs text-muted-foreground">
                   <img v-if="instance.ownerIconUrl" :src="instance.ownerIconUrl" alt="" loading="lazy" class="size-4 shrink-0 rounded-full object-cover" />
-                  <span class="truncate">{{ t("view.tools.instance_browser.hosted_by", { name: instance.ownerName }) }}</span>
+                  <span v-if="instance.ownerName" class="truncate">{{ t("view.tools.instance_browser.hosted_by", { name: instance.ownerName }) }}</span>
+                  <TooltipWrapper v-if="instance.ownerId" side="top" :content="t('view.tools.instance_browser.creator_history')">
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      class="ml-auto size-6 shrink-0"
+                      :aria-label="t('view.tools.instance_browser.creator_history')"
+                      data-testid="creator-history"
+                      @click="openInstanceLog({ creator: instance.ownerId })"
+                    >
+                      <History />
+                    </Button>
+                  </TooltipWrapper>
                 </div>
                 <div class="mt-1 flex gap-2">
                   <Button size="sm" variant="outline" class="min-w-0 flex-1" data-testid="launch" @click="launch(instance)">
@@ -193,7 +205,7 @@
 </template>
 
 <script setup lang="ts">
-import { ArrowLeft, LogIn, Mail, RefreshCw, Users } from "lucide-vue-next";
+import { ArrowLeft, History, LogIn, Mail, RefreshCw, Users } from "lucide-vue-next";
 import { computed, onActivated } from "vue";
 import { storeToRefs } from "pinia";
 import { toast } from "vue-sonner";
@@ -221,19 +233,20 @@ import Switch from "@/components/ui/switch/Switch.vue";
 import TabsUnderline from "@/components/ui/tabs/TabsUnderline.vue";
 import TooltipWrapper from "@/components/ui/tooltip/TooltipWrapper.vue";
 import { instanceRequest } from "@/api/instance";
+import { openInstanceLog } from "@/coordinators/instance-log-coordinator";
 import { showWorldDialog } from "@/coordinators/world-coordinator";
 import { accessTypeLocaleKeyMap } from "@/shared/constants/access-type";
 import { DISCOVER_MODES, DISCOVER_PLATFORMS, DISCOVER_REGIONS, type DiscoveredInstance } from "@/shared/utils/instance-discovery";
 import { regionName } from "@/shared/utils/region";
 import RegionFlag from "@/components/RegionFlag.vue";
-import type { InstanceFace } from "@/shared/utils/instance-faces";
+import { peopleNamesAt, type InstanceFace } from "@/shared/utils/instance-faces";
 import { parseLocation, translateAccessType } from "@/shared/utils/location-parser";
 import { useInstanceStore } from "@/stores/instance";
 import { useLaunchStore } from "@/stores/launch";
 import { logError } from "@/stores/vrcx-messages";
 import InstanceFaces from "../../components/InstanceFaces.vue";
 import { useInstanceBrowser, type InstanceBrowserSource } from "./composables/use-instance-browser";
-import { useInstanceFaces } from "../../composables/use-instance-faces";
+import { useInstanceFaces, useKnownFaces } from "../../composables/use-instance-faces";
 
 defineOptions({ name: "InstanceBrowserView" });
 
@@ -245,7 +258,14 @@ const instanceStore = useInstanceStore();
 const { instanceCategories, instanceVibes } = storeToRefs(instanceStore);
 const launchStore = useLaunchStore();
 
-const { filters, source, searchText, visibleInstances, isLoading, hasLoadFailed, hasMore, refresh, loadMore, setVibes, setMinOccupants } = useInstanceBrowser();
+const knownFaces = useKnownFaces();
+
+function peopleAt(instance: DiscoveredInstance): string[] {
+  return peopleNamesAt(instance, knownFaces.friendsByLocation.value.get(instance.location) ?? [], knownFaces.faceIndex.value, knownFaces.owners);
+}
+
+const { filters, source, searchText, visibleInstances, isLoading, hasLoadFailed, hasMore, refresh, loadMore, setVibes, setMinOccupants } =
+  useInstanceBrowser(peopleAt);
 
 const { facesFor, identify, peek, owners } = useInstanceFaces(visibleInstances);
 

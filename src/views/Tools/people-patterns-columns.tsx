@@ -35,7 +35,7 @@ function personButton(id: string, displayName: string, onOpenUser: (userId: stri
   return (
     <button
       type="button"
-      class="min-w-0 max-w-full cursor-pointer truncate text-left hover:underline"
+      class="min-w-0 max-w-full cursor-pointer truncate rounded-sm text-left outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
       title={displayName}
       data-testid="person-name"
       onClick={() => onOpenUser(id)}

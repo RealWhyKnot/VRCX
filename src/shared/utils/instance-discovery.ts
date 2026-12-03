@@ -203,14 +203,20 @@ export function parseDiscovery(json: unknown): DiscoveredInstance[] {
   return instances;
 }
 
-export function filterDiscovered(instances: DiscoveredInstance[], search: string): DiscoveredInstance[] {
+export function filterDiscovered(
+  instances: DiscoveredInstance[],
+  search: string,
+  peopleAt: (instance: DiscoveredInstance) => readonly string[] = () => []
+): DiscoveredInstance[] {
   const needle = search.trim().toLowerCase();
   if (!needle) {
     return instances;
   }
-  return instances.filter((instance) =>
-    [instance.worldName, instance.worldAuthorName, instance.ownerName, instance.displayName, instance.description].some((value) =>
-      value.toLowerCase().includes(needle)
-    )
+  return instances.filter(
+    (instance) =>
+      instance.ownerId.toLowerCase() === needle ||
+      [instance.worldName, instance.worldAuthorName, instance.ownerName, instance.displayName, instance.description, ...peopleAt(instance)].some((value) =>
+        value.toLowerCase().includes(needle)
+      )
   );
 }

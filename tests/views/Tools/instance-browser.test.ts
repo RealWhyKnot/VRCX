@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   logError: vi.fn<(err: unknown) => void>(),
   toastInfo: vi.fn<(message: string) => void>(),
   showUserDialog: vi.fn<(userId: string) => void>(),
+  openInstanceLog: vi.fn<(filters: Record<string, string>) => void>(),
   getAvatarImages: vi.fn<(params: { fileId: string }) => Promise<{ json: unknown }>>(),
   getUser: vi.fn<(params: { userId: string }) => Promise<{ json?: { iconUrl?: string }; ref: { displayName: string } }>>(),
   friends: new Map<string, { id: string; ref: Record<string, unknown> }>(),
@@ -33,6 +34,7 @@ vi.mock("../../../src/api/instance", () => ({
   instanceRequest: { discoverInstances: mocks.discoverInstances, getActiveInstances: mocks.getActiveInstances, selfInvite: mocks.selfInvite },
 }));
 vi.mock("../../../src/coordinators/world-coordinator", () => ({ showWorldDialog: mocks.showWorldDialog }));
+vi.mock("../../../src/coordinators/instance-log-coordinator", () => ({ openInstanceLog: mocks.openInstanceLog }));
 vi.mock("../../../src/stores/vrcx-messages", () => ({ logError: mocks.logError }));
 vi.mock("../../../src/coordinators/instance-sighting-coordinator", () => ({ recordDiscoveredSightings: vi.fn<() => void>() }));
 vi.mock("../../../src/services/database", () => ({ database: { savePictureOwner: mocks.savePictureOwner } }));
@@ -128,6 +130,32 @@ describe("InstanceBrowser.vue", () => {
     expect(wrapper.findAll('[data-testid="instance-card"]')).toHaveLength(1);
     await search.setValue("no such world");
     expect(wrapper.findAll('[data-testid="instance-card"]')).toHaveLength(0);
+  });
+
+  test("finds instances by creator id and by the people known to be inside", async () => {
+    mocks.friends.set("usr_f", {
+      id: "usr_f",
+      ref: { id: "usr_f", displayName: "Rina", userIcon: icon("f"), profilePicOverride: "", location: "wrld_1:2~region(eu)" },
+    });
+    mocks.discoverInstances.mockResolvedValue({ instances: [row("1", { ownerId: "usr_host" }), row("2", { ownerId: "usr_other", friendIcons: [icon("f")] })] });
+    const wrapper = await open();
+    const search = wrapper.get('input[maxlength="100"]');
+    await search.setValue("USR_HOST");
+    expect(wrapper.findAll('[data-testid="instance-card"]')).toHaveLength(1);
+    expect(wrapper.get('[data-testid="instance-card"]').text()).toContain("Rooftop");
+    await search.setValue("usr_ho");
+    expect(wrapper.findAll('[data-testid="instance-card"]')).toHaveLength(0);
+    await search.setValue("rina");
+    expect(wrapper.findAll('[data-testid="instance-card"]')).toHaveLength(1);
+  });
+
+  test("opens the Instance Log filtered to a card's creator", async () => {
+    mocks.discoverInstances.mockResolvedValue({ instances: [row("1", { ownerId: "grp_owls" }), row("2", { ownerName: "" })] });
+    const wrapper = await open();
+    const buttons = wrapper.findAll('[data-testid="creator-history"]');
+    expect(buttons).toHaveLength(1);
+    await buttons[0]?.trigger("click");
+    expect(mocks.openInstanceLog).toHaveBeenCalledWith({ creator: "grp_owls" });
   });
 
   test("keeps oversized names inside truncating elements", async () => {

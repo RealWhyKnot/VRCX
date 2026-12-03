@@ -1,18 +1,24 @@
 <template>
   <div class="x-container x-container-auto-height">
-    <DataTableLayout :table="table.table" :loading="isLoading" auto-height :page-sizes="pageSizes" :total-items="rows.length" :on-page-size-change="resize">
+    <DataTableLayout
+      :table="table.table"
+      :loading="isLoading"
+      auto-height
+      :page-sizes="pageSizes"
+      :total-items="sightings.length"
+      :on-page-size-change="resize"
+    >
       <template #toolbar>
-        <div class="mb-2 ml-2 flex min-w-0 items-center gap-2">
-          <Button variant="ghost" size="sm" class="mr-3" @click="goBack">
-            <ArrowLeft />
-            {{ t("nav_tooltip.tools") }}
-          </Button>
-          <span class="header">{{ t("view.tools.instance_log.title") }}</span>
-          <div class="ml-auto flex min-w-0 items-center gap-2">
-            <InputGroupField v-model="searchText" :maxlength="100" :placeholder="t('view.tools.instance_log.search_placeholder')" class="w-[220px] min-w-0" />
+        <div class="mb-2 ml-2 flex min-w-0 flex-col gap-2">
+          <div class="flex min-w-0 items-center gap-2">
+            <Button variant="ghost" size="sm" class="mr-3" @click="goBack">
+              <ArrowLeft />
+              {{ t("nav_tooltip.tools") }}
+            </Button>
+            <span class="header">{{ t("view.tools.instance_log.title") }}</span>
             <TooltipWrapper side="bottom" :content="t('view.tools.instance_log.refresh')">
               <Button
-                class="shrink-0 rounded-full"
+                class="ml-auto shrink-0 rounded-full"
                 size="icon-sm"
                 variant="ghost"
                 :aria-label="t('view.tools.instance_log.refresh')"
@@ -25,6 +31,45 @@
               </Button>
             </TooltipWrapper>
           </div>
+          <div class="flex min-w-0 flex-wrap items-center gap-2" data-testid="instance-log-filters">
+            <InputGroupField
+              v-model="filters.query"
+              :maxlength="MAX_FILTER_LENGTH"
+              :placeholder="t('view.tools.instance_log.search_placeholder')"
+              size="sm"
+              class="w-[200px] min-w-0"
+              data-testid="filter-query"
+            />
+            <InputGroupField
+              v-model="filters.creator"
+              :maxlength="MAX_FILTER_LENGTH"
+              :placeholder="t('view.tools.instance_log.creator_placeholder')"
+              size="sm"
+              class="w-[170px] min-w-0"
+              data-testid="filter-creator"
+            />
+            <InputGroupField
+              v-model="filters.participant"
+              :maxlength="MAX_FILTER_LENGTH"
+              :placeholder="t('view.tools.instance_log.participant_placeholder')"
+              size="sm"
+              class="w-[170px] min-w-0"
+              data-testid="filter-participant"
+            />
+            <Select :model-value="filters.source || ALL" @update:model-value="pickSource">
+              <SelectTrigger size="sm" class="w-[140px]" data-testid="filter-source"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  <SelectItem :value="ALL">{{ t("view.tools.instance_log.source_all") }}</SelectItem>
+                  <SelectItem v-for="source in SIGHTING_SOURCES" :key="source" :value="source">{{ t(`view.tools.instance_log.source_${source}`) }}</SelectItem>
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+            <Button v-if="isFiltered" variant="ghost" size="sm" data-testid="filter-clear" @click="clearFilters">
+              <X />
+              {{ t("view.tools.instance_log.clear_filters") }}
+            </Button>
+          </div>
         </div>
       </template>
     </DataTableLayout>
@@ -32,55 +77,63 @@
 </template>
 
 <script setup lang="ts">
-import { ArrowLeft, RefreshCw } from "lucide-vue-next";
-import { computed, onActivated, ref, shallowRef } from "vue";
+import { ArrowLeft, RefreshCw, X } from "lucide-vue-next";
+import { computed, onActivated, watch } from "vue";
 import { toast } from "vue-sonner";
 import { useI18n } from "vue-i18n";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 
 import Button from "@/components/ui/button/Button.vue";
 import DataTableLayout from "@/components/ui/data-table/DataTableLayout.vue";
 import InputGroupField from "@/components/ui/input-group/InputGroupField.vue";
+import Select from "@/components/ui/select/Select.vue";
+import SelectContent from "@/components/ui/select/SelectContent.vue";
+import SelectGroup from "@/components/ui/select/SelectGroup.vue";
+import SelectItem from "@/components/ui/select/SelectItem.vue";
+import SelectTrigger from "@/components/ui/select/SelectTrigger.vue";
+import SelectValue from "@/components/ui/select/SelectValue.vue";
 import Spinner from "@/components/ui/spinner/Spinner.vue";
 import TooltipWrapper from "@/components/ui/tooltip/TooltipWrapper.vue";
 import { showGroupDialog } from "@/coordinators/group-dialog-coordinator";
 import { lookupUser, showUserDialog } from "@/coordinators/user-coordinator";
 import { useVrcxVueTable } from "@/lib/table/use-vrcx-vue-table";
-import { database } from "@/services/database";
-import { filterSightings, type SightingRow } from "@/shared/utils/instance-sightings";
+import { MAX_FILTER_LENGTH, SIGHTING_SOURCES, asSightingSource, hasSightingFilters, readSightingFilters } from "@/shared/utils/instance-sightings";
 import { useAppearanceSettingsStore } from "@/stores/settings/appearance";
 import { logError } from "@/stores/vrcx-messages";
+import { useInstanceLog } from "./composables/use-instance-log";
 import { createSightingColumns } from "./sighting-columns.tsx";
 
 defineOptions({ name: "InstanceLogView" });
 
+const ALL = "all";
+
 const { t } = useI18n();
 const router = useRouter();
+const route = useRoute();
 const appearanceSettingsStore = useAppearanceSettingsStore();
 
-const searchText = ref("");
-const isLoading = ref(false);
-const sightings = shallowRef<SightingRow[]>([]);
-const rows = computed(() => filterSightings(sightings.value, searchText.value));
-const pageSizes = computed(() => appearanceSettingsStore.tablePageSizes);
-
-async function load() {
-  if (isLoading.value) {
-    return;
-  }
-  isLoading.value = true;
-  try {
-    sightings.value = await database.getInstanceSightings();
-  } catch (error) {
-    logError(error);
-    toast.error(t("view.tools.instance_log.load_failed"));
-  } finally {
-    isLoading.value = false;
-  }
+function showLoadError(error: unknown) {
+  logError(error);
+  toast.error(t("view.tools.instance_log.load_failed"));
 }
 
+const { filters, sightings, isLoading, isFiltered, load, applyQuery, clearFilters } = useInstanceLog(showLoadError);
+const pageSizes = computed(() => appearanceSettingsStore.tablePageSizes);
+
 function reload() {
-  void load().catch(logError);
+  void load().catch(showLoadError);
+}
+
+function applyRouteFilters(): boolean {
+  if (!hasSightingFilters(readSightingFilters(route.query))) {
+    return false;
+  }
+  applyQuery(route.query);
+  return true;
+}
+
+function pickSource(value: unknown) {
+  filters.value.source = asSightingSource(value);
 }
 
 function goBack() {
@@ -91,12 +144,16 @@ function lookUpByName(displayName: string) {
   void lookupUser({ displayName }).catch(logError);
 }
 
+function filterByCreator(creator: string) {
+  filters.value.creator = creator;
+}
+
 const table = useVrcxVueTable({
   persistKey: "peopleSeen",
   get data() {
-    return rows.value;
+    return sightings.value;
   },
-  columns: createSightingColumns({ onOpenUser: showUserDialog, onOpenGroup: showGroupDialog, onLookUp: lookUpByName }),
+  columns: createSightingColumns({ onOpenUser: showUserDialog, onOpenGroup: showGroupDialog, onLookUp: lookUpByName, onFilterCreator: filterByCreator }),
   getRowId: (row) => row.id,
   initialSorting: [{ id: "at", desc: true }],
   initialPagination: { pageIndex: 0, pageSize: appearanceSettingsStore.tablePageSize },
@@ -107,5 +164,25 @@ function resize(size: number) {
   table.pagination.value = { ...table.pagination.value, pageIndex: 0, pageSize: size };
 }
 
-onActivated(reload);
+watch(
+  filters,
+  () => {
+    table.pagination.value = { ...table.pagination.value, pageIndex: 0 };
+  },
+  { deep: true }
+);
+
+watch(
+  () => route.query,
+  () => {
+    if (route.name === "instance-log" && applyRouteFilters()) {
+      reload();
+    }
+  }
+);
+
+onActivated(() => {
+  applyRouteFilters();
+  reload();
+});
 </script>

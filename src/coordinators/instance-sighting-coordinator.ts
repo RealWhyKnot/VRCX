@@ -4,7 +4,7 @@ import { useKnownFaces } from "../composables/use-instance-faces";
 import { database } from "../services/database";
 import type { DiscoveredInstance } from "../shared/utils/instance-discovery";
 import { getGroupName } from "../shared/utils/group";
-import { buildSightingPeople, createSightingThrottle, type PictureOwnerKind, type Sighting } from "../shared/utils/instance-sightings";
+import { buildSightingPeople, createSightingThrottle, type PictureOwnerKind, type Sighting, type SightingSource } from "../shared/utils/instance-sightings";
 import { useGroupStore } from "../stores/group";
 import { useUserStore } from "../stores/user";
 import { logError } from "../stores/vrcx-messages";
@@ -45,7 +45,7 @@ function creatorName(instance: SightedInstance): string {
   return useUserStore().cachedUsers.get(instance.ownerId)?.displayName ?? "";
 }
 
-function toSighting(instance: SightedInstance): Sighting {
+function toSighting(instance: SightedInstance, source: SightingSource): Sighting {
   const { faceIndex, friendsByLocation } = useKnownFaces();
   return {
     location: instance.location,
@@ -55,6 +55,7 @@ function toSighting(instance: SightedInstance): Sighting {
     creatorName: creatorName(instance),
     userCount: instance.userCount,
     capacity: instance.capacity,
+    source,
     people: buildSightingPeople(friendsByLocation.value.get(instance.location) ?? [], instance.iconUrls, faceIndex.value),
   };
 }
@@ -142,8 +143,8 @@ async function withCreatorName(sighting: Sighting): Promise<Sighting> {
   return { ...sighting, creatorName: await getGroupName(sighting.creatorId) };
 }
 
-export function recordSighting(instance: SightedInstance): void {
-  const sighting = toSighting(instance);
+export function recordSighting(instance: SightedInstance, source: SightingSource): void {
+  const sighting = toSighting(instance, source);
   if (!throttle.shouldLog(sighting, Date.now())) {
     return;
   }
@@ -156,18 +157,21 @@ export function recordSighting(instance: SightedInstance): void {
     .catch(logError);
 }
 
-export function recordDiscoveredSightings(instances: readonly DiscoveredInstance[]): void {
+export function recordDiscoveredSightings(instances: readonly DiscoveredInstance[], source: "discover" | "active"): void {
   for (const instance of instances) {
-    recordSighting({
-      location: instance.location,
-      worldId: instance.worldId,
-      worldName: instance.worldName,
-      ownerId: instance.ownerId,
-      ownerName: instance.ownerName,
-      userCount: instance.userCount,
-      capacity: instance.capacity,
-      iconUrls: [...instance.friendIconUrls, ...instance.userIconUrls],
-    });
+    recordSighting(
+      {
+        location: instance.location,
+        worldId: instance.worldId,
+        worldName: instance.worldName,
+        ownerId: instance.ownerId,
+        ownerName: instance.ownerName,
+        userCount: instance.userCount,
+        capacity: instance.capacity,
+        iconUrls: [...instance.friendIconUrls, ...instance.userIconUrls],
+      },
+      source
+    );
   }
 }
 
@@ -183,16 +187,19 @@ type AppliedInstance = {
 };
 
 export function recordAppliedInstance(instance: AppliedInstance): void {
-  recordSighting({
-    location: instance.location,
-    worldId: instance.worldId ?? "",
-    worldName: instance.world.name ?? "",
-    ownerId: instance.ownerId ?? "",
-    ownerName: "",
-    userCount: instance.userCount ?? instance.n_users ?? 0,
-    capacity: instance.capacity ?? 0,
-    iconUrls: instance.userIcons ?? [],
-  });
+  recordSighting(
+    {
+      location: instance.location,
+      worldId: instance.worldId ?? "",
+      worldName: instance.world.name ?? "",
+      ownerId: instance.ownerId ?? "",
+      ownerName: "",
+      userCount: instance.userCount ?? instance.n_users ?? 0,
+      capacity: instance.capacity ?? 0,
+      iconUrls: instance.userIcons ?? [],
+    },
+    "applied"
+  );
 }
 
 export type { SightedInstance };

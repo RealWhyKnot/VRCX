@@ -1,3 +1,5 @@
+import { ListFilter } from "lucide-vue-next";
+
 import Location from "../../components/Location.vue";
 import { i18n } from "../../plugins/i18n";
 import type { SightingRow } from "../../shared/utils/instance-sightings";
@@ -13,13 +15,11 @@ type SightingColumnsOptions = {
   onOpenUser: (userId: string) => void;
   onOpenGroup: (groupId: string) => void;
   onLookUp: (displayName: string) => void;
+  onFilterCreator: (creator: string) => void;
 };
 
-function creatorCell(row: SightingRow, { onOpenUser, onOpenGroup }: SightingColumnsOptions) {
+function creatorLabel(row: SightingRow, { onOpenUser, onOpenGroup }: SightingColumnsOptions) {
   const label = row.creatorName || row.creatorId;
-  if (!label) {
-    return null;
-  }
   if (row.creatorId.startsWith("usr_")) {
     return personButton(row.creatorId, label, onOpenUser);
   }
@@ -30,6 +30,29 @@ function creatorCell(row: SightingRow, { onOpenUser, onOpenGroup }: SightingColu
     <span class="min-w-0 truncate" title={label}>
       {label}
     </span>
+  );
+}
+
+function creatorCell(row: SightingRow, options: SightingColumnsOptions) {
+  const filterValue = row.creatorId || row.creatorName;
+  if (!filterValue) {
+    return null;
+  }
+  const label = t("view.tools.instance_log.filter_creator");
+  return (
+    <>
+      {creatorLabel(row, options)}
+      <button
+        type="button"
+        class="ml-1 inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        title={label}
+        aria-label={label}
+        data-testid="sighting-filter-creator"
+        onClick={() => options.onFilterCreator(filterValue)}
+      >
+        <ListFilter class="size-3.5" />
+      </button>
+    </>
   );
 }
 
@@ -63,7 +86,7 @@ function createSightingColumns(options: SightingColumnsOptions): VrcxColumn<Sigh
       meta: { label: () => t("view.tools.people_patterns.created_by") },
       header: ({ column }) => sortButton(column, t("view.tools.people_patterns.created_by")),
       cell: ({ row }) => (
-        <div class="flex min-w-0 pl-2" data-testid="sighting-creator">
+        <div class="flex min-w-0 items-center pl-2" data-testid="sighting-creator">
           {creatorCell(row.original, options)}
         </div>
       ),
@@ -76,6 +99,18 @@ function createSightingColumns(options: SightingColumnsOptions): VrcxColumn<Sigh
       cell: ({ row }) => (
         <span class="pl-2 tabular-nums">{row.original.capacity > 0 ? `${row.original.userCount}/${row.original.capacity}` : row.original.userCount}</span>
       ),
+    },
+    {
+      accessorKey: "source",
+      size: 100,
+      meta: { label: () => t("view.tools.instance_log.source") },
+      header: ({ column }) => sortButton(column, t("view.tools.instance_log.source")),
+      cell: ({ row }) =>
+        row.original.source ? (
+          <span class="truncate pl-2 text-xs text-muted-foreground" data-testid="sighting-source">
+            {t(`view.tools.instance_log.source_${row.original.source}`)}
+          </span>
+        ) : null,
     },
     {
       accessorKey: "peopleCount",

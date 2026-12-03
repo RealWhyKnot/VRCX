@@ -131,6 +131,24 @@ export type InstancePeopleSource = {
   userIcons?: readonly string[] | undefined;
 };
 
+export function peopleNamesAt(
+  source: FaceSource,
+  friendsHere: readonly KnownUser[],
+  faceIndex: ReadonlyMap<string, KnownUser>,
+  owners: ReadonlyMap<string, FaceOwner>
+): string[] {
+  const names = new Set(friendsHere.map((friend) => friend.name));
+  for (const url of [...source.friendIconUrls, ...source.userIconUrls]) {
+    const fileId = extractFileId(url);
+    const owner = owners.get(fileId);
+    const name = faceIndex.get(fileId)?.name ?? (owner?.kind === "user" ? owner.name : "");
+    if (name) {
+      names.add(name);
+    }
+  }
+  return [...names];
+}
+
 export function instanceFaceSource(location: string, instance: InstancePeopleSource | null | undefined): FaceSource {
   return {
     location,

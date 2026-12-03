@@ -6,6 +6,7 @@ namespace VRCX;
 
 internal static partial class DatabaseNative
 {
+    private const long SchemaVersion = 5;
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
     public static async Task Main(string[] args)
@@ -27,6 +28,7 @@ internal static partial class DatabaseNative
                 DatabaseApi api = Start(db, fresh, freshConfig: true);
                 CheckSchema(db);
                 CheckAccountMigration(db, api);
+                CheckSightingSearch(db, api);
                 CheckSightingPrune(db, api);
                 CheckRetainedHistory(db, api);
                 CheckFriendHistoryPages(db, api);
@@ -53,7 +55,7 @@ internal static partial class DatabaseNative
         {
             Ensure(Number(source, "SELECT vrcx_contains('ÉLODIE', 'élo')") == 1, "Read-only search function was not bound");
             previousVersion = Number(source, "PRAGMA user_version");
-            Ensure(previousVersion is >= 1 and <= 4, "Unexpected database copy version");
+            Ensure(previousVersion is >= 1 and <= SchemaVersion, "Unexpected database copy version");
             Ensure(Number(source, "PRAGMA cache_size") != -32768, "Read-only source opened with the writable cache settings");
             bool isWriteRefused = false;
             try
@@ -76,7 +78,7 @@ internal static partial class DatabaseNative
             CheckSchema(db);
             CheckExistingPlatformUpgrade(db, api);
             Ensure(Number(db, "SELECT COUNT(*) FROM gamelog_join_leave") == expected, "Startup changed the existing game-log row count");
-            if (previousVersion < 4)
+            if (previousVersion < SchemaVersion)
             {
                 Ensure(File.Exists(backup), "The upgrade did not create a backup");
                 using var copy = SQLiteDatabase.OpenReadOnly(backup);
@@ -93,7 +95,7 @@ internal static partial class DatabaseNative
         {
             _ = Start(restarted, legacy, freshConfig: false);
             CheckSchema(restarted);
-            Ensure(previousVersion < 4 ? File.GetLastWriteTimeUtc(backup) == DateTime.UnixEpoch : !File.Exists(backup),
+            Ensure(previousVersion < SchemaVersion ? File.GetLastWriteTimeUtc(backup) == DateTime.UnixEpoch : !File.Exists(backup),
                 "Startup repeated the completed migration");
         }
 
@@ -188,8 +190,8 @@ internal static partial class DatabaseNative
 
     private static void CheckSchema(SQLiteDatabase db)
     {
-        Ensure(Number(db, "PRAGMA user_version") == 4, "Startup did not migrate to version 4");
-        Ensure(Number(db, "SELECT COUNT(*) FROM schema_migrations") == 4, "Migration history is incomplete");
+        Ensure(Number(db, "PRAGMA user_version") == SchemaVersion, "Startup did not migrate to the latest version");
+        Ensure(Number(db, "SELECT COUNT(*) FROM schema_migrations") == SchemaVersion, "Migration history is incomplete");
         Ensure(Number(db, "SELECT COUNT(*) FROM sqlite_schema WHERE name IN ('idx_gamelog_jl_activity_start', 'idx_gamelog_jl_repeat_encounters')") == 2,
             "The game-log indexes were not created");
         Ensure(Number(db, "PRAGMA cache_size") == -32768 && Number(db, "PRAGMA synchronous") == 1 && Number(db, "PRAGMA temp_store") == 2,

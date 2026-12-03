@@ -39,6 +39,9 @@ sealed partial class DatabaseApi
             "CREATE INDEX IF NOT EXISTS retained_favorite_inactive_idx ON retained_favorite_origin (touched_at) WHERE active = 0",
             "CREATE TABLE IF NOT EXISTS retained_favorite_snapshot (account TEXT PRIMARY KEY, touched_at TEXT NOT NULL) WITHOUT ROWID",
         ],
+        [
+            "CREATE INDEX IF NOT EXISTS gamelog_location_location_idx ON gamelog_location (location, created_at)",
+        ],
     ];
 
     private long ReadSchemaVersion() => Convert.ToInt64(Store.Execute("PRAGMA user_version")[0][0], CultureInfo.InvariantCulture);

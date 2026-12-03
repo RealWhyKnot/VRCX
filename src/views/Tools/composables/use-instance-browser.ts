@@ -18,7 +18,7 @@ export type InstanceBrowserSource = "discover" | "active";
 
 const REFRESH_DELAY_MS = 400;
 
-export function useInstanceBrowser() {
+export function useInstanceBrowser(peopleAt?: (instance: DiscoveredInstance) => readonly string[]) {
   const filters = ref(createDiscoverFilters());
   const source = ref<InstanceBrowserSource>("discover");
   const searchText = ref("");
@@ -29,7 +29,7 @@ export function useInstanceBrowser() {
   let latest = 0;
   let nextOffset = 0;
 
-  const visibleInstances = computed(() => filterDiscovered(instances.value, searchText.value));
+  const visibleInstances = computed(() => filterDiscovered(instances.value, searchText.value, peopleAt));
 
   async function fetchPage(offset: number): Promise<DiscoveredInstance[]> {
     if (source.value === "active") {
@@ -48,7 +48,7 @@ export function useInstanceBrowser() {
       if (ticket !== latest) {
         return;
       }
-      recordDiscoveredSightings(page);
+      recordDiscoveredSightings(page, source.value);
       const known = new Set(offset > 0 ? instances.value.map((instance) => instance.location) : []);
       const fresh = page.filter((instance) => !known.has(instance.location));
       instances.value = offset > 0 ? [...instances.value, ...fresh] : fresh;

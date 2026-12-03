@@ -1,8 +1,10 @@
 import { cellNumber, cellText } from "./cells.ts";
 
 import { sqliteService } from "../sqlite.ts";
-import { MAX_SIGHTING_ROWS, splitNames } from "../../shared/utils/instance-sightings.ts";
-import type { PictureOwnerKind, Sighting, SightingRow } from "../../shared/utils/instance-sightings.ts";
+import { MAX_SIGHTING_ROWS, asSightingSource, splitNames } from "../../shared/utils/instance-sightings.ts";
+import type { PictureOwnerKind, Sighting, SightingFilters, SightingRow } from "../../shared/utils/instance-sightings.ts";
+import { MAX_INSIGHTS, MAX_WHERE_SEEN_PER_KIND, asWhereSeenKind, parseSources, worldIdOf } from "../../shared/utils/where-seen.ts";
+import type { SeenWithPerson, WhereSeenEntry } from "../../shared/utils/where-seen.ts";
 
 type SavedPictureOwner = {
   fileId: string;
@@ -80,6 +82,7 @@ async function addInstanceSighting(sighting: Sighting, createdAt: string): Promi
       sighting.creatorName,
       sighting.userCount,
       sighting.capacity,
+      sighting.source,
       sighting.people.map((person) => person.userId),
       sighting.people.map((person) => person.fileId),
       sighting.people.map((person) => person.displayName),
@@ -88,8 +91,10 @@ async function addInstanceSighting(sighting: Sighting, createdAt: string): Promi
   );
 }
 
-async function getInstanceSightings(): Promise<SightingRow[]> {
-  const rows = await sqliteService.rows(DatabaseApi.GetInstanceSightings(MAX_SIGHTING_ROWS));
+async function searchInstanceSightings(filters: SightingFilters): Promise<SightingRow[]> {
+  const rows = await sqliteService.rows(
+    DatabaseApi.SearchInstanceSightings(filters.query, filters.creator, filters.participant, filters.source, "", "", MAX_SIGHTING_ROWS, 0)
+  );
   const sightings: SightingRow[] = [];
   for (const row of rows) {
     const id = cellNumber(row[0]);
@@ -114,10 +119,49 @@ async function getInstanceSightings(): Promise<SightingRow[]> {
       names,
       peopleCount,
       unnamedCount: Math.max(0, peopleCount - names.length),
-      search: [worldName, creatorName, ...names].join("\n").toLowerCase(),
+      source: asSightingSource(row[10]),
     });
   }
   return sightings;
+}
+
+async function getUserWhereSeen(userId: string): Promise<WhereSeenEntry[]> {
+  const rows = await sqliteService.rows(DatabaseApi.GetUserWhereSeen(userId, MAX_WHERE_SEEN_PER_KIND));
+  const entries: WhereSeenEntry[] = [];
+  for (const row of rows) {
+    const kind = asWhereSeenKind(row[0]);
+    const location = cellText(row[1]);
+    const lastAt = cellText(row[3]);
+    if (!kind || !location || !lastAt) {
+      continue;
+    }
+    entries.push({
+      kind,
+      location,
+      worldId: worldIdOf(location),
+      firstAt: cellText(row[2]) ?? lastAt,
+      lastAt,
+      times: cellNumber(row[4]) ?? 1,
+      worldName: cellText(row[5]) ?? "",
+      creatorId: cellText(row[6]) ?? "",
+      creatorName: cellText(row[7]) ?? "",
+      sources: parseSources(cellText(row[8]) ?? ""),
+      mutuals: cellNumber(row[9]) ?? 0,
+    });
+  }
+  return entries;
+}
+
+async function getUserSeenWith(userId: string, selfId: string): Promise<SeenWithPerson[]> {
+  const rows = await sqliteService.rows(DatabaseApi.GetUserSeenWith(userId, selfId, MAX_INSIGHTS));
+  const people: SeenWithPerson[] = [];
+  for (const row of rows) {
+    const id = cellText(row[0]);
+    if (id) {
+      people.push({ userId: id, displayName: cellText(row[1]) ?? "", places: cellNumber(row[2]) ?? 0, lastAt: cellText(row[3]) ?? "" });
+    }
+  }
+  return people;
 }
 
 async function getUnresolvedSightingPictures(retryFailedBefore: string, limit: number): Promise<string[]> {
@@ -151,7 +195,9 @@ async function savePictureOwner(fileId: string, kind: PictureOwnerKind, userId: 
 
 const sightings = {
   addInstanceSighting,
-  getInstanceSightings,
+  searchInstanceSightings,
+  getUserWhereSeen,
+  getUserSeenWith,
   getSightingSummary,
   getLocationSightingSummary,
   getWorldSightingSummary,

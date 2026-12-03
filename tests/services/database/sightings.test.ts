@@ -4,7 +4,9 @@ const mocks = vi.hoisted(() => ({
   rows: vi.fn(),
   run: vi.fn(),
   add: vi.fn((..._args: unknown[]) => Promise.resolve("add")),
-  list: vi.fn((_limit: number) => Promise.resolve("list")),
+  list: vi.fn((..._args: unknown[]) => Promise.resolve("list")),
+  whereSeen: vi.fn((_userId: string, _limit: number) => Promise.resolve("whereSeen")),
+  seenWith: vi.fn((..._args: unknown[]) => Promise.resolve("seenWith")),
   unresolved: vi.fn((_retryFailedBefore: string, _limit: number) => Promise.resolve("unresolved")),
   owners: vi.fn((_limit: number) => Promise.resolve("owners")),
   save: vi.fn((..._args: string[]) => Promise.resolve("save")),
@@ -29,7 +31,9 @@ describe("sightings", () => {
     responses.clear();
     vi.stubGlobal("DatabaseApi", {
       AddInstanceSighting: mocks.add,
-      GetInstanceSightings: mocks.list,
+      SearchInstanceSightings: mocks.list,
+      GetUserWhereSeen: mocks.whereSeen,
+      GetUserSeenWith: mocks.seenWith,
       GetUnresolvedSightingPictures: mocks.unresolved,
       GetPictureOwners: mocks.owners,
       SavePictureOwner: mocks.save,
@@ -56,6 +60,7 @@ describe("sightings", () => {
         creatorName: "Sheepa",
         userCount: 6,
         capacity: 60,
+        source: "active",
         people: [
           { userId: "usr_f", fileId: "file_f", displayName: "Amnesty", isFriend: true },
           { userId: "", fileId: "file_s", displayName: "", isFriend: false },
@@ -72,6 +77,7 @@ describe("sightings", () => {
       "Sheepa",
       6,
       60,
+      "active",
       ["usr_f", ""],
       ["file_f", "file_s"],
       ["Amnesty", ""],
@@ -82,13 +88,13 @@ describe("sightings", () => {
 
   test("reads sightings, splits the names and counts the people still unnamed", async () => {
     responses.set("list", [
-      [7, "2026-11-12T10:00:00.000Z", "wrld_a:85920", "Miami Beach", "usr_owner", "Sheepa", 6, 60, "Amnesty\u001fBob", 5],
+      [7, "2026-11-12T10:00:00.000Z", "wrld_a:85920", "Miami Beach", "usr_owner", "Sheepa", 6, 60, "Amnesty\u001fBob", 5, "discover"],
       [8, "2026-11-12T11:00:00.000Z", "wrld_b:1", null, null, null, null, null, null, null],
       [null, "2026-11-12T11:00:00.000Z", "wrld_b:1", "", "", "", 0, 0, "", 0],
       [9, "", "wrld_b:1", "", "", "", 0, 0, "", 0],
     ]);
-    const rows = await sightings.getInstanceSightings();
-    expect(mocks.list).toHaveBeenCalledWith(1000);
+    const rows = await sightings.searchInstanceSightings({ query: "beach", creator: "usr_owner", participant: "Amnesty", source: "discover" });
+    expect(mocks.list).toHaveBeenCalledWith("beach", "usr_owner", "Amnesty", "discover", "", "", 1000, 0);
     expect(rows).toEqual([
       {
         id: "7",
@@ -102,7 +108,7 @@ describe("sightings", () => {
         names: ["Amnesty", "Bob"],
         peopleCount: 5,
         unnamedCount: 3,
-        search: "miami beach\nsheepa\namnesty\nbob",
+        source: "discover",
       },
       {
         id: "8",
@@ -116,9 +122,73 @@ describe("sightings", () => {
         names: [],
         peopleCount: 0,
         unnamedCount: 0,
-        search: "\n",
+        source: "",
       },
     ]);
+  });
+
+  test("reads where a user was seen and drops rows without a kind, place or time", async () => {
+    responses.set("whereSeen", [
+      [
+        "sighted",
+        "wrld_a:1~private(usr_h)",
+        "2026-11-10T10:00:00.000Z",
+        "2026-11-12T10:00:00.000Z",
+        3,
+        "Miami Beach",
+        "usr_h",
+        "Host",
+        "discover,applied,bogus",
+        2,
+      ],
+      ["visited", "wrld_b:2", null, "2026-11-11T10:00:00.000Z", null, null, null, null, null, null],
+      ["unknown", "wrld_c:3", "", "2026-11-11T10:00:00.000Z", 1, "", "", "", "", 0],
+      ["hosted", "", "", "2026-11-11T10:00:00.000Z", 1, "", "", "", "", 0],
+      ["hosted", "wrld_d:4", "", "", 1, "", "", "", "", 0],
+    ]);
+    const entries = await sightings.getUserWhereSeen("usr_x");
+    expect(mocks.whereSeen).toHaveBeenCalledWith("usr_x", 300);
+    expect(entries).toEqual([
+      {
+        kind: "sighted",
+        location: "wrld_a:1~private(usr_h)",
+        worldId: "wrld_a",
+        firstAt: "2026-11-10T10:00:00.000Z",
+        lastAt: "2026-11-12T10:00:00.000Z",
+        times: 3,
+        worldName: "Miami Beach",
+        creatorId: "usr_h",
+        creatorName: "Host",
+        sources: ["discover", "applied"],
+        mutuals: 2,
+      },
+      {
+        kind: "visited",
+        location: "wrld_b:2",
+        worldId: "wrld_b",
+        firstAt: "2026-11-11T10:00:00.000Z",
+        lastAt: "2026-11-11T10:00:00.000Z",
+        times: 1,
+        worldName: "",
+        creatorId: "",
+        creatorName: "",
+        sources: [],
+        mutuals: 0,
+      },
+    ]);
+  });
+
+  test("reads who a user is often seen with", async () => {
+    responses.set("seenWith", [
+      ["usr_a", "Ann", 4, "2026-11-12T10:00:00.000Z"],
+      [null, "Ghost", 9, ""],
+      ["usr_b", null, null, null],
+    ]);
+    expect(await sightings.getUserSeenWith("usr_x", "usr_me")).toEqual([
+      { userId: "usr_a", displayName: "Ann", places: 4, lastAt: "2026-11-12T10:00:00.000Z" },
+      { userId: "usr_b", displayName: "", places: 0, lastAt: "" },
+    ]);
+    expect(mocks.seenWith).toHaveBeenCalledWith("usr_x", "usr_me", 6);
   });
 
   test("lists pictures that still need a name and drops empty cells", async () => {

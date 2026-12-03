@@ -2,15 +2,18 @@ import { describe, expect, test } from "vitest";
 
 import type { KnownUser } from "../../../src/shared/utils/instance-faces";
 import {
+  MAX_FILTER_LENGTH,
   MAX_SIGHTING_PEOPLE,
+  asSightingSource,
   buildSightingPeople,
   createSightingThrottle,
-  filterSightings,
+  hasSightingFilters,
   isInstanceLocation,
+  readSightingFilters,
+  sightingFilterQuery,
   sightingSignature,
   splitNames,
   type Sighting,
-  type SightingRow,
 } from "../../../src/shared/utils/instance-sightings";
 
 const MINUTE = 60 * 1000;
@@ -32,24 +35,8 @@ function sighting(location: string, ids: string[], creatorId = "usr_owner"): Sig
     creatorName: "",
     userCount: ids.length,
     capacity: 60,
+    source: "discover",
     people: ids.map((id) => ({ userId: id, fileId: "", displayName: id, isFriend: false })),
-  };
-}
-
-function row(id: string, worldName: string, creatorName: string, names: string[]): SightingRow {
-  return {
-    id,
-    at: "2026-11-12T10:00:00.000Z",
-    location: "wrld_a:1",
-    worldName,
-    creatorId: "usr_owner",
-    creatorName,
-    userCount: names.length,
-    capacity: 60,
-    names,
-    peopleCount: names.length,
-    unnamedCount: 0,
-    search: [worldName, creatorName, ...names].join("\n").toLowerCase(),
   };
 }
 
@@ -140,17 +127,26 @@ describe("splitNames", () => {
   });
 });
 
-describe("filterSightings", () => {
-  const rows = [row("1", "Miami Beach", "Sheepa", ["Amnesty"]), row("2", "Black Cat", "", ["Ann", "Bob"])];
-
-  test("matches world, creator and people without minding case", () => {
-    expect(filterSightings(rows, " SHEEPA ").map((entry) => entry.id)).toEqual(["1"]);
-    expect(filterSightings(rows, "black").map((entry) => entry.id)).toEqual(["2"]);
-    expect(filterSightings(rows, "bob").map((entry) => entry.id)).toEqual(["2"]);
-    expect(filterSightings(rows, "nobody")).toEqual([]);
+describe("sighting filters", () => {
+  test("reads the first text of each filter from a route query and trims it", () => {
+    expect(readSightingFilters({ query: [" beach ", "other"], creator: "usr_owner", participant: 7, source: "active" })).toEqual({
+      query: "beach",
+      creator: "usr_owner",
+      participant: "",
+      source: "active",
+    });
   });
 
-  test("returns everything for an empty search", () => {
-    expect(filterSightings(rows, "   ")).toBe(rows);
+  test("caps long filters and drops unknown sources", () => {
+    const filters = readSightingFilters({ creator: "x".repeat(5000), source: "everywhere" });
+    expect(filters.creator).toHaveLength(MAX_FILTER_LENGTH);
+    expect(filters.source).toBe("");
+    expect(asSightingSource("applied")).toBe("applied");
+  });
+
+  test("builds a route query with only the filters that are set", () => {
+    expect(sightingFilterQuery({ creator: " usr_owner ", participant: "", source: "" })).toEqual({ creator: "usr_owner" });
+    expect(hasSightingFilters({ query: " ", creator: "", participant: "", source: "" })).toBe(false);
+    expect(hasSightingFilters({ query: "", creator: "", participant: "Ann", source: "" })).toBe(true);
   });
 });

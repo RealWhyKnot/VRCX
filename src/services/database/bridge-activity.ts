@@ -73,12 +73,24 @@ type ActivityBridge = {
     creatorName: string,
     userCount: number,
     capacity: number,
+    source: string,
     userIds: string[],
     fileIds: string[],
     displayNames: string[],
     isFriend: string[]
   ): Promise<void>;
-  GetInstanceSightings(limit: number): Promise<string>;
+  SearchInstanceSightings(
+    query: string,
+    creator: string,
+    participant: string,
+    source: string,
+    dateFrom: string,
+    dateTo: string,
+    limit: number,
+    offset: number
+  ): Promise<string>;
+  GetUserWhereSeen(userId: string, limit: number): Promise<string>;
+  GetUserSeenWith(userId: string, selfId: string, limit: number): Promise<string>;
   GetSightingSummary(id: string): Promise<string>;
   GetLocationSightingSummary(location: string): Promise<string>;
   GetWorldSightingSummary(worldId: string): Promise<string>;

@@ -3,10 +3,10 @@ import { mount } from "@vue/test-utils";
 
 import type { SightingSummary } from "../../../../src/services/database/sightings";
 
-const mocks = vi.hoisted(() => ({ showWorldDialog: vi.fn<(tag: string) => void>() }));
+const mocks = vi.hoisted(() => ({ openWhereSeen: vi.fn<(kind?: string) => void>() }));
 
 vi.mock("vue-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
-vi.mock("@/coordinators/world-coordinator", () => ({ showWorldDialog: mocks.showWorldDialog }));
+vi.mock("../../../../src/components/dialogs/UserDialog/composables/use-where-seen", () => ({ openWhereSeen: mocks.openWhereSeen }));
 vi.mock("@/coordinators/date-coordinator", () => ({ formatDateFilter: (value: string) => `date:${value}` }));
 vi.mock("@/shared/utils/base/format", () => ({ timeAgo: (value: string) => `ago:${value}` }));
 
@@ -51,7 +51,7 @@ describe("UserDialogHistoryRows", () => {
     expect(tip).not.toContain("Rank8 → Rank9");
   });
 
-  test("shows where I last spotted them and opens that world on click", async () => {
+  test("shows where I last spotted them and opens their sightings on click", async () => {
     const location = "wrld_1:75245~region(jp)";
     const wrapper = open("", [], { ...NO_SIGHTINGS, spottedAt: "2026-11-12T08:15:59.028Z", spottedLocation: location, spottedWorldName: "Sunset Bay" });
     const row = wrapper.get('[data-testid="user-spotted"]');
@@ -59,7 +59,7 @@ describe("UserDialogHistoryRows", () => {
     expect(row.text()).toContain("Sunset Bay");
     expect(wrapper.text()).toContain("date:2026-11-12T08:15:59.028Z");
     await row.trigger("click");
-    expect(mocks.showWorldDialog).toHaveBeenCalledWith(location);
+    expect(mocks.openWhereSeen).toHaveBeenCalledWith("sighted");
     expect(wrapper.find('[data-testid="user-hosted"]').exists()).toBe(false);
   });
 
@@ -68,7 +68,7 @@ describe("UserDialogHistoryRows", () => {
     expect(wrapper.get('[data-testid="user-spotted"]').text()).toContain("ago:2026-11-12T08:15:59.028Z");
   });
 
-  test("counts the instances they hosted and keeps a long world name inside the row", () => {
+  test("counts the instances they hosted, opens them on click and keeps a long world name inside the row", async () => {
     const wrapper = open("", [], {
       spottedAt: "2026-11-12T08:15:59.028Z",
       spottedLocation: "wrld_1:1",
@@ -77,6 +77,9 @@ describe("UserDialogHistoryRows", () => {
       lastHostedAt: "2026-11-11T00:00:00.000Z",
     });
     expect(wrapper.get('[data-testid="user-hosted"]').text()).toContain("12,345");
+    await wrapper.get('[data-testid="user-hosted"]').trigger("click");
+    expect(mocks.openWhereSeen).toHaveBeenCalledWith("hosted");
+    expect(wrapper.get('[data-testid="user-hosted"]').element.tagName).toBe("BUTTON");
     expect(wrapper.text()).toContain("date:2026-11-11T00:00:00.000Z");
     const name = wrapper.get('[data-testid="user-spotted"] span:last-child');
     expect(name.classes()).toEqual(expect.arrayContaining(["min-w-0", "truncate"]));
