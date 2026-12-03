@@ -25,7 +25,7 @@ sealed partial class DatabaseApi
 
     private static bool IsFilterSelected(string[] filters, string name) => filters.Length == 0 || Array.Exists(filters, filter => string.Equals(filter, name, StringComparison.Ordinal));
 
-    private static string GameLogSelect(string projection, string source, string where) => $"SELECT * FROM (SELECT {projection} FROM {source} {where} ORDER BY id DESC LIMIT @perTable)";
+    private static string GameLogSelect(string projection, string source, string where) => $"SELECT * FROM (SELECT {projection} FROM {source} outer_gl {where} ORDER BY outer_gl.id DESC LIMIT @perTable)";
 
     private static string JoinLeaveTypeClause(bool joinedSelected, bool leftSelected) => joinedSelected && leftSelected ? string.Empty : joinedSelected ? "AND type = 'OnPlayerJoined'" : "AND type = 'OnPlayerLeft'";
 

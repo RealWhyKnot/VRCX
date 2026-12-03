@@ -9,6 +9,12 @@ sealed partial class DatabaseApi
 {
     private string GameLogCreatorCondition(string locationExpr, string? groupNameExpr, string creator)
     {
+        locationExpr = RequireQualifiedColumn(locationExpr, nameof(locationExpr));
+        if (groupNameExpr is not null)
+        {
+            groupNameExpr = RequireQualifiedColumn(groupNameExpr, nameof(groupNameExpr));
+        }
+
         if (IsEntityId(creator))
         {
             string sightingMatch = _userPrefix.Length > 0
@@ -78,24 +84,26 @@ sealed partial class DatabaseApi
         return (trimmedCreator, trimmedParticipant);
     }
 
-    private string LocationEntityFilterClause(string? groupNameExpr, string creator, string participant, string userId) =>
+    private string LocationEntityFilterClause(string locationExpr, string? groupNameExpr, string creator, string participant, string userId) =>
         EntityFilterClause(
+            locationExpr,
             groupNameExpr,
-            participant.Length > 0 ? GameLogLocationParticipantCondition("location", participant, userId) : string.Empty,
+            participant.Length > 0 ? GameLogLocationParticipantCondition(locationExpr, participant, userId) : string.Empty,
             creator);
 
-    private string RowEntityFilterClause(string creator, string participant) =>
+    private string RowEntityFilterClause(string locationExpr, string rowAliasPrefix, string creator, string participant) =>
         EntityFilterClause(
+            locationExpr,
             groupNameExpr: null,
-            participant.Length > 0 ? GameLogParticipantRowCondition(string.Empty, participant) : string.Empty,
+            participant.Length > 0 ? GameLogParticipantRowCondition(rowAliasPrefix, participant) : string.Empty,
             creator);
 
-    private string EntityFilterClause(string? groupNameExpr, string participantClause, string creator)
+    private string EntityFilterClause(string locationExpr, string? groupNameExpr, string participantClause, string creator)
     {
         var clauses = new List<string>();
         if (creator.Length > 0)
         {
-            clauses.Add(GameLogCreatorCondition("location", groupNameExpr, creator));
+            clauses.Add(GameLogCreatorCondition(locationExpr, groupNameExpr, creator));
         }
 
         if (participantClause.Length > 0)
@@ -117,8 +125,14 @@ sealed partial class DatabaseApi
             ? $"WHERE {baseCondition}"
             : $"WHERE {baseCondition} AND {entityClause}";
 
+    private static string RequireQualifiedColumn(string expr, string paramName) =>
+        expr.Contains('.', StringComparison.Ordinal)
+            ? expr
+            : throw new ArgumentException("Column expression must be table-qualified.", paramName);
+
     private static string GameLogLocationParticipantCondition(string locationExpr, string participant, string userId)
     {
+        locationExpr = RequireQualifiedColumn(locationExpr, nameof(locationExpr));
         string selfClause = userId.Length > 0 ? " AND jl.user_id != @userId" : string.Empty;
         return $"""
             EXISTS (SELECT 1 FROM gamelog_join_leave jl

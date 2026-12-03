@@ -106,6 +106,52 @@ internal static partial class DatabaseNative
 
         using var tableFiltered = JsonDocument.Parse(api.LookupGameLogFiltered([], [], "usr_cfriend", "usr_target", Account, 50));
         Ensure(tableFiltered.RootElement.GetArrayLength() == 2, "Table filtered lookup returned wrong count");
+
+        using var bySightingCreatorLocation = JsonDocument.Parse(api.LookupGameLogFiltered(["Location"], [], "grp_club", string.Empty, Account, 50));
+        Ensure(bySightingCreatorLocation.RootElement.GetArrayLength() == 1
+            && Same(bySightingCreatorLocation.RootElement[0][4], "wrld_d:4~group(grp_club)"),
+            "Table creator id filter leaked unrelated locations");
+
+        using var bySightingCreatorAll = JsonDocument.Parse(api.LookupGameLogFiltered([], [], "grp_club", string.Empty, Account, 50));
+        Ensure(bySightingCreatorAll.RootElement.GetArrayLength() == 2
+            && bySightingCreatorAll.RootElement.EnumerateArray().All(row => Same(row[4], "wrld_d:4~group(grp_club)")),
+            "Table creator id filter across all types leaked unrelated locations");
+
+        using var searchCreatorMismatch = JsonDocument.Parse(api.SearchGameLogFiltered("Room", ["Location"], [], "grp_club", string.Empty, Account, 50));
+        Ensure(searchCreatorMismatch.RootElement.GetArrayLength() == 0, "Table search with creator id filter returned unrelated world");
+
+        using var searchCreatorMatch = JsonDocument.Parse(api.SearchGameLogFiltered("Stage", ["Location"], [], "grp_club", string.Empty, Account, 50));
+        Ensure(searchCreatorMatch.RootElement.GetArrayLength() == 1
+            && Same(searchCreatorMatch.RootElement[0][4], "wrld_d:4~group(grp_club)"),
+            "Table search with creator id filter missed matching world");
+
+        using var byCreatorNameAll = JsonDocument.Parse(api.LookupGameLogFiltered([], [], "club", string.Empty, Account, 50));
+        Ensure(byCreatorNameAll.RootElement.GetArrayLength() == 2
+            && byCreatorNameAll.RootElement.EnumerateArray().All(row => Same(row[4], "wrld_d:4~group(grp_club)")),
+            "Table creator name filter leaked unrelated locations");
+
+        using var bySingleLocationParticipant = JsonDocument.Parse(api.LookupGameLogFiltered(["Location"], [], string.Empty, "usr_other", Account, 50));
+        Ensure(bySingleLocationParticipant.RootElement.GetArrayLength() == 1
+            && Same(bySingleLocationParticipant.RootElement[0][4], "wrld_d:4~group(grp_club)"),
+            "Table participant filter leaked unrelated locations");
+
+        using var searchParticipantMismatch = JsonDocument.Parse(api.SearchGameLogFiltered("Chill", ["Location"], [], string.Empty, "usr_other", Account, 50));
+        Ensure(searchParticipantMismatch.RootElement.GetArrayLength() == 0, "Table search with participant filter returned unrelated world");
+
+        using var byTargetParticipant = JsonDocument.Parse(api.LookupGameLogFiltered(["Location"], [], string.Empty, "usr_target", Account, 50));
+        Ensure(byTargetParticipant.RootElement.GetArrayLength() == 1
+            && Same(byTargetParticipant.RootElement[0][4], "wrld_c:3~friends(usr_cfriend)"),
+            "Table participant filter for usr_target leaked unrelated locations");
+
+        using var byLocationCreator = JsonDocument.Parse(api.GetGameLogByLocationFiltered("wrld_", [], [], "grp_club", string.Empty, Account, 50));
+        Ensure(byLocationCreator.RootElement.GetArrayLength() == 2
+            && byLocationCreator.RootElement.EnumerateArray().All(row => Same(row[4], "wrld_d:4~group(grp_club)")),
+            "Location game-log creator filter leaked unrelated locations");
+
+        using var byLocationParticipant = JsonDocument.Parse(api.GetGameLogByLocationFiltered("wrld_", ["Location"], [], string.Empty, "usr_other", Account, 50));
+        Ensure(byLocationParticipant.RootElement.GetArrayLength() == 1
+            && Same(byLocationParticipant.RootElement[0][4], "wrld_d:4~group(grp_club)"),
+            "Location game-log participant filter leaked unrelated locations");
     }
 
     private static void EnsureIds(DatabaseApi api, string expected, string message, string query = "", string creator = "", string participant = "", string source = "")
