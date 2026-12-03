@@ -795,6 +795,8 @@
         "source_discover": "Discover",
         "source_active": "All active",
         "source_applied": "Joined",
+        "date_from": "From",
+        "date_to": "To",
         "clear_filters": "Clear",
         "filter_creator": "Filter by creator"
       },

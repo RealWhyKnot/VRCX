@@ -1,7 +1,7 @@
 import { cellNumber, cellText } from "./cells.ts";
 
 import { sqliteService } from "../sqlite.ts";
-import { MAX_SIGHTING_ROWS, asSightingSource, splitNames } from "../../shared/utils/instance-sightings.ts";
+import { MAX_SIGHTING_ROWS, asSightingSource, normalizeSightingDateRange, splitNames } from "../../shared/utils/instance-sightings.ts";
 import type { PictureOwnerKind, Sighting, SightingFilters, SightingRow } from "../../shared/utils/instance-sightings.ts";
 import { MAX_INSIGHTS, MAX_WHERE_SEEN_PER_KIND, asWhereSeenKind, parseSources, worldIdOf } from "../../shared/utils/where-seen.ts";
 import type { SeenWithPerson, WhereSeenEntry } from "../../shared/utils/where-seen.ts";
@@ -92,8 +92,9 @@ async function addInstanceSighting(sighting: Sighting, createdAt: string): Promi
 }
 
 async function searchInstanceSightings(filters: SightingFilters): Promise<SightingRow[]> {
+  const { dateFrom, dateTo } = normalizeSightingDateRange(filters.dateFrom, filters.dateTo);
   const rows = await sqliteService.rows(
-    DatabaseApi.SearchInstanceSightings(filters.query, filters.creator, filters.participant, filters.source, "", "", MAX_SIGHTING_ROWS, 0)
+    DatabaseApi.SearchInstanceSightings(filters.query, filters.creator, filters.participant, filters.source, dateFrom, dateTo, MAX_SIGHTING_ROWS, 0)
   );
   const sightings: SightingRow[] = [];
   for (const row of rows) {

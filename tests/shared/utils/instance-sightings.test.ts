@@ -9,6 +9,7 @@ import {
   createSightingThrottle,
   hasSightingFilters,
   isInstanceLocation,
+  normalizeSightingDateRange,
   readSightingFilters,
   sightingFilterQuery,
   sightingSignature,
@@ -129,24 +130,67 @@ describe("splitNames", () => {
 
 describe("sighting filters", () => {
   test("reads the first text of each filter from a route query and trims it", () => {
-    expect(readSightingFilters({ query: [" beach ", "other"], creator: "usr_owner", participant: 7, source: "active" })).toEqual({
+    expect(
+      readSightingFilters({
+        query: [" beach ", "other"],
+        creator: "usr_owner",
+        participant: 7,
+        source: "active",
+        dateFrom: [" 2026-12-01 ", "2026-12-02"],
+        dateTo: "2026-12-03T12:00:00.000Z",
+      })
+    ).toEqual({
       query: "beach",
       creator: "usr_owner",
       participant: "",
       source: "active",
+      dateFrom: "2026-12-01",
+      dateTo: "2026-12-03T12:00:00.000Z",
     });
   });
 
-  test("caps long filters and drops unknown sources", () => {
-    const filters = readSightingFilters({ creator: "x".repeat(5000), source: "everywhere" });
+  test("caps long filters and drops unknown sources or invalid dates", () => {
+    const filters = readSightingFilters({
+      creator: "x".repeat(5000),
+      source: "everywhere",
+      dateFrom: "2026-02-30",
+      dateTo: "not-a-date",
+    });
     expect(filters.creator).toHaveLength(MAX_FILTER_LENGTH);
     expect(filters.source).toBe("");
+    expect(filters.dateFrom).toBe("");
+    expect(filters.dateTo).toBe("");
     expect(asSightingSource("applied")).toBe("applied");
   });
 
   test("builds a route query with only the filters that are set", () => {
-    expect(sightingFilterQuery({ creator: " usr_owner ", participant: "", source: "" })).toEqual({ creator: "usr_owner" });
-    expect(hasSightingFilters({ query: " ", creator: "", participant: "", source: "" })).toBe(false);
-    expect(hasSightingFilters({ query: "", creator: "", participant: "Ann", source: "" })).toBe(true);
+    expect(sightingFilterQuery({ creator: " usr_owner ", participant: "", source: "", dateFrom: "2026-12-01", dateTo: " 2026-12-03 " })).toEqual({
+      creator: "usr_owner",
+      dateFrom: "2026-12-01",
+      dateTo: "2026-12-03",
+    });
+    expect(hasSightingFilters({ query: " ", creator: "", participant: "", source: "", dateFrom: "", dateTo: "" })).toBe(false);
+    expect(hasSightingFilters({ query: "", creator: "", participant: "Ann", source: "", dateFrom: "", dateTo: "" })).toBe(true);
+    expect(hasSightingFilters({ query: "", creator: "", participant: "", source: "", dateFrom: "2026-12-01", dateTo: "" })).toBe(true);
+    expect(hasSightingFilters({ query: "", creator: "", participant: "", source: "", dateFrom: "", dateTo: "2026-12-03" })).toBe(true);
+  });
+
+  test("normalizes YYYY-MM-DD bounds to local day UTC ISO strings, keeps ISO timestamps, and swaps reversed bounds", () => {
+    expect(normalizeSightingDateRange("2026-12-01", "2026-12-03")).toEqual({
+      dateFrom: new Date(2026, 11, 1, 0, 0, 0, 0).toISOString(),
+      dateTo: new Date(2026, 11, 3, 23, 59, 59, 999).toISOString(),
+    });
+    expect(normalizeSightingDateRange("2026-12-05", "2026-12-01")).toEqual({
+      dateFrom: new Date(2026, 11, 1, 0, 0, 0, 0).toISOString(),
+      dateTo: new Date(2026, 11, 5, 23, 59, 59, 999).toISOString(),
+    });
+    expect(normalizeSightingDateRange("2026-12-05T10:00:00.000Z", "2026-12-01T10:00:00.000Z")).toEqual({
+      dateFrom: "2026-12-01T10:00:00.000Z",
+      dateTo: "2026-12-05T10:00:00.000Z",
+    });
+    expect(normalizeSightingDateRange("2026-02-29", "2026-12-03")).toEqual({
+      dateFrom: "",
+      dateTo: new Date(2026, 11, 3, 23, 59, 59, 999).toISOString(),
+    });
   });
 });

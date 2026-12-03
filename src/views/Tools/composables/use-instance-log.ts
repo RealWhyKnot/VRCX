@@ -6,7 +6,14 @@ import { hasSightingFilters, readSightingFilters, type SightingFilters, type Sig
 const SEARCH_DELAY_MS = 300;
 
 function filterKey(filters: SightingFilters): string {
-  return JSON.stringify([filters.query.trim(), filters.creator.trim(), filters.participant.trim(), filters.source]);
+  return JSON.stringify([
+    filters.query.trim(),
+    filters.creator.trim(),
+    filters.participant.trim(),
+    filters.source,
+    filters.dateFrom.trim(),
+    filters.dateTo.trim(),
+  ]);
 }
 
 export function useInstanceLog(onError: (error: unknown) => void) {

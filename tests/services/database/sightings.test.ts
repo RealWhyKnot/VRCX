@@ -93,7 +93,14 @@ describe("sightings", () => {
       [null, "2026-11-12T11:00:00.000Z", "wrld_b:1", "", "", "", 0, 0, "", 0],
       [9, "", "wrld_b:1", "", "", "", 0, 0, "", 0],
     ]);
-    const rows = await sightings.searchInstanceSightings({ query: "beach", creator: "usr_owner", participant: "Amnesty", source: "discover" });
+    const rows = await sightings.searchInstanceSightings({
+      query: "beach",
+      creator: "usr_owner",
+      participant: "Amnesty",
+      source: "discover",
+      dateFrom: "",
+      dateTo: "",
+    });
     expect(mocks.list).toHaveBeenCalledWith("beach", "usr_owner", "Amnesty", "discover", "", "", 1000, 0);
     expect(rows).toEqual([
       {
@@ -125,6 +132,56 @@ describe("sightings", () => {
         source: "",
       },
     ]);
+  });
+
+  test("normalizes dateFrom and dateTo bounds before calling SearchInstanceSightings", async () => {
+    await sightings.searchInstanceSightings({
+      query: "",
+      creator: "",
+      participant: "",
+      source: "",
+      dateFrom: "2026-12-01",
+      dateTo: "2026-12-03",
+    });
+    expect(mocks.list).toHaveBeenLastCalledWith(
+      "",
+      "",
+      "",
+      "",
+      new Date(2026, 11, 1, 0, 0, 0, 0).toISOString(),
+      new Date(2026, 11, 3, 23, 59, 59, 999).toISOString(),
+      1000,
+      0
+    );
+
+    await sightings.searchInstanceSightings({
+      query: "",
+      creator: "",
+      participant: "",
+      source: "",
+      dateFrom: "2026-12-05T15:00:00.000Z",
+      dateTo: "2026-12-02T09:30:00.000Z",
+    });
+    expect(mocks.list).toHaveBeenLastCalledWith("", "", "", "", "2026-12-02T09:30:00.000Z", "2026-12-05T15:00:00.000Z", 1000, 0);
+
+    await sightings.searchInstanceSightings({
+      query: "",
+      creator: "",
+      participant: "",
+      source: "",
+      dateFrom: "2026-12-05",
+      dateTo: "2026-12-01",
+    });
+    expect(mocks.list).toHaveBeenLastCalledWith(
+      "",
+      "",
+      "",
+      "",
+      new Date(2026, 11, 1, 0, 0, 0, 0).toISOString(),
+      new Date(2026, 11, 5, 23, 59, 59, 999).toISOString(),
+      1000,
+      0
+    );
   });
 
   test("reads where a user was seen and drops rows without a kind, place or time", async () => {

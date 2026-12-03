@@ -65,6 +65,32 @@
                 </SelectGroup>
               </SelectContent>
             </Select>
+            <InputGroupField
+              v-model="filters.dateFrom"
+              type="date"
+              size="sm"
+              class="w-[185px] min-w-0"
+              input-class="tabular-nums"
+              :aria-label="t('view.tools.instance_log.date_from')"
+              data-testid="filter-date-from"
+            >
+              <template #leading>
+                <InputGroupText class="text-xs">{{ t("view.tools.instance_log.date_from") }}</InputGroupText>
+              </template>
+            </InputGroupField>
+            <InputGroupField
+              v-model="filters.dateTo"
+              type="date"
+              size="sm"
+              class="w-[170px] min-w-0"
+              input-class="tabular-nums"
+              :aria-label="t('view.tools.instance_log.date_to')"
+              data-testid="filter-date-to"
+            >
+              <template #leading>
+                <InputGroupText class="text-xs">{{ t("view.tools.instance_log.date_to") }}</InputGroupText>
+              </template>
+            </InputGroupField>
             <Button v-if="isFiltered" variant="ghost" size="sm" data-testid="filter-clear" @click="clearFilters">
               <X />
               {{ t("view.tools.instance_log.clear_filters") }}
@@ -86,6 +112,7 @@ import { useRoute, useRouter } from "vue-router";
 import Button from "@/components/ui/button/Button.vue";
 import DataTableLayout from "@/components/ui/data-table/DataTableLayout.vue";
 import InputGroupField from "@/components/ui/input-group/InputGroupField.vue";
+import InputGroupText from "@/components/ui/input-group/InputGroupText.vue";
 import Select from "@/components/ui/select/Select.vue";
 import SelectContent from "@/components/ui/select/SelectContent.vue";
 import SelectGroup from "@/components/ui/select/SelectGroup.vue";

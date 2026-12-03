@@ -116,7 +116,7 @@ describe("InstanceLog.vue", () => {
   test("asks the database again once typing stops and clears back to everything", async () => {
     mocks.searchInstanceSightings.mockResolvedValue([seen("1", "2026-11-10T10:00:00.000Z", "Black Cat", "", "", ["Ann"], 0)]);
     const wrapper = await open();
-    expect(mocks.searchInstanceSightings).toHaveBeenLastCalledWith({ query: "", creator: "", participant: "", source: "" });
+    expect(mocks.searchInstanceSightings).toHaveBeenLastCalledWith({ query: "", creator: "", participant: "", source: "", dateFrom: "", dateTo: "" });
     expect(wrapper.find('[data-testid="filter-clear"]').exists()).toBe(false);
     await wrapper.get('[data-testid="filter-query"]').setValue("bl");
     await wrapper.get('[data-testid="filter-query"]').setValue("black");
@@ -125,12 +125,54 @@ describe("InstanceLog.vue", () => {
     await vi.advanceTimersByTimeAsync(300);
     await flushPromises();
     expect(mocks.searchInstanceSightings).toHaveBeenCalledTimes(2);
-    expect(mocks.searchInstanceSightings).toHaveBeenLastCalledWith({ query: "black", creator: "", participant: "Ann", source: "" });
+    expect(mocks.searchInstanceSightings).toHaveBeenLastCalledWith({
+      query: "black",
+      creator: "",
+      participant: "Ann",
+      source: "",
+      dateFrom: "",
+      dateTo: "",
+    });
     await wrapper.get('[data-testid="filter-clear"]').trigger("click");
     await vi.advanceTimersByTimeAsync(300);
     await flushPromises();
-    expect(mocks.searchInstanceSightings).toHaveBeenLastCalledWith({ query: "", creator: "", participant: "", source: "" });
+    expect(mocks.searchInstanceSightings).toHaveBeenLastCalledWith({ query: "", creator: "", participant: "", source: "", dateFrom: "", dateTo: "" });
     expect(wrapper.find('[data-testid="filter-clear"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  test("filters by date range and clears date filters back to empty", async () => {
+    mocks.searchInstanceSightings.mockResolvedValue([]);
+    const wrapper = await open();
+    expect(wrapper.find('[data-testid="filter-clear"]').exists()).toBe(false);
+    await wrapper.get('[data-testid="filter-date-from"]').setValue("2026-11-10");
+    await wrapper.get('[data-testid="filter-date-to"]').setValue("2026-11-12");
+    expect(wrapper.find('[data-testid="filter-clear"]').exists()).toBe(true);
+    expect(mocks.searchInstanceSightings).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(300);
+    await flushPromises();
+    expect(mocks.searchInstanceSightings).toHaveBeenCalledTimes(2);
+    expect(mocks.searchInstanceSightings).toHaveBeenLastCalledWith({
+      query: "",
+      creator: "",
+      participant: "",
+      source: "",
+      dateFrom: "2026-11-10",
+      dateTo: "2026-11-12",
+    });
+    await wrapper.get('[data-testid="filter-clear"]').trigger("click");
+    expect(wrapper.get<HTMLInputElement>('[data-testid="filter-date-from"]').element.value).toBe("");
+    expect(wrapper.get<HTMLInputElement>('[data-testid="filter-date-to"]').element.value).toBe("");
+    await vi.advanceTimersByTimeAsync(300);
+    await flushPromises();
+    expect(mocks.searchInstanceSightings).toHaveBeenLastCalledWith({
+      query: "",
+      creator: "",
+      participant: "",
+      source: "",
+      dateFrom: "",
+      dateTo: "",
+    });
     wrapper.unmount();
   });
 
@@ -140,18 +182,40 @@ describe("InstanceLog.vue", () => {
     await wrapper.get('[data-testid="sighting-filter-creator"]').trigger("click");
     await vi.advanceTimersByTimeAsync(300);
     await flushPromises();
-    expect(mocks.searchInstanceSightings).toHaveBeenLastCalledWith({ query: "", creator: "usr_owner", participant: "", source: "" });
+    expect(mocks.searchInstanceSightings).toHaveBeenLastCalledWith({
+      query: "",
+      creator: "usr_owner",
+      participant: "",
+      source: "",
+      dateFrom: "",
+      dateTo: "",
+    });
     expect(wrapper.get<HTMLInputElement>('[data-testid="filter-creator"]').element.value).toBe("usr_owner");
     wrapper.unmount();
   });
 
   test("opens already filtered from a link", async () => {
-    mocks.route.query = { participant: "usr_x", source: "applied", creator: ["grp_1", "grp_2"] };
+    mocks.route.query = {
+      participant: "usr_x",
+      source: "applied",
+      creator: ["grp_1", "grp_2"],
+      dateFrom: "2026-11-01",
+      dateTo: "2026-11-12",
+    };
     mocks.searchInstanceSightings.mockResolvedValue([]);
     const wrapper = await open();
     expect(mocks.searchInstanceSightings).toHaveBeenCalledTimes(1);
-    expect(mocks.searchInstanceSightings).toHaveBeenCalledWith({ query: "", creator: "grp_1", participant: "usr_x", source: "applied" });
+    expect(mocks.searchInstanceSightings).toHaveBeenCalledWith({
+      query: "",
+      creator: "grp_1",
+      participant: "usr_x",
+      source: "applied",
+      dateFrom: "2026-11-01",
+      dateTo: "2026-11-12",
+    });
     expect(wrapper.get<HTMLInputElement>('[data-testid="filter-participant"]').element.value).toBe("usr_x");
+    expect(wrapper.get<HTMLInputElement>('[data-testid="filter-date-from"]').element.value).toBe("2026-11-01");
+    expect(wrapper.get<HTMLInputElement>('[data-testid="filter-date-to"]').element.value).toBe("2026-11-12");
     expect(wrapper.find('[data-testid="filter-clear"]').exists()).toBe(true);
     wrapper.unmount();
   });

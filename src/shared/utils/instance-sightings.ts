@@ -8,6 +8,8 @@ const MAX_TRACKED_LOCATIONS = 500;
 const MAX_SIGHTING_ROWS = 1000;
 const MAX_FILTER_LENGTH = 100;
 const NAME_SEPARATOR = "\u001f";
+const DATE_ONLY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const ISO_TIMESTAMP_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?$/i;
 
 type SightedPerson = {
   userId: string;
@@ -52,7 +54,11 @@ type SightingFilters = {
   creator: string;
   participant: string;
   source: SightingSource | "";
+  dateFrom: string;
+  dateTo: string;
 };
+
+type ParsedSightingDate = { kind: "date"; year: number; month: number; day: number } | { kind: "iso"; ms: number; iso: string };
 
 type PictureOwnerKind = "user" | "wearer" | "avatar" | "unknown" | "failed";
 
@@ -148,17 +154,97 @@ function firstText(value: unknown): string {
   return typeof first === "string" ? first.trim().slice(0, MAX_FILTER_LENGTH) : "";
 }
 
+function isValidCalendarDate(year: number, month: number, day: number): boolean {
+  if (month < 1 || month > 12 || day < 1 || day > 31) {
+    return false;
+  }
+  const date = new Date(year, month - 1, day);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
+}
+
+function parseSightingDate(raw: unknown): ParsedSightingDate | null {
+  if (typeof raw !== "string") {
+    return null;
+  }
+  const text = raw.trim();
+  if (!text) {
+    return null;
+  }
+  const dateMatch = DATE_ONLY_RE.exec(text);
+  if (dateMatch) {
+    const year = Number(dateMatch[1]);
+    const month = Number(dateMatch[2]);
+    const day = Number(dateMatch[3]);
+    return isValidCalendarDate(year, month, day) ? { kind: "date", year, month, day } : null;
+  }
+  const isoMatch = ISO_TIMESTAMP_RE.exec(text);
+  if (!isoMatch) {
+    return null;
+  }
+  const year = Number(isoMatch[1]);
+  const month = Number(isoMatch[2]);
+  const day = Number(isoMatch[3]);
+  const hour = Number(isoMatch[4]);
+  const minute = Number(isoMatch[5]);
+  const second = Number(isoMatch[6] ?? "0");
+  if (!isValidCalendarDate(year, month, day) || hour > 23 || minute > 59 || second > 59) {
+    return null;
+  }
+  const parsed = new Date(text);
+  if (Number.isNaN(parsed.getTime())) {
+    return null;
+  }
+  return { kind: "iso", ms: parsed.getTime(), iso: parsed.toISOString() };
+}
+
+function sightingBoundMs(parsed: ParsedSightingDate, edge: "start" | "end"): number {
+  if (parsed.kind === "iso") {
+    return parsed.ms;
+  }
+  return edge === "start"
+    ? new Date(parsed.year, parsed.month - 1, parsed.day, 0, 0, 0, 0).getTime()
+    : new Date(parsed.year, parsed.month - 1, parsed.day, 23, 59, 59, 999).getTime();
+}
+
+function sightingBoundIso(parsed: ParsedSightingDate | null, edge: "start" | "end"): string {
+  if (!parsed) {
+    return "";
+  }
+  return parsed.kind === "iso" ? parsed.iso : new Date(sightingBoundMs(parsed, edge)).toISOString();
+}
+
+function asSightingDate(text: string): string {
+  return parseSightingDate(text) ? text : "";
+}
+
+function normalizeSightingDateRange(dateFromRaw: unknown, dateToRaw: unknown): { dateFrom: string; dateTo: string } {
+  let from = parseSightingDate(dateFromRaw);
+  let to = parseSightingDate(dateToRaw);
+  if (from && to && sightingBoundMs(from, "start") > sightingBoundMs(to, "end")) {
+    [from, to] = [to, from];
+  }
+  return {
+    dateFrom: sightingBoundIso(from, "start"),
+    dateTo: sightingBoundIso(to, "end"),
+  };
+}
+
 function readSightingFilters(query: Readonly<Record<string, unknown>>): SightingFilters {
   return {
     query: firstText(query["query"]),
     creator: firstText(query["creator"]),
     participant: firstText(query["participant"]),
     source: asSightingSource(firstText(query["source"])),
+    dateFrom: asSightingDate(firstText(query["dateFrom"])),
+    dateTo: asSightingDate(firstText(query["dateTo"])),
   };
 }
 
 function sightingFilterQuery(filters: Partial<SightingFilters>): Record<string, string> {
-  const entries = (["query", "creator", "participant", "source"] as const).map((key): [string, string] => [key, filters[key]?.trim() ?? ""]);
+  const entries = (["query", "creator", "participant", "source", "dateFrom", "dateTo"] as const).map((key): [string, string] => [
+    key,
+    filters[key]?.trim() ?? "",
+  ]);
   return Object.fromEntries(entries.filter(([, value]) => value));
 }
 
@@ -176,6 +262,7 @@ export {
   createSightingThrottle,
   hasSightingFilters,
   isInstanceLocation,
+  normalizeSightingDateRange,
   readSightingFilters,
   sightingFilterQuery,
   sightingSignature,
