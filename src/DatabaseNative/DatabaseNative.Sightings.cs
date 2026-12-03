@@ -16,6 +16,8 @@ internal static partial class DatabaseNative
             Ensure(Number(db, "SELECT COUNT(*) FROM usrreview001_instance_sightings WHERE source = ''") == 1, "An unknown sighting source was stored");
             CheckSightingFilters(api);
             CheckWhereSeen(api);
+            CheckSightingPatterns(api);
+            CheckGameLogEntityFilters(api);
         }
         finally
         {
@@ -23,6 +25,7 @@ internal static partial class DatabaseNative
                 DELETE FROM usrreview001_instance_sighting_people;
                 DELETE FROM usrreview001_instance_sightings;
                 DELETE FROM picture_owners;
+                DELETE FROM gamelog_location;
                 DELETE FROM gamelog_join_leave;
                 """);
         }
@@ -36,8 +39,11 @@ internal static partial class DatabaseNative
             ["usr_other"], ["file_o"], ["Otto"], ["0"]);
         api.AddInstanceSighting("2026-11-22T10:00:00.000Z", "wrld_b:3", "wrld_b", "Miami Beach", "", "", 1, 10, "made up", [], [], [], []);
         api.SavePictureOwner("file_x", "user", "usr_pictured", "Pic Person", "2026-11-20T10:00:00.000Z");
+        _ = api.AddGamelogLocation("2026-11-23T09:00:00.000Z", "wrld_c:3~friends(usr_cfriend)", "wrld_c", "Chill Room", 3_600_000, string.Empty);
+        _ = api.AddGamelogLocation("2026-11-24T09:00:00.000Z", "wrld_d:4~group(grp_club)", "wrld_d", "Club Stage", 1_800_000, "Night Club");
         _ = api.AddGamelogJoinLeave("2026-11-23T10:00:00.000Z", "OnPlayerLeft", "Target", "wrld_c:3~friends(usr_cfriend)", "usr_target", 3_600_000);
         _ = api.AddGamelogJoinLeave("2026-11-23T09:30:00.000Z", "OnPlayerLeft", "Buddy", "wrld_c:3~friends(usr_cfriend)", "usr_buddy", 600_000);
+        _ = api.AddGamelogJoinLeave("2026-11-24T09:15:00.000Z", "OnPlayerJoined", "Otto", "wrld_d:4~group(grp_club)", "usr_other", 0);
     }
 
     private static void CheckSightingFilters(DatabaseApi api)
@@ -73,6 +79,33 @@ internal static partial class DatabaseNative
         using var with = JsonDocument.Parse(api.GetUserSeenWith("usr_target", Account, 10));
         string together = string.Join(',', with.RootElement.EnumerateArray().Select(row => row[0].GetString() ?? string.Empty).Order(StringComparer.Ordinal));
         Ensure(Same(together, "usr_buddy,usr_friend,usr_pictured"), "Seen-with missed or invented people");
+    }
+
+    private static void CheckSightingPatterns(DatabaseApi api)
+    {
+        using var hosts = JsonDocument.Parse(api.GetTopInstanceHosts(50));
+        Ensure(hosts.RootElement.GetArrayLength() == 2, "Top instance hosts returned wrong count");
+        Ensure(Same(hosts.RootElement[0][0], "grp_club") && Same(hosts.RootElement[0][1], "Club"), "Top host grp_club mismatch");
+        Ensure(hosts.RootElement[1][4].GetInt64() == 1, "Top host friendSightingCount mismatch");
+
+        using var spotted = JsonDocument.Parse(api.GetSpottedPeople(Account, 50));
+        string spottedIds = string.Join(',', spotted.RootElement.EnumerateArray().Select(row => row[0].GetString() ?? string.Empty).Order(StringComparer.Ordinal));
+        Ensure(Same(spottedIds, "usr_friend,usr_other,usr_pictured,usr_target"), "Spotted people missed or invented users");
+    }
+
+    private static void CheckGameLogEntityFilters(DatabaseApi api)
+    {
+        using var byCreatorId = JsonDocument.Parse(api.SearchSessionsLocationSegments(0, string.Empty, "usr_cfriend", string.Empty, Account, 20));
+        Ensure(byCreatorId.RootElement.GetArrayLength() == 1 && Same(byCreatorId.RootElement[0][2], "wrld_c:3~friends(usr_cfriend)"), "Session creator id filter failed");
+
+        using var byGroupName = JsonDocument.Parse(api.SearchSessionsLocationSegments(0, string.Empty, "night club", string.Empty, Account, 20));
+        Ensure(byGroupName.RootElement.GetArrayLength() == 1 && Same(byGroupName.RootElement[0][2], "wrld_d:4~group(grp_club)"), "Session group name filter failed");
+
+        using var byParticipant = JsonDocument.Parse(api.SearchSessionsLocationSegments(0, string.Empty, string.Empty, "otto", Account, 20));
+        Ensure(byParticipant.RootElement.GetArrayLength() == 1 && Same(byParticipant.RootElement[0][2], "wrld_d:4~group(grp_club)"), "Session participant filter failed");
+
+        using var tableFiltered = JsonDocument.Parse(api.LookupGameLogFiltered([], [], "usr_cfriend", "usr_target", Account, 50));
+        Ensure(tableFiltered.RootElement.GetArrayLength() == 2, "Table filtered lookup returned wrong count");
     }
 
     private static void EnsureIds(DatabaseApi api, string expected, string message, string query = "", string creator = "", string participant = "", string source = "")

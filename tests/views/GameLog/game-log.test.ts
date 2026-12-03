@@ -1,15 +1,30 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mount } from "@vue/test-utils";
-import { ref } from "vue";
+import { nextTick, ref } from "vue";
 
 const mocks = vi.hoisted(() => {
-  const table: { value: { vip: boolean; filter: string[]; search: string } } = { value: { vip: false, filter: [], search: "" } };
+  const table = {
+    value: { vip: false, filter: [] as string[], search: "", creator: "", participant: "" },
+  };
+  const lookup = vi.fn<(...args: unknown[]) => Promise<void>>(() => Promise.resolve());
   return {
-    lookup: vi.fn<(...args: unknown[]) => Promise<void>>(() => Promise.resolve()),
+    lookup,
+    clearGameLogTableEntityFilters: vi.fn<(...args: unknown[]) => Promise<void>>(() => {
+      table.value.creator = "";
+      table.value.participant = "";
+      return lookup();
+    }),
     setSessionsViewMode: vi.fn<(...args: unknown[]) => unknown>(),
     table,
     sessionsViewMode: { value: "table", __v_isRef: true },
   };
+});
+
+const tableRef = ref(mocks.table.value);
+mocks.clearGameLogTableEntityFilters.mockImplementation(() => {
+  tableRef.value.creator = "";
+  tableRef.value.participant = "";
+  return mocks.lookup();
 });
 
 vi.mock("pinia", async (importOriginal) => ({ ...(await importOriginal<typeof import("pinia")>()), storeToRefs: <T>(store: T) => store }));
@@ -17,8 +32,9 @@ vi.mock("vue-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
 vi.mock("../../../src/stores/gameLog", () => ({
   useGameLogStore: () => ({
     gameLogTableLookup: (...args: unknown[]) => mocks.lookup(...args),
+    clearGameLogTableEntityFilters: (...args: unknown[]) => mocks.clearGameLogTableEntityFilters(...args),
     setSessionsViewMode: (...args: unknown[]) => mocks.setSessionsViewMode(...args),
-    gameLogTable: mocks.table,
+    gameLogTable: tableRef,
     gameLogTableData: ref([]),
     sessionsViewMode: mocks.sessionsViewMode,
   }),
@@ -42,7 +58,24 @@ vi.mock("../../../src/components/ui/tooltip/TooltipWrapper.vue", () => ({
   default: { template: "<div><slot /></div>" },
 }));
 vi.mock("../../../src/components/ui/input-group/InputGroupField.vue", () => ({
-  default: { template: "<input />" },
+  default: {
+    props: ["modelValue"],
+    emits: ["update:modelValue", "keyup.enter"],
+    template: '<input :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" @keyup.enter="$emit(\'keyup.enter\')" />',
+  },
+}));
+vi.mock("@/components/ui/input-group/InputGroupField.vue", () => ({
+  default: {
+    props: ["modelValue"],
+    emits: ["update:modelValue", "keyup.enter"],
+    template: '<input :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" @keyup.enter="$emit(\'keyup.enter\')" />',
+  },
+}));
+vi.mock("@/components/ui/button/Button.vue", () => ({
+  default: {
+    emits: ["click"],
+    template: "<button @click=\"$emit('click')\"><slot /></button>",
+  },
 }));
 vi.mock("@/components/ui/select/Select.vue", () => ({
   default: {
@@ -84,6 +117,7 @@ vi.mock("lucide-vue-next", () => ({
   Star: { template: "<i />" },
   Logs: { template: "<i />" },
   Table2: { template: "<i />" },
+  X: { template: "<i />" },
 }));
 vi.mock("../../../src/views/GameLog/components/GameLogSessions.vue", () => ({
   default: { template: "<div />" },
@@ -105,11 +139,48 @@ vi.mock("../../../src/views/GameLog/columns.tsx", () => ({ createColumns: () => 
 import GameLog from "../../../src/views/GameLog/GameLog.vue";
 
 describe("GameLog.vue", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    mocks.lookup.mockClear();
+    mocks.clearGameLogTableEntityFilters.mockClear();
+    mocks.table.value.creator = "";
+    mocks.table.value.participant = "";
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("updates filter and triggers lookup when filter changes", async () => {
     const wrapper = mount(GameLog);
     await wrapper.get('[data-testid="sel"]').trigger("click");
 
     expect(mocks.lookup).toHaveBeenCalled();
-    expect(mocks.table.value.filter).toEqual(["Event"]);
+    expect(tableRef.value.filter).toEqual(["Event"]);
+    wrapper.unmount();
+  });
+
+  it("debounces creator and participant filters, clears active filters, and cancels pending timers on unmount", async () => {
+    const wrapper = mount(GameLog);
+    expect(wrapper.find('[data-testid="gamelog-filter-clear"]').exists()).toBe(false);
+
+    const creator = wrapper.get('[data-testid="gamelog-filter-creator"]');
+    await creator.setValue("usr_host");
+    expect(mocks.lookup).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(300);
+    await nextTick();
+    expect(mocks.lookup).toHaveBeenCalledTimes(1);
+    expect(wrapper.find('[data-testid="gamelog-filter-clear"]').exists()).toBe(true);
+
+    await wrapper.get('[data-testid="gamelog-filter-clear"]').trigger("click");
+    expect(mocks.clearGameLogTableEntityFilters).toHaveBeenCalledTimes(1);
+    expect(tableRef.value.creator).toBe("");
+    expect(tableRef.value.participant).toBe("");
+
+    await wrapper.get('[data-testid="gamelog-filter-participant"]').setValue("Alice");
+    wrapper.unmount();
+    vi.advanceTimersByTime(500);
+    expect(mocks.lookup).toHaveBeenCalledTimes(2);
   });
 });

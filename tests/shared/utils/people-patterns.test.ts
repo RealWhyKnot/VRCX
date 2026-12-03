@@ -7,6 +7,8 @@ import {
   filterGatherings,
   filterOnlineOverlap,
   filterRepeatEncounters,
+  filterSpottedPeople,
+  filterTopInstanceHosts,
   filterVoteKicks,
   isPeopleView,
   patternWindowStart,
@@ -176,7 +178,54 @@ describe("filters and helpers", () => {
   test("knows the view names and the start of the window", () => {
     expect(isPeopleView("gatherings")).toBe(true);
     expect(isPeopleView("votekicks")).toBe(true);
+    expect(isPeopleView("hosts")).toBe(true);
+    expect(isPeopleView("spotted")).toBe(true);
     expect(isPeopleView("seen")).toBe(false);
     expect(patternWindowStart(Date.UTC(2026, 10, 11))).toBe("2026-08-13T00:00:00.000Z");
+  });
+
+  test("filters top instance hosts and spotted people by name, id, and last world", () => {
+    const hosts = [
+      {
+        creatorId: "usr_host",
+        creatorName: "Hosty",
+        sightingCount: 5,
+        uniqueWorldCount: 2,
+        friendSightingCount: 1,
+        lastSeen: "2026-11-10T00:00:00.000Z",
+        lastWorldName: "Black Cat",
+        lastWorldId: "wrld_cat",
+      },
+      {
+        creatorId: "grp_club",
+        creatorName: "Night Owls",
+        sightingCount: 3,
+        uniqueWorldCount: 1,
+        friendSightingCount: 0,
+        lastSeen: "2026-11-09T00:00:00.000Z",
+        lastWorldName: "Club Orion",
+        lastWorldId: "wrld_orion",
+      },
+    ];
+    expect(filterTopInstanceHosts(hosts, "owls")).toEqual([hosts[1]]);
+    expect(filterTopInstanceHosts(hosts, "wrld_cat")).toEqual([hosts[0]]);
+    expect(filterTopInstanceHosts(hosts, "usr_host")).toEqual([hosts[0]]);
+
+    const spotted = [
+      {
+        userId: "usr_ann",
+        displayName: "Ann",
+        sightingCount: 4,
+        uniqueWorldCount: 2,
+        uniqueHostCount: 2,
+        lastSeen: "2026-11-10T00:00:00.000Z",
+        lastWorldName: "Sunset Bar",
+        lastWorldId: "wrld_bar",
+        isFriend: true,
+      },
+    ];
+    expect(filterSpottedPeople(spotted, "sunset")).toEqual(spotted);
+    expect(filterSpottedPeople(spotted, "usr_ann")).toEqual(spotted);
+    expect(filterSpottedPeople(spotted, "nope")).toEqual([]);
   });
 });

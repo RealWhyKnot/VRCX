@@ -79,9 +79,16 @@ export type NowPlaying = {
   urlHidden: boolean;
 };
 
+export type GameLogEntityFilters = {
+  creator: string;
+  participant: string;
+};
+
 export type GameLogTableState = {
   loading: boolean;
   search: string;
+  creator: string;
+  participant: string;
   filter: string[];
   pageSize: number;
   pageSizeLinked: boolean;

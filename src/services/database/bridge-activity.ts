@@ -91,6 +91,8 @@ type ActivityBridge = {
   ): Promise<string>;
   GetUserWhereSeen(userId: string, limit: number): Promise<string>;
   GetUserSeenWith(userId: string, selfId: string, limit: number): Promise<string>;
+  GetTopInstanceHosts(limit: number): Promise<string>;
+  GetSpottedPeople(selfId: string, limit: number): Promise<string>;
   GetSightingSummary(id: string): Promise<string>;
   GetLocationSightingSummary(location: string): Promise<string>;
   GetWorldSightingSummary(worldId: string): Promise<string>;

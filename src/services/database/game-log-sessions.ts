@@ -127,6 +127,11 @@ async function getSessionsLocationSegmentsByAnchor(sinceDate: string, limit: num
   return rows.map(toLocationSegment);
 }
 
+async function searchSessionsLocationSegments(beforeId: number | null, sinceDate: string, creator: string, participant: string, limit: number) {
+  const rows = await sqliteService.rows(DatabaseApi.SearchSessionsLocationSegments(beforeId ?? 0, sinceDate, creator, participant, dbVars.userId, limit));
+  return rows.map(toLocationSegment);
+}
+
 export {
   getCurrentUserOnlineSessions,
   getCurrentUserOnlineSessionsAfter,
@@ -134,4 +139,5 @@ export {
   getSessionsEventsForSegments,
   getSessionsLocationSegments,
   getSessionsLocationSegmentsByAnchor,
+  searchSessionsLocationSegments,
 };

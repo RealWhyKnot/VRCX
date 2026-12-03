@@ -7,7 +7,7 @@
       auto-height
       :page-sizes="pageSizes"
       :total-items="repeatRows.length"
-      :on-page-size-change="resizeRepeat"
+      :on-page-size-change="(size) => resizeTable(repeatTable, size)"
     >
       <template #toolbar>
         <PeoplePatternsToolbar v-model:view="view" v-model:search="searchText" :is-loading="isLoading" @refresh="reload" @back="goBack" />
@@ -20,7 +20,7 @@
       auto-height
       :page-sizes="pageSizes"
       :total-items="gatheringRows.length"
-      :on-page-size-change="resizeGatherings"
+      :on-page-size-change="(size) => resizeTable(gatheringTable, size)"
     >
       <template #toolbar>
         <PeoplePatternsToolbar v-model:view="view" v-model:search="searchText" :is-loading="isLoading" @refresh="reload" @back="goBack" />
@@ -33,7 +33,33 @@
       auto-height
       :page-sizes="pageSizes"
       :total-items="voteKickRows.length"
-      :on-page-size-change="resizeVoteKicks"
+      :on-page-size-change="(size) => resizeTable(voteKickTable, size)"
+    >
+      <template #toolbar>
+        <PeoplePatternsToolbar v-model:view="view" v-model:search="searchText" :is-loading="isLoading" @refresh="reload" @back="goBack" />
+      </template>
+    </DataTableLayout>
+    <DataTableLayout
+      v-else-if="view === 'hosts'"
+      :table="hostTable.table"
+      :loading="isLoading"
+      auto-height
+      :page-sizes="pageSizes"
+      :total-items="hostRows.length"
+      :on-page-size-change="(size) => resizeTable(hostTable, size)"
+    >
+      <template #toolbar>
+        <PeoplePatternsToolbar v-model:view="view" v-model:search="searchText" :is-loading="isLoading" @refresh="reload" @back="goBack" />
+      </template>
+    </DataTableLayout>
+    <DataTableLayout
+      v-else-if="view === 'spotted'"
+      :table="spottedTable.table"
+      :loading="isLoading"
+      auto-height
+      :page-sizes="pageSizes"
+      :total-items="spottedRows.length"
+      :on-page-size-change="(size) => resizeTable(spottedTable, size)"
     >
       <template #toolbar>
         <PeoplePatternsToolbar v-model:view="view" v-model:search="searchText" :is-loading="isLoading" @refresh="reload" @back="goBack" />
@@ -46,7 +72,7 @@
       auto-height
       :page-sizes="pageSizes"
       :total-items="overlapRows.length"
-      :on-page-size-change="resizeOverlap"
+      :on-page-size-change="(size) => resizeTable(overlapTable, size)"
     >
       <template #toolbar>
         <PeoplePatternsToolbar v-model:view="view" v-model:search="searchText" :is-loading="isLoading" @refresh="reload" @back="goBack" />
@@ -62,6 +88,8 @@ import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 
 import DataTableLayout from "@/components/ui/data-table/DataTableLayout.vue";
+import { showGroupDialog } from "@/coordinators/group-dialog-coordinator";
+import { openInstanceLog } from "@/coordinators/instance-log-coordinator";
 import { lookupUser, showUserDialog } from "@/coordinators/user-coordinator";
 import { useVrcxVueTable } from "@/lib/table/use-vrcx-vue-table";
 import { database } from "@/services/database";
@@ -72,19 +100,30 @@ import {
   filterGatherings,
   filterOnlineOverlap,
   filterRepeatEncounters,
+  filterSpottedPeople,
+  filterTopInstanceHosts,
   filterVoteKicks,
   patternWindowStart,
   type Gathering,
   type OnlineOverlap,
   type PeopleView,
   type RepeatEncounter,
+  type SpottedPerson,
+  type TopInstanceHost,
   type VoteKick,
 } from "@/shared/utils/people-patterns";
 import { useAppearanceSettingsStore } from "@/stores/settings/appearance";
 import { useUserStore } from "@/stores/user";
 import { logError } from "@/stores/vrcx-messages";
 import PeoplePatternsToolbar from "./components/PeoplePatternsToolbar.vue";
-import { createGatheringColumns, createOverlapColumns, createRepeatColumns, createVoteKickColumns } from "./people-patterns-columns.tsx";
+import {
+  createGatheringColumns,
+  createHostColumns,
+  createOverlapColumns,
+  createRepeatColumns,
+  createSpottedColumns,
+  createVoteKickColumns,
+} from "./people-patterns-columns.tsx";
 
 defineOptions({ name: "PeoplePatternsView" });
 
@@ -101,11 +140,15 @@ const encounters = shallowRef<RepeatEncounter[]>([]);
 const gatherings = shallowRef<Gathering[]>([]);
 const overlaps = shallowRef<OnlineOverlap[]>([]);
 const voteKicks = shallowRef<VoteKick[]>([]);
+const hosts = shallowRef<TopInstanceHost[]>([]);
+const spotted = shallowRef<SpottedPerson[]>([]);
 
 const repeatRows = computed(() => filterRepeatEncounters(encounters.value, searchText.value));
 const gatheringRows = computed(() => filterGatherings(gatherings.value, searchText.value));
 const overlapRows = computed(() => filterOnlineOverlap(overlaps.value, searchText.value));
 const voteKickRows = computed(() => filterVoteKicks(voteKicks.value, searchText.value));
+const hostRows = computed(() => filterTopInstanceHosts(hosts.value, searchText.value));
+const spottedRows = computed(() => filterSpottedPeople(spotted.value, searchText.value));
 
 const loaders = {
   repeat: async () => {
@@ -122,6 +165,12 @@ const loaders = {
   },
   votekicks: async () => {
     voteKicks.value = buildVoteKicks(await database.getVoteKickEvents());
+  },
+  hosts: async () => {
+    hosts.value = await database.getTopInstanceHosts();
+  },
+  spotted: async () => {
+    spotted.value = await database.getSpottedPeople(userStore.currentUser.id);
   },
 } as const satisfies Record<PeopleView, () => Promise<void>>;
 
@@ -205,24 +254,36 @@ const voteKickTable = useVrcxVueTable({
   tableOptions,
 });
 
+const hostTable = useVrcxVueTable({
+  persistKey: "peopleHosts",
+  get data() {
+    return hostRows.value;
+  },
+  columns: createHostColumns({ onOpenUser: showUserDialog, onOpenGroup: showGroupDialog, onOpenInstanceLog: openInstanceLog }),
+  getRowId: (row) => row.creatorId,
+  initialSorting: [{ id: "sightingCount", desc: true }],
+  initialPagination,
+  tableOptions,
+});
+
+const spottedTable = useVrcxVueTable({
+  persistKey: "peopleSpotted",
+  get data() {
+    return spottedRows.value;
+  },
+  columns: createSpottedColumns({ onOpenUser: showUserDialog, onOpenInstanceLog: openInstanceLog }),
+  getRowId: (row) => row.userId,
+  initialSorting: [{ id: "sightingCount", desc: true }],
+  initialPagination,
+  tableOptions,
+});
+
+function resizeTable(target: { pagination: { value: { pageIndex: number; pageSize: number } } }, size: number) {
+  target.pagination.value = { ...target.pagination.value, pageIndex: 0, pageSize: size };
+}
+
 function lookUpByName(displayName: string) {
   void lookupUser({ displayName }).catch(logError);
-}
-
-function resizeVoteKicks(size: number) {
-  voteKickTable.pagination.value = { ...voteKickTable.pagination.value, pageIndex: 0, pageSize: size };
-}
-
-function resizeRepeat(size: number) {
-  repeatTable.pagination.value = { ...repeatTable.pagination.value, pageIndex: 0, pageSize: size };
-}
-
-function resizeGatherings(size: number) {
-  gatheringTable.pagination.value = { ...gatheringTable.pagination.value, pageIndex: 0, pageSize: size };
-}
-
-function resizeOverlap(size: number) {
-  overlapTable.pagination.value = { ...overlapTable.pagination.value, pageIndex: 0, pageSize: size };
 }
 
 watch(view, (next) => {

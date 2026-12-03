@@ -1,6 +1,6 @@
 <template>
   <div class="flex h-full flex-col overflow-hidden">
-    <div class="flex shrink-0 items-center gap-2 border-b border-border px-0 pb-4">
+    <div class="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-0 pb-4">
       <div class="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto whitespace-nowrap">
         <slot name="leading" />
 
@@ -70,15 +70,43 @@
         </ToggleGroup>
       </div>
 
-      <InputGroupField
-        :model-value="sessionsSearch"
-        class="w-60 shrink-0"
-        :placeholder="t('view.game_log.search_placeholder')"
-        clearable
-        @update:model-value="handleSessionsSearchInput"
-        @keyup.enter="gameLogStore.setSessionsSearch(sessionsSearch)"
-        @change="gameLogStore.setSessionsSearch(sessionsSearch)"
-      />
+      <div class="flex shrink-0 flex-wrap items-center gap-2">
+        <InputGroupField
+          :model-value="sessionsCreator"
+          :maxlength="100"
+          size="sm"
+          class="w-[150px] min-w-0"
+          :placeholder="t('view.game_log.creator_placeholder')"
+          clearable
+          data-testid="sessions-filter-creator"
+          @update:model-value="handleSessionsCreatorInput"
+          @keyup.enter="entityDebounce.commitNow"
+        />
+        <InputGroupField
+          :model-value="sessionsParticipant"
+          :maxlength="100"
+          size="sm"
+          class="w-[150px] min-w-0"
+          :placeholder="t('view.game_log.participant_placeholder')"
+          clearable
+          data-testid="sessions-filter-participant"
+          @update:model-value="handleSessionsParticipantInput"
+          @keyup.enter="entityDebounce.commitNow"
+        />
+        <Button v-if="hasEntityFilters" variant="ghost" size="sm" data-testid="sessions-filter-clear" @click="handleClearEntityFilters">
+          <X class="size-4" />
+          {{ t("view.game_log.clear_filters") }}
+        </Button>
+        <InputGroupField
+          :model-value="sessionsSearch"
+          class="w-60 min-w-0 shrink-0"
+          :placeholder="t('view.game_log.search_placeholder')"
+          clearable
+          @update:model-value="handleSessionsSearchInput"
+          @keyup.enter="gameLogStore.setSessionsSearch(sessionsSearch)"
+          @change="gameLogStore.setSessionsSearch(sessionsSearch)"
+        />
+      </div>
     </div>
 
     <div ref="scrollContainerRef" class="flex-1 overflow-y-auto">
@@ -129,7 +157,7 @@ import { useI18n } from "vue-i18n";
 import { fromDate, getLocalTimeZone, today } from "@internationalized/date";
 import type { DateRange } from "reka-ui";
 import dayjs from "dayjs";
-import { CalendarRange, Star } from "lucide-vue-next";
+import { CalendarRange, Star, X } from "lucide-vue-next";
 
 import Badge from "../../../components/ui/badge/Badge.vue";
 import Button from "../../../components/ui/button/Button.vue";
@@ -148,6 +176,7 @@ import TooltipWrapper from "../../../components/ui/tooltip/TooltipWrapper.vue";
 import { useAppearanceSettingsStore } from "../../../stores/settings/appearance";
 import { useGameLogStore } from "../../../stores/gameLog";
 import { logFailure } from "../../../stores/log-failure";
+import { useEntityFilterInputs } from "../composables/use-entity-filter-inputs";
 import GameLogSessionsSegment from "./GameLogSessionsSegment.vue";
 
 const { t, locale } = useI18n();
@@ -160,6 +189,8 @@ const {
   sessionsHasMore,
   sessionsVipFilter,
   sessionsSearch,
+  sessionsCreator,
+  sessionsParticipant,
   sessionsDateFrom,
   sessionsDateTo,
   sessionsEventFilterSelection,
@@ -170,6 +201,7 @@ const sessionsDateRangeMaxDays = gameLogStore.sessionsDateRangeMaxDays;
 
 const segments = computed(() => sessionsSegments.value);
 const hasDateFilter = computed(() => !!sessionsDateFrom.value || !!sessionsDateTo.value);
+const hasEntityFilters = computed(() => Boolean(sessionsCreator.value.trim() || sessionsParticipant.value.trim()));
 const shouldAutoFillSearchResults = computed(() => sessionsSearch.value.trim() !== "" && !hasDateFilter.value);
 
 const scrollContainerRef = ref<HTMLDivElement | null>(null);
@@ -236,6 +268,33 @@ function handleSessionsSearchInput(value: unknown) {
   if (!text.trim()) {
     void gameLogStore.setSessionsSearch("").catch(logFailure("Failed to clear game log sessions search:"));
   }
+}
+
+const entityDebounce = useEntityFilterInputs(() => {
+  void gameLogStore.loadSessionsSegments().catch(logFailure("Failed to filter game log sessions:"));
+});
+
+function handleSessionsCreatorInput(value: unknown) {
+  const text = typeof value === "string" ? value : "";
+  sessionsCreator.value = text;
+  entityDebounce.schedule(text);
+}
+
+function handleSessionsParticipantInput(value: unknown) {
+  const text = typeof value === "string" ? value : "";
+  sessionsParticipant.value = text;
+  entityDebounce.schedule(text);
+}
+
+function handleClearEntityFilters() {
+  entityDebounce.cancel();
+  if (typeof gameLogStore.clearSessionsEntityFilters === "function") {
+    void gameLogStore.clearSessionsEntityFilters().catch(logFailure("Failed to clear game log sessions filters:"));
+    return;
+  }
+  sessionsCreator.value = "";
+  sessionsParticipant.value = "";
+  void gameLogStore.loadSessionsSegments().catch(logFailure("Failed to filter game log sessions:"));
 }
 
 function loadMoreSegments() {

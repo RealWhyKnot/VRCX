@@ -3,14 +3,26 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { KeepAlive, defineComponent, h } from "vue";
 import { TooltipProvider } from "reka-ui";
 
-import type { FriendStay, PresenceEvent, RepeatEncounter, TimeSpan, VoteKickEvent } from "../../../src/shared/utils/people-patterns";
+import type {
+  FriendStay,
+  PresenceEvent,
+  RepeatEncounter,
+  SpottedPerson,
+  TimeSpan,
+  TopInstanceHost,
+  VoteKickEvent,
+} from "../../../src/shared/utils/people-patterns";
 
 const mocks = vi.hoisted(() => ({
   getRepeatEncounters: vi.fn<(selfId: string) => Promise<RepeatEncounter[]>>(),
   getFriendStays: vi.fn<(since: string) => Promise<FriendStay[]>>(),
   getFriendPresenceSince: vi.fn<(since: string) => Promise<PresenceEvent[]>>(),
   getOwnLocationSpans: vi.fn<(since: string) => Promise<TimeSpan[]>>(),
+  getTopInstanceHosts: vi.fn<() => Promise<TopInstanceHost[]>>(),
+  getSpottedPeople: vi.fn<(selfId: string) => Promise<SpottedPerson[]>>(),
   showUserDialog: vi.fn<(userId: unknown) => void>(),
+  showGroupDialog: vi.fn<(groupId: unknown) => void>(),
+  openInstanceLog: vi.fn<(filters: Record<string, string>) => void>(),
   getVoteKickEvents: vi.fn<() => Promise<VoteKickEvent[]>>(),
   lookupUser: vi.fn<(ref: { displayName?: string }) => Promise<void>>(),
   routerPush: vi.fn<(to: { name: string }) => Promise<void>>(),
@@ -25,6 +37,8 @@ vi.mock("../../../src/plugins/i18n", () => ({ i18n: { global: { t: (key: string)
 vi.mock("../../../src/coordinators/date-coordinator", () => ({ formatDateFilter: (value: string, format: string) => `${format}:${value}` }));
 vi.mock("../../../src/shared/utils/base/format", () => ({ timeToText: (ms: number) => `${ms}ms` }));
 vi.mock("../../../src/coordinators/user-coordinator", () => ({ showUserDialog: mocks.showUserDialog, lookupUser: mocks.lookupUser }));
+vi.mock("../../../src/coordinators/group-dialog-coordinator", () => ({ showGroupDialog: mocks.showGroupDialog }));
+vi.mock("../../../src/coordinators/instance-log-coordinator", () => ({ openInstanceLog: mocks.openInstanceLog }));
 vi.mock("../../../src/services/database", () => ({
   database: {
     getRepeatEncounters: mocks.getRepeatEncounters,
@@ -32,6 +46,8 @@ vi.mock("../../../src/services/database", () => ({
     getFriendPresenceSince: mocks.getFriendPresenceSince,
     getOwnLocationSpans: mocks.getOwnLocationSpans,
     getVoteKickEvents: mocks.getVoteKickEvents,
+    getTopInstanceHosts: mocks.getTopInstanceHosts,
+    getSpottedPeople: mocks.getSpottedPeople,
   },
 }));
 vi.mock("../../../src/stores/user", () => ({ useUserStore: () => ({ currentUser: { id: "usr_me" } }) }));
@@ -93,6 +109,41 @@ describe("PeoplePatterns.vue", () => {
       { userId: "usr_x", displayName: "Xan", at: NOW - 6 * HOUR, isOnline: false },
     ]);
     mocks.getOwnLocationSpans.mockResolvedValue([{ startedAt: NOW - 8 * HOUR, endedAt: NOW - 4 * HOUR }]);
+    mocks.getTopInstanceHosts.mockResolvedValue([
+      {
+        creatorId: "usr_host",
+        creatorName: "Hosty",
+        sightingCount: 9,
+        uniqueWorldCount: 4,
+        friendSightingCount: 3,
+        lastSeen: "2026-11-10T10:00:00.000Z",
+        lastWorldName: "Black Cat",
+        lastWorldId: "wrld_cat",
+      },
+      {
+        creatorId: "grp_club",
+        creatorName: "Night Owls",
+        sightingCount: 5,
+        uniqueWorldCount: 2,
+        friendSightingCount: 1,
+        lastSeen: "2026-11-09T10:00:00.000Z",
+        lastWorldName: "Club Orion",
+        lastWorldId: "wrld_orion",
+      },
+    ]);
+    mocks.getSpottedPeople.mockResolvedValue([
+      {
+        userId: "usr_spot",
+        displayName: "Spotty",
+        sightingCount: 11,
+        uniqueWorldCount: 5,
+        uniqueHostCount: 3,
+        lastSeen: "2026-11-10T11:00:00.000Z",
+        lastWorldName: "Sunset Bar",
+        lastWorldId: "wrld_bar",
+        isFriend: true,
+      },
+    ]);
   });
 
   afterEach(() => {
@@ -190,6 +241,48 @@ describe("PeoplePatterns.vue", () => {
     expect(names(wrapper)).toHaveLength(6);
     expect(wrapper.get('[data-testid="gathering-people"]').text()).toContain("+34");
     expect(wrapper.get('[data-testid="gathering-people"]').classes()).toEqual(expect.arrayContaining(["min-w-0", "flex-wrap"]));
+    wrapper.unmount();
+  });
+
+  test("lists top instance hosts, opens user or group dialogs, and jumps to instance log", async () => {
+    const wrapper = await open();
+    await showTab(wrapper, "hosts");
+    expect(mocks.getTopInstanceHosts).toHaveBeenCalledTimes(1);
+    expect(names(wrapper)).toEqual(["Hosty", "Night Owls"]);
+    expect(wrapper.text()).toContain("Black Cat");
+
+    await wrapper.findAll('[data-testid="person-name"]')[0]?.trigger("click");
+    expect(mocks.showUserDialog).toHaveBeenCalledWith("usr_host");
+
+    await wrapper.findAll('[data-testid="person-name"]')[1]?.trigger("click");
+    expect(mocks.showGroupDialog).toHaveBeenCalledWith("grp_club");
+
+    await wrapper.findAll('[data-testid="host-instance-log"]')[1]?.trigger("click");
+    expect(mocks.openInstanceLog).toHaveBeenCalledWith({ creator: "grp_club" });
+
+    await wrapper.get("input").setValue("owls");
+    expect(names(wrapper)).toEqual(["Night Owls"]);
+    wrapper.unmount();
+  });
+
+  test("lists spotted people from sightings, opens user dialog, and jumps to instance log", async () => {
+    const wrapper = await open();
+    await showTab(wrapper, "spotted");
+    expect(mocks.getSpottedPeople).toHaveBeenCalledWith("usr_me");
+    expect(names(wrapper)).toEqual(["Spotty"]);
+    expect(wrapper.find('[data-testid="spotted-friend"]').exists()).toBe(true);
+    expect(wrapper.text()).toContain("Sunset Bar");
+
+    await wrapper.get('[data-testid="person-name"]').trigger("click");
+    expect(mocks.showUserDialog).toHaveBeenCalledWith("usr_spot");
+
+    await wrapper.get('[data-testid="spotted-instance-log"]').trigger("click");
+    expect(mocks.openInstanceLog).toHaveBeenCalledWith({ participant: "usr_spot" });
+
+    await wrapper.get("input").setValue("sunset");
+    expect(names(wrapper)).toEqual(["Spotty"]);
+    await wrapper.get("input").setValue("missing");
+    expect(names(wrapper)).toEqual([]);
     wrapper.unmount();
   });
 });

@@ -1,5 +1,5 @@
 <template>
-  <div class="mb-2 flex min-w-0 items-center gap-2">
+  <div class="mb-2 flex min-w-0 flex-wrap items-center gap-2">
     <div v-if="$slots['leading']" class="flex flex-none items-center gap-2">
       <slot name="leading"></slot>
     </div>

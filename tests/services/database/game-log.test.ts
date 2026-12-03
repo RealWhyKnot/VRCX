@@ -26,8 +26,11 @@ function createBridge() {
     GetMyTopWorlds: vi.fn(() => Promise.resolve("[]")),
     GetAllUserStats: vi.fn(() => Promise.resolve("[]")),
     LookupGameLog: vi.fn(() => Promise.resolve("[]")),
+    LookupGameLogFiltered: vi.fn(() => Promise.resolve("[]")),
     SearchGameLog: vi.fn(() => Promise.resolve("[]")),
+    SearchGameLogFiltered: vi.fn(() => Promise.resolve("[]")),
     GetGameLogByLocation: vi.fn(() => Promise.resolve("[]")),
+    GetGameLogByLocationFiltered: vi.fn(() => Promise.resolve("[]")),
     GetRecentGameLogLocations: vi.fn(() => Promise.resolve("[]")),
     GetRecentGameLogJoinLeave: vi.fn(() => Promise.resolve("[]")),
     GetRecentGameLogPortalSpawn: vi.fn(() => Promise.resolve("[]")),
@@ -38,6 +41,7 @@ function createBridge() {
     GetLatestGameLogCreatedAts: vi.fn(() => Promise.resolve("[]")),
     GetSessionsLocationSegments: vi.fn(() => Promise.resolve("[]")),
     GetSessionsLocationSegmentsBefore: vi.fn(() => Promise.resolve("[]")),
+    SearchSessionsLocationSegments: vi.fn(() => Promise.resolve("[]")),
     DeleteGameLogInstance: vi.fn(() => Promise.resolve()),
     DeleteGameLogEvent: vi.fn(() => Promise.resolve()),
   };
@@ -272,5 +276,19 @@ describe("gameLog.getSessionsLocationSegments", () => {
 
     expect(bridge.GetSessionsLocationSegments).toHaveBeenCalledWith(20);
     expect(bridge.GetSessionsLocationSegmentsBefore).toHaveBeenCalledWith(42, 20);
+  });
+
+  test("routes creator and participant filters to filtered lookup, search, and session queries", async () => {
+    mocks.rows.mockResolvedValue([]);
+
+    await gameLog.lookupGameLogDatabase(["Location"], [], 50, { creator: "usr_host", participant: "Alice" });
+    await gameLog.searchGameLogDatabase("Black", [], [], 25, { creator: "grp_club", participant: "" });
+    await gameLog.searchGameLogDatabase("wrld_123", [], [], 25, { creator: "", participant: "usr_p" });
+    await gameLog.searchSessionsLocationSegments(12, "2026-11-01", "usr_host", "Alice", 20);
+
+    expect(bridge.LookupGameLogFiltered).toHaveBeenCalledWith(["Location"], [], "usr_host", "Alice", "usr_me", 50);
+    expect(bridge.SearchGameLogFiltered).toHaveBeenCalledWith("Black", [], [], "grp_club", "", "usr_me", 25);
+    expect(bridge.GetGameLogByLocationFiltered).toHaveBeenCalledWith("wrld_123", [], [], "", "usr_p", "usr_me", 5000);
+    expect(bridge.SearchSessionsLocationSegments).toHaveBeenCalledWith(12, "2026-11-01", "usr_host", "Alice", "usr_me", 20);
   });
 });

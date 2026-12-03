@@ -21,6 +21,7 @@ import {
   getSessionsEventsForSegments,
   getSessionsLocationSegments,
   getSessionsLocationSegmentsByAnchor,
+  searchSessionsLocationSegments,
 } from "./game-log-sessions.ts";
 import {
   addGamelogEventToDatabase,
@@ -103,6 +104,7 @@ const gameLog = {
   getSessionsLocationSegments,
   getSessionsEventsForSegments,
   getSessionsLocationSegmentsByAnchor,
+  searchSessionsLocationSegments,
 };
 
 export { gameLog };

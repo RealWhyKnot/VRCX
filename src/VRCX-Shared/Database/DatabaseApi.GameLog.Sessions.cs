@@ -79,6 +79,45 @@ sealed partial class DatabaseApi
 
     public string GetSessionsLocationSegmentsSince(string sinceDate, long limit) => Rows("SELECT id, created_at, location, world_id, world_name, time, group_name FROM gamelog_location WHERE created_at >= @sinceDate ORDER BY id DESC LIMIT @limit", ("@sinceDate", sinceDate), ("@limit", limit));
 
+    public string SearchSessionsLocationSegments(long beforeId, string sinceDate, string creator, string participant, string selfId, long limit)
+    {
+        var args = new List<(string Name, object? Value)> { ("@limit", limit) };
+        var clauses = new List<string>();
+        if (beforeId > 0)
+        {
+            args.Add(("@beforeId", beforeId));
+            clauses.Add("l.id < @beforeId");
+        }
+
+        string trimmedSince = sinceDate.Trim();
+        if (trimmedSince.Length > 0)
+        {
+            args.Add(("@sinceDate", trimmedSince));
+            clauses.Add("l.created_at >= @sinceDate");
+        }
+
+        string trimmedCreator = creator.Trim();
+        if (trimmedCreator.Length > 0)
+        {
+            args.Add(("@creator", trimmedCreator));
+            clauses.Add(GameLogCreatorCondition("l.location", "l.group_name", trimmedCreator));
+        }
+
+        string trimmedParticipant = participant.Trim();
+        if (trimmedParticipant.Length > 0)
+        {
+            args.Add(("@participant", trimmedParticipant));
+            if (selfId.Length > 0)
+            {
+                args.Add(("@selfId", selfId));
+            }
+            clauses.Add(GameLogSessionParticipantCondition("l", trimmedParticipant, selfId));
+        }
+
+        string whereSql = clauses.Count > 0 ? $"WHERE {string.Join(" AND ", clauses)}" : string.Empty;
+        return Rows($"SELECT l.id, l.created_at, l.location, l.world_id, l.world_name, l.time, l.group_name FROM gamelog_location l {whereSql} ORDER BY l.id DESC LIMIT @limit", [.. args]);
+    }
+
     public string GetSessionsJoinLeaveForLocations(string[] locations, string afterDate, string beforeDate, string selfId)
     {
         var args = new List<(string Name, object? Value)>

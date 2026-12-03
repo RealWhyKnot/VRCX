@@ -79,6 +79,8 @@ export const useGameLogStore = defineStore("GameLog", () => {
   const gameLogTable = ref<GameLogTableState>({
     loading: false,
     search: "",
+    creator: "",
+    participant: "",
     filter: [],
     pageSize: 20,
     pageSizeLinked: true,
@@ -93,9 +95,12 @@ export const useGameLogStore = defineStore("GameLog", () => {
     sessionsVipFilter,
     sessionsEventFilters,
     sessionsSearch,
+    sessionsCreator,
+    sessionsParticipant,
     sessionsDateFrom,
     sessionsDateTo,
     sessionsDateRangeActive,
+    sessionsEntityFiltersActive,
     sessionsEventFilterSelection,
     sessionsRawEvents,
     loadSessionsSegments,
@@ -104,6 +109,9 @@ export const useGameLogStore = defineStore("GameLog", () => {
     toggleSessionsVipFilter,
     handleSessionsEventFilterChange,
     setSessionsSearch,
+    setSessionsCreator,
+    setSessionsParticipant,
+    clearSessionsEntityFilters,
     setSessionsDateRange,
     clearSessionsDateRange,
     appendSessionsEntry,
@@ -405,10 +413,14 @@ export const useGameLogStore = defineStore("GameLog", () => {
     const filters = [...gameLogTable.value.filter];
     const vipList = gameLogTable.value.vip ? Array.from(friendStore.localFavoriteFriends.values()) : [];
     const search = gameLogTable.value.search.trim();
+    const entityFilters = {
+      creator: gameLogTable.value.creator.trim(),
+      participant: gameLogTable.value.participant.trim(),
+    };
     await tableLookupGuard.runLatest(setTableLoading, async (isCurrent) => {
       const rows = search
-        ? await gameLogDatabase.searchGameLogDatabase(search, filters, vipList, vrcxStore.searchLimit)
-        : await gameLogDatabase.lookupGameLogDatabase(filters, vipList);
+        ? await gameLogDatabase.searchGameLogDatabase(search, filters, vipList, vrcxStore.searchLimit, entityFilters)
+        : await gameLogDatabase.lookupGameLogDatabase(filters, vipList, undefined, entityFilters);
       if (!isCurrent()) {
         return;
       }
@@ -418,6 +430,12 @@ export const useGameLogStore = defineStore("GameLog", () => {
       }
       gameLogTableData.value = rows;
     });
+  }
+
+  async function clearGameLogTableEntityFilters() {
+    gameLogTable.value.creator = "";
+    gameLogTable.value.participant = "";
+    await gameLogTableLookup();
   }
 
   function addGameLog(entry: GameLogEntry) {
@@ -435,6 +453,9 @@ export const useGameLogStore = defineStore("GameLog", () => {
       return;
     }
     if (sessionsViewMode.value === "table") {
+      if (gameLogTable.value.creator.trim() || gameLogTable.value.participant.trim()) {
+        return;
+      }
       if (
         gameLogTable.value.vip &&
         (!entry.userId || !friendStore.localFavoriteFriends.has(entry.userId)) &&
@@ -523,10 +544,13 @@ export const useGameLogStore = defineStore("GameLog", () => {
     sessionsVipFilter,
     sessionsEventFilters,
     sessionsSearch,
+    sessionsCreator,
+    sessionsParticipant,
     sessionsDateFrom,
     sessionsDateTo,
     sessionsEventFilterSelection,
     sessionsDateRangeActive,
+    sessionsEntityFiltersActive,
     sessionsEventFilterTypes: SESSIONS_EVENT_FILTER_TYPES,
     sessionsDateRangeMaxDays: SESSIONS_DATE_RANGE_MAX_DAYS,
 
@@ -535,6 +559,7 @@ export const useGameLogStore = defineStore("GameLog", () => {
     gameLogIsFriend,
     gameLogIsFavorite,
     gameLogTableLookup,
+    clearGameLogTableEntityFilters,
     addGameLog,
     addGamelogLocationToDatabase,
 
@@ -545,6 +570,9 @@ export const useGameLogStore = defineStore("GameLog", () => {
     toggleSessionsVipFilter,
     handleSessionsEventFilterChange,
     setSessionsSearch,
+    setSessionsCreator,
+    setSessionsParticipant,
+    clearSessionsEntityFilters,
     setSessionsDateRange,
     clearSessionsDateRange,
 

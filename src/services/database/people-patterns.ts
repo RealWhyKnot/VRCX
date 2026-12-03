@@ -1,8 +1,16 @@
 import { cellNumber, cellText } from "./cells.ts";
 
 import { sqliteService } from "../sqlite.ts";
-import { MAX_REPEAT_ROWS, MAX_VOTE_KICK_EVENTS, MIN_REPEAT_PLACES } from "../../shared/utils/people-patterns.ts";
-import type { FriendStay, PresenceEvent, RepeatEncounter, TimeSpan, VoteKickEvent } from "../../shared/utils/people-patterns.ts";
+import { MAX_HOST_ROWS, MAX_REPEAT_ROWS, MAX_SPOTTED_ROWS, MAX_VOTE_KICK_EVENTS, MIN_REPEAT_PLACES } from "../../shared/utils/people-patterns.ts";
+import type {
+  FriendStay,
+  PresenceEvent,
+  RepeatEncounter,
+  SpottedPerson,
+  TimeSpan,
+  TopInstanceHost,
+  VoteKickEvent,
+} from "../../shared/utils/people-patterns.ts";
 
 async function getRepeatEncounters(selfId: string): Promise<RepeatEncounter[]> {
   const rows = await sqliteService.rows(DatabaseApi.GetRepeatEncounters(selfId, MIN_REPEAT_PLACES, MAX_REPEAT_ROWS));
@@ -89,6 +97,51 @@ async function getFirstMet(userId: string): Promise<string> {
   return cellText(rows[0]?.[0]) ?? "";
 }
 
+async function getTopInstanceHosts(): Promise<TopInstanceHost[]> {
+  const rows = await sqliteService.rows(DatabaseApi.GetTopInstanceHosts(MAX_HOST_ROWS));
+  const hosts: TopInstanceHost[] = [];
+  for (const row of rows) {
+    const creatorId = cellText(row[0]);
+    if (creatorId) {
+      const creatorName = cellText(row[1]) ?? "";
+      hosts.push({
+        creatorId,
+        creatorName: creatorName !== "" ? creatorName : creatorId,
+        sightingCount: cellNumber(row[2]) ?? 0,
+        uniqueWorldCount: cellNumber(row[3]) ?? 0,
+        friendSightingCount: cellNumber(row[4]) ?? 0,
+        lastSeen: cellText(row[5]) ?? "",
+        lastWorldName: cellText(row[6]) ?? "",
+        lastWorldId: cellText(row[7]) ?? "",
+      });
+    }
+  }
+  return hosts;
+}
+
+async function getSpottedPeople(selfId: string): Promise<SpottedPerson[]> {
+  const rows = await sqliteService.rows(DatabaseApi.GetSpottedPeople(selfId, MAX_SPOTTED_ROWS));
+  const people: SpottedPerson[] = [];
+  for (const row of rows) {
+    const userId = cellText(row[0]);
+    if (userId) {
+      const displayName = cellText(row[1]) ?? "";
+      people.push({
+        userId,
+        displayName: displayName !== "" ? displayName : userId,
+        sightingCount: cellNumber(row[2]) ?? 0,
+        uniqueWorldCount: cellNumber(row[3]) ?? 0,
+        uniqueHostCount: cellNumber(row[4]) ?? 0,
+        lastSeen: cellText(row[5]) ?? "",
+        lastWorldName: cellText(row[6]) ?? "",
+        lastWorldId: cellText(row[7]) ?? "",
+        isFriend: (cellNumber(row[8]) ?? 0) === 1,
+      });
+    }
+  }
+  return people;
+}
+
 const peoplePatterns = {
   getRepeatEncounters,
   getFriendStays,
@@ -96,6 +149,8 @@ const peoplePatterns = {
   getOwnLocationSpans,
   getVoteKickEvents,
   getFirstMet,
+  getTopInstanceHosts,
+  getSpottedPeople,
 };
 
 export { peoplePatterns };

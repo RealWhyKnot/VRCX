@@ -57,7 +57,7 @@
             </template>
             <template #filters>
               <Select multiple :model-value="Array.isArray(gameLogTable.filter) ? gameLogTable.filter : []" @update:model-value="handleGameLogFilterChange">
-                <SelectTrigger class="w-full flex-1">
+                <SelectTrigger class="min-w-[120px] flex-1">
                   <SelectValue :placeholder="t('view.game_log.filter_placeholder')" />
                 </SelectTrigger>
                 <SelectContent>
@@ -68,6 +68,30 @@
                   </SelectGroup>
                 </SelectContent>
               </Select>
+              <InputGroupField
+                :model-value="gameLogTable.creator"
+                :maxlength="100"
+                :placeholder="t('view.game_log.creator_placeholder')"
+                class="w-[150px] min-w-0 shrink-0"
+                clearable
+                data-testid="gamelog-filter-creator"
+                @update:model-value="handleCreatorInput"
+                @keyup.enter="entityDebounce.commitNow"
+              />
+              <InputGroupField
+                :model-value="gameLogTable.participant"
+                :maxlength="100"
+                :placeholder="t('view.game_log.participant_placeholder')"
+                class="w-[150px] min-w-0 shrink-0"
+                clearable
+                data-testid="gamelog-filter-participant"
+                @update:model-value="handleParticipantInput"
+                @keyup.enter="entityDebounce.commitNow"
+              />
+              <Button v-if="hasEntityFilters" variant="ghost" size="sm" data-testid="gamelog-filter-clear" @click="clearEntityFilters">
+                <X class="size-4" />
+                {{ t("view.game_log.clear_filters") }}
+              </Button>
             </template>
           </LogTableToolbar>
         </template>
@@ -77,13 +101,16 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from "vue";
+import Button from "@/components/ui/button/Button.vue";
+import InputGroupField from "@/components/ui/input-group/InputGroupField.vue";
 import Select from "@/components/ui/select/Select.vue";
 import SelectContent from "@/components/ui/select/SelectContent.vue";
 import SelectGroup from "@/components/ui/select/SelectGroup.vue";
 import SelectItem from "@/components/ui/select/SelectItem.vue";
 import SelectTrigger from "@/components/ui/select/SelectTrigger.vue";
 import SelectValue from "@/components/ui/select/SelectValue.vue";
-import { Logs, Table2 } from "lucide-vue-next";
+import { Logs, Table2, X } from "lucide-vue-next";
 import ToggleGroup from "@/components/ui/toggle-group/ToggleGroup.vue";
 import ToggleGroupItem from "@/components/ui/toggle-group/ToggleGroupItem.vue";
 import { storeToRefs } from "pinia";
@@ -101,10 +128,12 @@ import { createColumns } from "./columns.tsx";
 import { database } from "../../services/database";
 import { usePagedDataTable } from "../../composables/use-paged-data-table";
 import { createTableRowIds } from "../../shared/utils/row-keys";
+import { useEntityFilterInputs } from "./composables/use-entity-filter-inputs";
 import GameLogSessions from "./components/GameLogSessions.vue";
 
-const { gameLogTableLookup, setSessionsViewMode } = useGameLogStore();
-const { gameLogTable, gameLogTableData, sessionsViewMode } = storeToRefs(useGameLogStore());
+const gameLogStore = useGameLogStore();
+const { gameLogTableLookup, setSessionsViewMode } = gameLogStore;
+const { gameLogTable, gameLogTableData, sessionsViewMode } = storeToRefs(gameLogStore);
 const modalStore = useModalStore();
 
 function readNonEmptyText(value: unknown): string | undefined {
@@ -162,6 +191,32 @@ const gameLogFilterTypes = ["Location", "OnPlayerJoined", "OnPlayerLeft", "Video
 
 function lookupGameLog() {
   void gameLogTableLookup().catch(logFailure("Failed to look up game log table:"));
+}
+
+const hasEntityFilters = computed(() => Boolean(gameLogTable.value.creator.trim() || gameLogTable.value.participant.trim()));
+const entityDebounce = useEntityFilterInputs(lookupGameLog);
+
+function handleCreatorInput(value: unknown) {
+  const text = typeof value === "string" ? value : "";
+  gameLogTable.value.creator = text;
+  entityDebounce.schedule(text);
+}
+
+function handleParticipantInput(value: unknown) {
+  const text = typeof value === "string" ? value : "";
+  gameLogTable.value.participant = text;
+  entityDebounce.schedule(text);
+}
+
+function clearEntityFilters() {
+  entityDebounce.cancel();
+  gameLogTable.value.creator = "";
+  gameLogTable.value.participant = "";
+  if (typeof gameLogStore.clearGameLogTableEntityFilters === "function") {
+    void gameLogStore.clearGameLogTableEntityFilters().catch(logFailure("Failed to clear game log entity filters:"));
+    return;
+  }
+  lookupGameLog();
 }
 
 function setFavoritesOnly(isActive: boolean) {

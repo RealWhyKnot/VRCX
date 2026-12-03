@@ -1,10 +1,12 @@
 const PATTERN_WINDOW_DAYS = 90;
 const MIN_REPEAT_PLACES = 3;
 const MAX_REPEAT_ROWS = 500;
+const MAX_HOST_ROWS = 500;
+const MAX_SPOTTED_ROWS = 500;
 const MAX_OPEN_SESSION_MS = 12 * 60 * 60 * 1000;
 const MERGE_GAP_MS = 60 * 1000;
 
-const PEOPLE_VIEWS = ["repeat", "gatherings", "overlap", "votekicks"] as const;
+const PEOPLE_VIEWS = ["repeat", "gatherings", "overlap", "votekicks", "hosts", "spotted"] as const;
 const MAX_VOTE_KICK_EVENTS = 2000;
 const VOTE_RESULT_WINDOW_MS = 5 * 60 * 1000;
 const VOTE_STARTED = /^A vote kick has been initiated against (.+), do you agree\?$/;
@@ -85,6 +87,29 @@ type VoteKick = {
   displayName: string;
   outcome: VoteKickOutcome;
   worldName: string;
+};
+
+type TopInstanceHost = {
+  creatorId: string;
+  creatorName: string;
+  sightingCount: number;
+  uniqueWorldCount: number;
+  friendSightingCount: number;
+  lastSeen: string;
+  lastWorldName: string;
+  lastWorldId: string;
+};
+
+type SpottedPerson = {
+  userId: string;
+  displayName: string;
+  sightingCount: number;
+  uniqueWorldCount: number;
+  uniqueHostCount: number;
+  lastSeen: string;
+  lastWorldName: string;
+  lastWorldId: string;
+  isFriend: boolean;
 };
 
 type StayEdge = {
@@ -293,12 +318,22 @@ function filterOnlineOverlap(rows: OnlineOverlap[], query: string): OnlineOverla
   return rows.filter((row) => matches(query, row.displayName));
 }
 
+function filterTopInstanceHosts(rows: TopInstanceHost[], query: string): TopInstanceHost[] {
+  return rows.filter((row) => matches(query, row.creatorName, row.creatorId, row.lastWorldName, row.lastWorldId));
+}
+
+function filterSpottedPeople(rows: SpottedPerson[], query: string): SpottedPerson[] {
+  return rows.filter((row) => matches(query, row.displayName, row.userId, row.lastWorldName, row.lastWorldId));
+}
+
 function patternWindowStart(now: number): string {
   return new Date(now - PATTERN_WINDOW_DAYS * 24 * 60 * 60 * 1000).toISOString();
 }
 
 export {
+  MAX_HOST_ROWS,
   MAX_REPEAT_ROWS,
+  MAX_SPOTTED_ROWS,
   MAX_VOTE_KICK_EVENTS,
   MIN_REPEAT_PLACES,
   PATTERN_WINDOW_DAYS,
@@ -309,6 +344,8 @@ export {
   filterGatherings,
   filterOnlineOverlap,
   filterRepeatEncounters,
+  filterSpottedPeople,
+  filterTopInstanceHosts,
   filterVoteKicks,
   isPeopleView,
   patternWindowStart,
@@ -321,7 +358,9 @@ export type {
   PeopleView,
   PresenceEvent,
   RepeatEncounter,
+  SpottedPerson,
   TimeSpan,
+  TopInstanceHost,
   VoteKick,
   VoteKickEvent,
   VoteKickOutcome,

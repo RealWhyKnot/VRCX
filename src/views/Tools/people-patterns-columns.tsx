@@ -1,9 +1,12 @@
 import type { RowData } from "@tanstack/vue-table";
+import { History } from "lucide-vue-next";
 
+import Badge from "../../components/ui/badge/Badge.vue";
 import Location from "../../components/Location.vue";
 import { i18n } from "../../plugins/i18n";
 import { timeToText } from "../../shared/utils/base/format";
-import type { Gathering, OnlineOverlap, RepeatEncounter, VoteKick } from "../../shared/utils/people-patterns";
+import type { SightingFilters } from "../../shared/utils/instance-sightings";
+import type { Gathering, OnlineOverlap, RepeatEncounter, SpottedPerson, TopInstanceHost, VoteKick } from "../../shared/utils/people-patterns";
 import type { VrcxColumn } from "../FriendList/vrcx-column";
 import { dateCell, sortButton } from "./table-cells.tsx";
 
@@ -17,6 +20,17 @@ type PeopleColumnsOptions = {
 
 type VoteKickColumnsOptions = {
   onLookUp: (displayName: string) => void;
+};
+
+type HostColumnsOptions = {
+  onOpenUser: (userId: string) => void;
+  onOpenGroup: (groupId: string) => void;
+  onOpenInstanceLog: (filters: Partial<SightingFilters>) => void;
+};
+
+type SpottedColumnsOptions = {
+  onOpenUser: (userId: string) => void;
+  onOpenInstanceLog: (filters: Partial<SightingFilters>) => void;
 };
 
 function spacer<TRow extends RowData>(): VrcxColumn<TRow> {
@@ -222,4 +236,168 @@ function createVoteKickColumns({ onLookUp }: VoteKickColumnsOptions): VrcxColumn
   ];
 }
 
-export { createGatheringColumns, createOverlapColumns, createRepeatColumns, createVoteKickColumns, personButton, spacer };
+function instanceLogButton(onClick: () => void, testId: string) {
+  const label = t("view.tools.people_patterns.open_instance_log");
+  return (
+    <button
+      type="button"
+      class="ml-1 inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+      title={label}
+      aria-label={label}
+      data-testid={testId}
+      onClick={onClick}
+    >
+      <History class="size-3.5" />
+    </button>
+  );
+}
+
+function hostButton(row: TopInstanceHost, { onOpenUser, onOpenGroup }: HostColumnsOptions) {
+  const label = row.creatorName || row.creatorId;
+  if (row.creatorId.startsWith("usr_")) {
+    return personButton(row.creatorId, label, onOpenUser);
+  }
+  if (row.creatorId.startsWith("grp_")) {
+    return personButton(row.creatorId, label, onOpenGroup);
+  }
+  return (
+    <span class="min-w-0 truncate" title={label}>
+      {label}
+    </span>
+  );
+}
+
+function worldTextCell(worldName: string, worldId: string) {
+  const label = worldName || worldId || t("view.tools.people_patterns.unknown_world");
+  return (
+    <span class="block min-w-0 truncate pl-2" title={label}>
+      {label}
+    </span>
+  );
+}
+
+function createHostColumns(options: HostColumnsOptions): VrcxColumn<TopInstanceHost>[] {
+  return [
+    spacer<TopInstanceHost>(),
+    {
+      accessorKey: "creatorName",
+      size: 210,
+      minSize: 130,
+      meta: { stretch: true, label: () => t("view.tools.people_patterns.host") },
+      header: ({ column }) => sortButton(column, t("view.tools.people_patterns.host")),
+      cell: ({ row }) => (
+        <div class="flex min-w-0 items-center pl-2">
+          {hostButton(row.original, options)}
+          {instanceLogButton(() => options.onOpenInstanceLog({ creator: row.original.creatorId }), "host-instance-log")}
+        </div>
+      ),
+    },
+    {
+      accessorKey: "sightingCount",
+      size: 120,
+      meta: { label: () => t("view.tools.people_patterns.sightings") },
+      header: ({ column }) => sortButton(column, t("view.tools.people_patterns.sightings")),
+      cell: ({ row }) => <span class="pl-2 tabular-nums">{row.original.sightingCount.toLocaleString()}</span>,
+    },
+    {
+      accessorKey: "uniqueWorldCount",
+      size: 110,
+      meta: { label: () => t("view.tools.people_patterns.worlds") },
+      header: ({ column }) => sortButton(column, t("view.tools.people_patterns.worlds")),
+      cell: ({ row }) => <span class="pl-2 tabular-nums">{row.original.uniqueWorldCount.toLocaleString()}</span>,
+    },
+    {
+      accessorKey: "friendSightingCount",
+      size: 130,
+      meta: { label: () => t("view.tools.people_patterns.with_friends") },
+      header: ({ column }) => sortButton(column, t("view.tools.people_patterns.with_friends")),
+      cell: ({ row }) => <span class="pl-2 tabular-nums">{row.original.friendSightingCount.toLocaleString()}</span>,
+    },
+    {
+      accessorKey: "lastWorldName",
+      size: 190,
+      minSize: 120,
+      meta: { label: () => t("view.tools.people_patterns.last_world") },
+      header: ({ column }) => sortButton(column, t("view.tools.people_patterns.last_world")),
+      cell: ({ row }) => worldTextCell(row.original.lastWorldName, row.original.lastWorldId),
+    },
+    {
+      accessorKey: "lastSeen",
+      size: 130,
+      meta: { label: () => t("view.tools.people_patterns.last_seen") },
+      header: ({ column }) => sortButton(column, t("view.tools.people_patterns.last_seen")),
+      cell: ({ row }) => dateCell(row.original.lastSeen, ""),
+    },
+  ];
+}
+
+function createSpottedColumns({ onOpenUser, onOpenInstanceLog }: SpottedColumnsOptions): VrcxColumn<SpottedPerson>[] {
+  return [
+    spacer<SpottedPerson>(),
+    {
+      accessorKey: "displayName",
+      size: 220,
+      minSize: 130,
+      meta: { stretch: true, label: () => t("view.tools.people_patterns.name") },
+      header: ({ column }) => sortButton(column, t("view.tools.people_patterns.name")),
+      cell: ({ row }) => (
+        <div class="flex min-w-0 items-center pl-2">
+          {personButton(row.original.userId, row.original.displayName, onOpenUser)}
+          {row.original.isFriend ? (
+            <Badge variant="secondary" class="ml-1.5 shrink-0 px-1.5 py-0 text-[10px] leading-4" data-testid="spotted-friend">
+              {t("view.tools.people_patterns.friend")}
+            </Badge>
+          ) : null}
+          {instanceLogButton(() => onOpenInstanceLog({ participant: row.original.userId }), "spotted-instance-log")}
+        </div>
+      ),
+    },
+    {
+      accessorKey: "sightingCount",
+      size: 120,
+      meta: { label: () => t("view.tools.people_patterns.sightings") },
+      header: ({ column }) => sortButton(column, t("view.tools.people_patterns.sightings")),
+      cell: ({ row }) => <span class="pl-2 tabular-nums">{row.original.sightingCount.toLocaleString()}</span>,
+    },
+    {
+      accessorKey: "uniqueWorldCount",
+      size: 110,
+      meta: { label: () => t("view.tools.people_patterns.worlds") },
+      header: ({ column }) => sortButton(column, t("view.tools.people_patterns.worlds")),
+      cell: ({ row }) => <span class="pl-2 tabular-nums">{row.original.uniqueWorldCount.toLocaleString()}</span>,
+    },
+    {
+      accessorKey: "uniqueHostCount",
+      size: 110,
+      meta: { label: () => t("view.tools.people_patterns.hosts") },
+      header: ({ column }) => sortButton(column, t("view.tools.people_patterns.hosts")),
+      cell: ({ row }) => <span class="pl-2 tabular-nums">{row.original.uniqueHostCount.toLocaleString()}</span>,
+    },
+    {
+      accessorKey: "lastWorldName",
+      size: 190,
+      minSize: 120,
+      meta: { label: () => t("view.tools.people_patterns.last_world") },
+      header: ({ column }) => sortButton(column, t("view.tools.people_patterns.last_world")),
+      cell: ({ row }) => worldTextCell(row.original.lastWorldName, row.original.lastWorldId),
+    },
+    {
+      accessorKey: "lastSeen",
+      size: 130,
+      meta: { label: () => t("view.tools.people_patterns.last_seen") },
+      header: ({ column }) => sortButton(column, t("view.tools.people_patterns.last_seen")),
+      cell: ({ row }) => dateCell(row.original.lastSeen, ""),
+    },
+  ];
+}
+
+export {
+  createGatheringColumns,
+  createHostColumns,
+  createOverlapColumns,
+  createRepeatColumns,
+  createSpottedColumns,
+  createVoteKickColumns,
+  personButton,
+  spacer,
+};

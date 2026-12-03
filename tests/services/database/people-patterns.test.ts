@@ -4,6 +4,8 @@ const mocks = vi.hoisted(() => ({
   rows: vi.fn(),
   repeat: vi.fn((_selfId: string, _minPlaces: number, _limit: number) => Promise.resolve("repeat")),
   kicks: vi.fn((_limit: number) => Promise.resolve("kicks")),
+  hosts: vi.fn((_limit: number) => Promise.resolve("hosts")),
+  spotted: vi.fn((_selfId: string, _limit: number) => Promise.resolve("spotted")),
 }));
 
 vi.mock("../../../src/services/sqlite.ts", () => ({
@@ -26,6 +28,8 @@ describe("peoplePatterns", () => {
       GetOwnLocationsSince: vi.fn(() => Promise.resolve("own")),
       GetFirstMetByUserId: vi.fn(() => Promise.resolve("first")),
       GetVoteKickEvents: mocks.kicks,
+      GetTopInstanceHosts: mocks.hosts,
+      GetSpottedPeople: mocks.spotted,
     });
     mocks.rows.mockImplementation(async (call: Promise<string>) => responses.get(await call) ?? []);
   });
@@ -96,5 +100,71 @@ describe("peoplePatterns", () => {
     expect(await peoplePatterns.getFirstMet("usr_a")).toBe("2025-06-20T05:12:48.986Z");
     responses.set("first", [[null]]);
     expect(await peoplePatterns.getFirstMet("usr_z")).toBe("");
+  });
+
+  test("maps top instance hosts and falls back to creator id when name is empty", async () => {
+    responses.set("hosts", [
+      ["usr_host", "Hosty", 6, 3, 2, "2026-11-20T10:00:00.000Z", "Black Cat", "wrld_cat"],
+      ["grp_club", "", 2, 1, 0, null, null, null],
+      [null, "Missing", 1, 1, 0, "", "", ""],
+    ]);
+
+    expect(await peoplePatterns.getTopInstanceHosts()).toEqual([
+      {
+        creatorId: "usr_host",
+        creatorName: "Hosty",
+        sightingCount: 6,
+        uniqueWorldCount: 3,
+        friendSightingCount: 2,
+        lastSeen: "2026-11-20T10:00:00.000Z",
+        lastWorldName: "Black Cat",
+        lastWorldId: "wrld_cat",
+      },
+      {
+        creatorId: "grp_club",
+        creatorName: "grp_club",
+        sightingCount: 2,
+        uniqueWorldCount: 1,
+        friendSightingCount: 0,
+        lastSeen: "",
+        lastWorldName: "",
+        lastWorldId: "",
+      },
+    ]);
+    expect(mocks.hosts).toHaveBeenCalledWith(500);
+  });
+
+  test("maps spotted people and excludes rows without a user id", async () => {
+    responses.set("spotted", [
+      ["usr_a", "Ann", 8, 4, 2, "2026-11-21T10:00:00.000Z", "Miami Beach", "wrld_b", 1],
+      ["usr_b", null, null, null, null, null, null, null, 0],
+      ["", "Anon", 5, 1, 1, "", "", "", 0],
+    ]);
+
+    expect(await peoplePatterns.getSpottedPeople("usr_me")).toEqual([
+      {
+        userId: "usr_a",
+        displayName: "Ann",
+        sightingCount: 8,
+        uniqueWorldCount: 4,
+        uniqueHostCount: 2,
+        lastSeen: "2026-11-21T10:00:00.000Z",
+        lastWorldName: "Miami Beach",
+        lastWorldId: "wrld_b",
+        isFriend: true,
+      },
+      {
+        userId: "usr_b",
+        displayName: "usr_b",
+        sightingCount: 0,
+        uniqueWorldCount: 0,
+        uniqueHostCount: 0,
+        lastSeen: "",
+        lastWorldName: "",
+        lastWorldId: "",
+        isFriend: false,
+      },
+    ]);
+    expect(mocks.spotted).toHaveBeenCalledWith("usr_me", 500);
   });
 });

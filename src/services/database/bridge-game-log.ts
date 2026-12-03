@@ -63,6 +63,15 @@ type GameLogBridge = {
   GetPlayersFromInstance(location: string): Promise<string>;
   GetPlayerDetailFromInstance(location: string): Promise<string>;
   GetGameLogByLocation(instanceId: string, filters: string[], vipIds: string[], userId: string, searchTableSize: number): Promise<string>;
+  GetGameLogByLocationFiltered(
+    instanceId: string,
+    filters: string[],
+    vipIds: string[],
+    creator: string,
+    participant: string,
+    userId: string,
+    searchTableSize: number
+  ): Promise<string>;
   GetRecentGameLogLocations(dateOffset: string, limit: number): Promise<string>;
   GetRecentGameLogJoinLeave(dateOffset: string, limit: number): Promise<string>;
   GetRecentGameLogPortalSpawn(dateOffset: string, limit: number): Promise<string>;
@@ -72,7 +81,17 @@ type GameLogBridge = {
   GetRecentGameLogExternal(dateOffset: string, limit: number): Promise<string>;
   GetLatestGameLogCreatedAts(): Promise<string>;
   LookupGameLog(filters: string[], vipIds: string[], maxEntries: number): Promise<string>;
+  LookupGameLogFiltered(filters: string[], vipIds: string[], creator: string, participant: string, userId: string, maxEntries: number): Promise<string>;
   SearchGameLog(search: string, filters: string[], vipIds: string[], userId: string, maxEntries: number): Promise<string>;
+  SearchGameLogFiltered(
+    search: string,
+    filters: string[],
+    vipIds: string[],
+    creator: string,
+    participant: string,
+    userId: string,
+    maxEntries: number
+  ): Promise<string>;
   GetLastOnlineSessionBefore(fromDate: string): Promise<string>;
   GetOnlineSessions(fromDate: string | null, toDate: string | null): Promise<string>;
   GetOnlineSessionsAfter(afterCreatedAt: string, inclusive: boolean): Promise<string>;
@@ -80,6 +99,7 @@ type GameLogBridge = {
   GetSessionsLocationSegments(limit: number): Promise<string>;
   GetSessionsLocationSegmentsBefore(beforeId: number, limit: number): Promise<string>;
   GetSessionsLocationSegmentsSince(sinceDate: string, limit: number): Promise<string>;
+  SearchSessionsLocationSegments(beforeId: number, sinceDate: string, creator: string, participant: string, selfId: string, limit: number): Promise<string>;
   GetSessionsJoinLeaveForLocations(locations: string[], afterDate: string, beforeDate: string, selfId: string): Promise<string>;
   GetSessionsVideoPlaysForLocations(locations: string[], afterDate: string, beforeDate: string): Promise<string>;
   GetLastSeen(userId: string | null, displayName: string | null, count: number): Promise<string>;

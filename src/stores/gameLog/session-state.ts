@@ -50,6 +50,8 @@ export function createSessionsState({ vrcxStore, gameLogIsFriend, gameLogIsFavor
   const sessionsVipFilter = ref(false);
   const sessionsEventFilters = ref<string[]>([]);
   const sessionsSearch = ref("");
+  const sessionsCreator = ref("");
+  const sessionsParticipant = ref("");
   const sessionsDateFrom = ref("");
   const sessionsDateTo = ref("");
   const sessionsRawLocations = shallowRef<SessionLocation[]>([]);
@@ -58,6 +60,7 @@ export function createSessionsState({ vrcxStore, gameLogIsFriend, gameLogIsFavor
   const sessionsGuard = createLatestRequestGuard();
 
   const sessionsDateRangeActive = computed(() => !!sessionsDateFrom.value || !!sessionsDateTo.value);
+  const sessionsEntityFiltersActive = computed(() => sessionsCreator.value.trim().length > 0 || sessionsParticipant.value.trim().length > 0);
 
   const sessionsEventFilterSelection = computed({
     get() {
@@ -122,6 +125,36 @@ export function createSessionsState({ vrcxStore, gameLogIsFriend, gameLogIsFavor
     await loadSessionsSegments();
   }
 
+  async function setSessionsCreator(value: string | null | undefined) {
+    sessionsCreator.value = value ?? "";
+    await loadSessionsSegments();
+  }
+
+  async function setSessionsParticipant(value: string | null | undefined) {
+    sessionsParticipant.value = value ?? "";
+    await loadSessionsSegments();
+  }
+
+  async function clearSessionsEntityFilters() {
+    sessionsCreator.value = "";
+    sessionsParticipant.value = "";
+    await loadSessionsSegments();
+  }
+
+  function fetchLocationSegments(beforeId: number | null, limit: number): Promise<SessionLocation[]> {
+    if (sessionsEntityFiltersActive.value) {
+      return gameLogDatabase.searchSessionsLocationSegments(beforeId, "", sessionsCreator.value.trim(), sessionsParticipant.value.trim(), limit);
+    }
+    return gameLogDatabase.getSessionsLocationSegments(beforeId, limit);
+  }
+
+  function fetchAnchorLocationSegments(sinceDate: string, limit: number): Promise<SessionLocation[]> {
+    if (sessionsEntityFiltersActive.value) {
+      return gameLogDatabase.searchSessionsLocationSegments(null, sinceDate, sessionsCreator.value.trim(), sessionsParticipant.value.trim(), limit);
+    }
+    return gameLogDatabase.getSessionsLocationSegmentsByAnchor(sinceDate, limit);
+  }
+
   async function setSessionsDateRange(from: string | null | undefined, to: string | null | undefined) {
     const [normalizedFrom, normalizedTo] = clampSessionsDateRange(from, to);
     sessionsDateFrom.value = normalizedFrom;
@@ -149,7 +182,7 @@ export function createSessionsState({ vrcxStore, gameLogIsFriend, gameLogIsFavor
   }
 
   async function loadSessionsSearchBatch(beforeId: number | null, fetchCount: number, isCurrent: () => boolean): Promise<SessionsSearchBatch> {
-    const locations = await gameLogDatabase.getSessionsLocationSegments(beforeId, fetchCount);
+    const locations = await fetchLocationSegments(beforeId, fetchCount);
     if (!isCurrent() || locations.length === 0) {
       return { beforeId, hasMore: false };
     }
@@ -237,8 +270,8 @@ export function createSessionsState({ vrcxStore, gameLogIsFriend, gameLogIsFavor
         while (hasMore && sessionsSegments.value.length === 0) {
           const locations: SessionLocation[] =
             beforeId === null
-              ? await gameLogDatabase.getSessionsLocationSegmentsByAnchor(sessionsDateFrom.value || sessionsDateTo.value, fetchCount)
-              : await gameLogDatabase.getSessionsLocationSegments(beforeId, fetchCount);
+              ? await fetchAnchorLocationSegments(sessionsDateFrom.value || sessionsDateTo.value, fetchCount)
+              : await fetchLocationSegments(beforeId, fetchCount);
           if (!isCurrent()) return;
           if (locations.length === 0) {
             hasMore = false;
@@ -283,7 +316,7 @@ export function createSessionsState({ vrcxStore, gameLogIsFriend, gameLogIsFavor
         return;
       }
 
-      const locations = await gameLogDatabase.getSessionsLocationSegments(null, fetchCount);
+      const locations = await fetchLocationSegments(null, fetchCount);
       if (!isCurrent()) return;
       if (locations.length === 0) {
         sessionsRawLocations.value = [];
@@ -344,7 +377,7 @@ export function createSessionsState({ vrcxStore, gameLogIsFriend, gameLogIsFavor
         return;
       }
 
-      const moreLocations = await gameLogDatabase.getSessionsLocationSegments(sessionsCursor.value, fetchCount);
+      const moreLocations = await fetchLocationSegments(sessionsCursor.value, fetchCount);
       if (!isCurrent()) return;
       if (moreLocations.length === 0) {
         sessionsHasMore.value = false;
@@ -379,7 +412,7 @@ export function createSessionsState({ vrcxStore, gameLogIsFriend, gameLogIsFavor
       const sinceDate = new Date(Date.now() - hours * 3600 * 1000).toISOString();
       const maxSegments = Math.max(10, Math.ceil(vrcxStore.maxTableSize / 25));
 
-      const locations = await gameLogDatabase.getSessionsLocationSegmentsByAnchor(sinceDate, maxSegments + 1);
+      const locations = await fetchAnchorLocationSegments(sinceDate, maxSegments + 1);
       if (!isCurrent()) return;
       if (locations.length === 0) {
         sessionsRawLocations.value = [];
@@ -418,6 +451,9 @@ export function createSessionsState({ vrcxStore, gameLogIsFriend, gameLogIsFavor
   }
 
   function appendSessionsEntry(entry: GameLogEntry) {
+    if (sessionsEntityFiltersActive.value) {
+      return;
+    }
     const type = entry.type;
     if (type !== "OnPlayerJoined" && type !== "OnPlayerLeft" && type !== "VideoPlay" && type !== "Location") {
       return;
@@ -479,9 +515,12 @@ export function createSessionsState({ vrcxStore, gameLogIsFriend, gameLogIsFavor
     sessionsVipFilter,
     sessionsEventFilters,
     sessionsSearch,
+    sessionsCreator,
+    sessionsParticipant,
     sessionsDateFrom,
     sessionsDateTo,
     sessionsDateRangeActive,
+    sessionsEntityFiltersActive,
     sessionsEventFilterSelection,
     sessionsRawEvents,
     loadSessionsSegments,
@@ -490,6 +529,9 @@ export function createSessionsState({ vrcxStore, gameLogIsFriend, gameLogIsFavor
     toggleSessionsVipFilter,
     handleSessionsEventFilterChange,
     setSessionsSearch,
+    setSessionsCreator,
+    setSessionsParticipant,
+    clearSessionsEntityFilters,
     setSessionsDateRange,
     clearSessionsDateRange,
     appendSessionsEntry,
