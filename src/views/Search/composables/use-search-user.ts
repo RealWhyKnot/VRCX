@@ -3,6 +3,7 @@ import { storeToRefs } from "pinia";
 import type { SearchUsers } from "vrchat";
 
 import { useSearchStore } from "../../../stores/search";
+import { createLatestRequestGuard } from "../../../shared/utils/async-sequence";
 
 type SearchUserParams = NonNullable<SearchUsers["query"]> & { n: number; offset: number };
 
@@ -23,6 +24,11 @@ export function useSearchUser() {
   const searchUserParams = ref<SearchUserParams>(createDefaultSearchUserParams());
   const searchUserSortByLastLoggedIn = ref(false);
   const isSearchUserLoading = ref(false);
+  const searchGuard = createLatestRequestGuard();
+
+  function setSearchUserLoading(isLoading: boolean) {
+    isSearchUserLoading.value = isLoading;
+  }
 
   async function searchUser() {
     searchUserParams.value = {
@@ -34,9 +40,7 @@ export function useSearchUser() {
   }
 
   async function handleMoreSearchUser(go: number | null = null) {
-    isSearchUserLoading.value = true;
-    await moreSearchUser(go, searchUserParams.value);
-    isSearchUserLoading.value = false;
+    await searchGuard.runLatest(setSearchUserLoading, (isCurrent) => moreSearchUser(go, searchUserParams.value, isCurrent));
   }
 
   function clearUserSearch() {

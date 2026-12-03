@@ -70,7 +70,7 @@ export const useSearchStore = defineStore("Search", () => {
     await moreSearchUser(null, params);
   }
 
-  async function moreSearchUser(go: number | null, params: SearchUserParams) {
+  async function moreSearchUser(go: number | null, params: SearchUserParams, isCurrent: () => boolean = () => true) {
     if (go) {
       params.offset += params.n * go;
       if (params.offset < 0) {
@@ -78,6 +78,9 @@ export const useSearchStore = defineStore("Search", () => {
       }
     }
     await userRequest.getUsers(params).then((args) => {
+      if (!isCurrent()) {
+        return args;
+      }
       for (const json of args.json) {
         if (!json.displayName) {
           console.error("getUsers gave us garbage", json);

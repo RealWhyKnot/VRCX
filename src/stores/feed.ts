@@ -138,9 +138,14 @@ export const useFeedStore = defineStore("Feed", () => {
 
   prefetchAfterFriendsLoaded(initFeedTable, logFailure("Failed to load feed table:"));
 
+  function persistFeedFilters() {
+    const logPersistFailure = logFailure("Failed to save feed table filters:");
+    configRepository.setString("VRCX_feedTableFilters", JSON.stringify(feedTable.value.filter)).catch(logPersistFailure);
+    configRepository.setBool("VRCX_feedTableVIPFilter", feedTable.value.vip).catch(logPersistFailure);
+  }
+
   async function feedTableLookup() {
-    await configRepository.setString("VRCX_feedTableFilters", JSON.stringify(feedTable.value.filter));
-    await configRepository.setBool("VRCX_feedTableVIPFilter", feedTable.value.vip);
+    persistFeedFilters();
     if (!isFeedVisible.value || !watchState.isLoggedIn) {
       return;
     }

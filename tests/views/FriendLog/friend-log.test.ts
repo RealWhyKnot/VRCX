@@ -38,6 +38,8 @@ const mocks = await vi.hoisted(async () => {
       pageSize: 10,
     }),
     configSetString: vi.fn<(key: string, value: string) => Promise<void>>(),
+    filtersReady: Promise.resolve(),
+    setTypeFilter: vi.fn<(value: unknown) => boolean>(),
     deleteFriendLogHistory: vi.fn<(row: FriendLogHistoryRow) => Promise<void>>().mockResolvedValue(undefined),
     removeFromArray: vi.fn((arr: FriendLogHistoryRow[], row: FriendLogHistoryRow) => {
       const idx = arr.indexOf(row);
@@ -74,6 +76,10 @@ vi.mock("../../../src/stores/friend", () => ({
     friendLogTable: mocks.friendLogTable,
     friendLogHistoryTotal: mocks.friendLogHistoryTotal,
     loadFriendLogHistoryPage: mocks.loadPage,
+    get friendLogFiltersReady() {
+      return mocks.filtersReady;
+    },
+    setFriendLogTypeFilter: mocks.setTypeFilter,
   }),
 }));
 vi.mock("../../../src/stores/modal", () => ({
@@ -227,6 +233,13 @@ describe("FriendLog.vue", () => {
     };
     mocks.configSetString.mockReset();
     mocks.configSetString.mockResolvedValue(undefined);
+    mocks.filtersReady = Promise.resolve();
+    mocks.sorting.value = [];
+    mocks.setTypeFilter.mockReset().mockImplementation((value) => {
+      const filter = mocks.friendLogTable.value.filters[0];
+      if (filter) filter.value = Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+      return true;
+    });
     mocks.deleteFriendLogHistory.mockReset().mockResolvedValue(undefined);
     mocks.removeFromArray.mockClear();
   });
@@ -282,13 +295,13 @@ describe("FriendLog.vue", () => {
     expect(wrapper.get('[data-testid="total-items"]').text()).toBe("580");
   });
 
-  test("updates type filter and persists filter selection", async () => {
+  test("routes type filter changes through the persisted store filter", async () => {
     const wrapper = mount(FriendLog);
 
     await wrapper.get('[data-testid="set-type-filter"]').trigger("click");
 
     expect(mocks.friendLogTable.value.filters[0]?.value).toEqual(["Friend"]);
-    expect(mocks.configSetString).toHaveBeenCalledWith("VRCX_friendLogTableFilters", JSON.stringify(["Friend"]));
+    expect(mocks.setTypeFilter).toHaveBeenCalledExactlyOnceWith(["Friend"]);
   });
 
   test("deletes deletable friend log row and writes to database", () => {
@@ -498,9 +511,88 @@ describe("FriendLog.vue", () => {
 
     await wrapper.get('[data-testid="page-size-50"]').trigger("click");
 
-    expect(mocks.pagination.value).toEqual({
-      pageIndex: 0,
-      pageSize: 50,
-    });
+    expect(mocks.pagination.value).toEqual({ pageIndex: 0, pageSize: 50 });
+  });
+
+  test("shows loading while pending history writes drain", async () => {
+    const write = Promise.withResolvers<undefined>();
+    mocks.waitForWrites.mockReturnValue(write.promise);
+    mount(FriendLog);
+    await flushPromises();
+    expect(mocks.friendLogTable.value.loading).toBe(true);
+    expect(mocks.loadPage).not.toHaveBeenCalled();
+    write.resolve(undefined);
+    await flushPromises();
+    expect(mocks.loadPage).toHaveBeenCalledExactlyOnceWith(0, 10, false, true);
+  });
+
+  test("waits for persisted filters before the first query", async () => {
+    const ready = Promise.withResolvers<undefined>();
+    mocks.filtersReady = ready.promise;
+    mount(FriendLog);
+    await flushPromises();
+    expect(mocks.loadPage).not.toHaveBeenCalled();
+    expect(mocks.friendLogTable.value.loading).toBe(true);
+    mocks.friendLogTable.value.filters[0] = { prop: "type", value: ["Friend"] };
+    ready.resolve(undefined);
+    await flushPromises();
+    expect(mocks.loadPage).toHaveBeenCalledExactlyOnceWith(0, 10, false, true);
+  });
+
+  test("clears loading when the view leaves before writes drain", async () => {
+    const write = Promise.withResolvers<undefined>();
+    mocks.waitForWrites.mockReturnValue(write.promise);
+    const wrapper = mount(FriendLog);
+    await flushPromises();
+    expect(mocks.friendLogTable.value.loading).toBe(true);
+    wrapper.unmount();
+    expect(mocks.friendLogTable.value.loading).toBe(false);
+    write.resolve(undefined);
+    await flushPromises();
+    expect(mocks.loadPage).not.toHaveBeenCalled();
+  });
+
+  test.each([[[]], [null], [undefined], ["Friend"], [{}]])("loads every row when the type filter is %j", async (value) => {
+    mocks.friendLogTable.value.filters[0] = { prop: "type", value };
+    mount(FriendLog);
+    await flushPromises();
+    expect(mocks.loadPage).toHaveBeenCalledExactlyOnceWith(0, 10, false, true);
+  });
+
+  test("a filter change on a later page queries once", async () => {
+    mount(FriendLog);
+    await flushPromises();
+    mocks.pagination.value = { ...mocks.pagination.value, pageIndex: 4 };
+    await flushPromises();
+    mocks.loadPage.mockClear();
+    mocks.waitForWrites.mockClear();
+    mocks.sorting.value = [{ id: "created_at", desc: true }];
+    await flushPromises();
+    expect(mocks.waitForWrites).toHaveBeenCalledOnce();
+    expect(mocks.loadPage).toHaveBeenCalledExactlyOnceWith(0, 10, false, true);
+  });
+
+  test("debounces search typing into one query", async () => {
+    vi.useFakeTimers();
+    try {
+      const wrapper = mount(FriendLog);
+      await flushPromises();
+      mocks.loadPage.mockClear();
+      const input = wrapper.get("input");
+
+      for (const value of ["a", "al", "ali"]) {
+        await input.setValue(value);
+        vi.advanceTimersByTime(100);
+      }
+      await flushPromises();
+      expect(mocks.loadPage).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(300);
+      await flushPromises();
+      expect(mocks.friendLogTable.value.filters[1]?.value).toBe("ali");
+      expect(mocks.loadPage).toHaveBeenCalledExactlyOnceWith(0, 10, false, true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

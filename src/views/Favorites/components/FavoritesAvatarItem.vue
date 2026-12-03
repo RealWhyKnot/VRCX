@@ -2,7 +2,7 @@
   <template v-if="localFavFakeRef">
     <ContextMenu>
       <ContextMenuTrigger as-child>
-        <Item variant="outline" class="favorites-item cursor-pointer hover:bg-muted x-hover-list" :style="itemStyle" @click="handleViewDetails">
+        <Item variant="outline" class="x-image-dim-hover cursor-pointer hover:bg-muted x-hover-list" :style="itemStyle" @click="handleViewDetails">
           <ItemMedia variant="image">
             <Avatar class="rounded-sm size-full">
               <AvatarImage v-if="smallThumbnail" :src="smallThumbnail" loading="lazy" decoding="async" fetchpriority="low" class="rounded-sm object-cover" />
@@ -66,7 +66,7 @@
     </ContextMenu>
   </template>
   <template v-else>
-    <Item variant="outline" class="favorites-item hover:bg-muted x-hover-list" :style="itemStyle">
+    <Item variant="outline" class="x-image-dim-hover hover:bg-muted x-hover-list" :style="itemStyle">
       <ItemMedia variant="image" />
       <ItemContent class="min-w-0">
         <ItemTitle class="truncate max-w-full">{{ favorite?.name || favorite?.id }}</ItemTitle>
@@ -225,14 +225,3 @@ function handleDeleteFavorite() {
   void favoriteRequest.deleteFavorite({ objectId: avatarId }).catch((error: unknown) => console.error(error));
 }
 </script>
-
-<style scoped>
-.favorites-item :deep(img) {
-  filter: saturate(0.8) contrast(0.8);
-  transition: filter 0.2s ease;
-}
-
-.favorites-item:hover :deep(img) {
-  filter: saturate(1) contrast(1);
-}
-</style>

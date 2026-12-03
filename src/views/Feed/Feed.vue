@@ -9,11 +9,11 @@
       :on-page-size-change="handlePageSizeChange"
     >
       <template #toolbar>
-        <div class="mt-0 mx-0 mb-2 flex items-center">
-          <div class="mr-2 flex flex-none items-center">
+        <LogTableToolbar v-model:search="feedTable.search" :search-placeholder="t('view.feed.search_placeholder')" @commit-search="lookupFeed">
+          <template #leading>
             <Popover v-model:open="popoverOpen">
               <PopoverTrigger as-child>
-                <Button variant="outline" size="sm" class="mx-2 h-8 gap-1.5">
+                <Button variant="outline" size="sm" class="h-8 gap-1.5">
                   <ListFilter class="size-4" />
                   {{ t("view.my_avatars.filter") }}
                   <Badge v-if="activeFilterCount" variant="secondary" class="ml-0.5 h-4.5 min-w-4.5 rounded-full px-1 text-xs">
@@ -33,50 +33,26 @@
                 </div>
               </PopoverContent>
             </Popover>
-            <TooltipWrapper side="bottom" :content="t('view.feed.favorites_only_tooltip')">
-              <div>
-                <Toggle
-                  variant="outline"
-                  size="sm"
-                  :model-value="feedTable.vip"
-                  :aria-label="t('view.feed.favorites_only_tooltip')"
-                  @update:model-value="
-                    (v) => {
-                      feedTable.vip = v;
-                      feedTableLookup();
-                    }
-                  "
-                >
-                  <Star v-if="feedTable.vip" fill="currentColor" />
-                  <Star v-else />
-                </Toggle>
-              </div>
-            </TooltipWrapper>
-          </div>
-          <ToggleGroup
-            type="multiple"
-            variant="outline"
-            size="sm"
-            :model-value="activeFilterSelection"
-            class="w-full justify-start flex-1"
-            @update:model-value="handleFeedFilterChange"
-          >
-            <ToggleGroupItem value="All">
-              {{ t("view.search.avatar.all") }}
-            </ToggleGroupItem>
-            <ToggleGroupItem v-for="type in feedFilterTypes" :key="type" :value="type">
-              {{ t("view.feed.filters." + type) }}
-            </ToggleGroupItem>
-          </ToggleGroup>
-          <InputGroupField
-            v-model="feedTable.search"
-            class="ml-2 flex-[0.4]"
-            :placeholder="t('view.feed.search_placeholder')"
-            clearable
-            @keyup.enter="feedTableLookup"
-            @change="feedTableLookup"
-          />
-        </div>
+            <FavoritesOnlyToggle :is-active="feedTable.vip" @update="setFavoritesOnly" />
+          </template>
+          <template #filters>
+            <ToggleGroup
+              type="multiple"
+              variant="outline"
+              size="sm"
+              :model-value="activeFilterSelection"
+              class="w-full justify-start flex-1"
+              @update:model-value="handleFeedFilterChange"
+            >
+              <ToggleGroupItem value="All">
+                {{ t("view.search.avatar.all") }}
+              </ToggleGroupItem>
+              <ToggleGroupItem v-for="type in feedFilterTypes" :key="type" :value="type">
+                {{ t("view.feed.filters." + type) }}
+              </ToggleGroupItem>
+            </ToggleGroup>
+          </template>
+        </LogTableToolbar>
       </template>
     </DataTableLayout>
   </div>
@@ -84,7 +60,7 @@
 
 <script setup lang="ts">
 import { computed, ref, shallowRef } from "vue";
-import { ListFilter, Star } from "lucide-vue-next";
+import { ListFilter } from "lucide-vue-next";
 import { getLocalTimeZone, today } from "@internationalized/date";
 import type { DateRange } from "reka-ui";
 import { storeToRefs } from "pinia";
@@ -98,17 +74,16 @@ import PopoverTrigger from "../../components/ui/popover/PopoverTrigger.vue";
 import { useAppearanceSettingsStore } from "../../stores/settings/appearance";
 import { useFeedStore } from "../../stores/feed";
 import { logFailure } from "../../stores/log-failure";
-import { useVrcxStore } from "../../stores/vrcx";
 import ToggleGroup from "../../components/ui/toggle-group/ToggleGroup.vue";
 import ToggleGroupItem from "../../components/ui/toggle-group/ToggleGroupItem.vue";
 import Badge from "../../components/ui/badge/Badge.vue";
 import Button from "../../components/ui/button/Button.vue";
 import DataTableLayout from "../../components/ui/data-table/DataTableLayout.vue";
-import InputGroupField from "../../components/ui/input-group/InputGroupField.vue";
+import FavoritesOnlyToggle from "../../components/ui/data-table/FavoritesOnlyToggle.vue";
+import LogTableToolbar from "../../components/ui/data-table/LogTableToolbar.vue";
 import RangeCalendar from "../../components/ui/range-calendar/RangeCalendar.vue";
-import Toggle from "../../components/ui/toggle/Toggle.vue";
 import { columns as baseColumns } from "./columns.tsx";
-import { useVrcxVueTable } from "../../lib/table/use-vrcx-vue-table";
+import { usePagedDataTable } from "../../composables/use-paged-data-table";
 import { createTableRowIds } from "../../shared/utils/row-keys";
 
 defineOptions({ name: "FeedView" });
@@ -117,7 +92,6 @@ const { feedTable, feedTableData } = storeToRefs(useFeedStore());
 const { feedTableLookup } = useFeedStore();
 const appearanceSettingsStore = useAppearanceSettingsStore();
 const { weekStartsOn } = storeToRefs(appearanceSettingsStore);
-const vrcxStore = useVrcxStore();
 
 const { t, locale } = useI18n();
 const feedFilterTypes = ["GPS", "Online", "Offline", "Status", "Avatar", "Bio"];
@@ -142,7 +116,7 @@ function applyDateFilter() {
     feedTable.value.dateTo = "";
   }
   popoverOpen.value = false;
-  void feedTableLookup().catch(logFailure("Failed to look up feed table:"));
+  lookupFeed();
 }
 
 function clearDateFilter() {
@@ -150,47 +124,39 @@ function clearDateFilter() {
   feedTable.value.dateFrom = "";
   feedTable.value.dateTo = "";
   popoverOpen.value = false;
+  lookupFeed();
+}
+
+function lookupFeed() {
   void feedTableLookup().catch(logFailure("Failed to look up feed table:"));
 }
 
-const pageSizes = computed(() => appearanceSettingsStore.tablePageSizes);
+function setFavoritesOnly(isActive: boolean) {
+  feedTable.value.vip = isActive;
+  lookupFeed();
+}
 
 const getFeedRowId = createTableRowIds();
 
-const { table, pagination } = useVrcxVueTable({
-  get data() {
-    return feedTableData.value;
+const { table, pageSizes, totalItems, handlePageSizeChange } = usePagedDataTable(
+  {
+    get data() {
+      return feedTableData.value;
+    },
+    persistKey: "feed",
+    columns: baseColumns,
+    getRowId: getFeedRowId,
+    enableExpanded: true,
+    getRowCanExpand: () => true,
+    initialSorting: [],
+    initialExpanded: {},
+    tableOptions: {
+      autoResetExpanded: false,
+      autoResetPageIndex: false,
+    },
   },
-  persistKey: "feed",
-  columns: baseColumns,
-  getRowId: getFeedRowId,
-  enableExpanded: true,
-  getRowCanExpand: () => true,
-  initialSorting: [],
-  initialExpanded: {},
-  initialPagination: {
-    pageIndex: 0,
-    pageSize: appearanceSettingsStore.tablePageSize,
-  },
-  tableOptions: {
-    autoResetExpanded: false,
-    autoResetPageIndex: false,
-  },
-});
-
-const totalItems = computed(() => {
-  const length = table.getFilteredRowModel().rows.length;
-  const max = vrcxStore.maxTableSize;
-  return length > max && length < max + 51 ? max : length;
-});
-
-const handlePageSizeChange = (size: number) => {
-  pagination.value = {
-    ...pagination.value,
-    pageIndex: 0,
-    pageSize: size,
-  };
-};
+  { isClampedToMaxTableSize: true }
+);
 
 const activeFilterSelection = computed(() => {
   const filter = feedTable.value.filter;
@@ -213,7 +179,7 @@ function handleFeedFilterChange(value: unknown) {
   } else {
     feedTable.value.filter = types.length === feedFilterTypes.length ? [] : types.length ? types : [];
   }
-  void feedTableLookup().catch(logFailure("Failed to look up feed table:"));
+  lookupFeed();
 }
 </script>
 

@@ -6,6 +6,8 @@ import { runRefreshPlayerModerationsFlow } from "../coordinators/moderation-coor
 import type { Json, Moderations, TableFilter, VrcxUser } from "../types/vrcx";
 import { useUserStore } from "./user";
 import { watchState } from "../services/watch-state";
+import { usePersistedStringArray } from "../composables/use-persisted-string-array";
+import { moderationTypes } from "../shared/constants/moderation";
 
 export type PlayerModerationEntry = Omit<Json<PlayerModeration>, "type"> & {
   type: string;
@@ -66,6 +68,18 @@ export const useModerationStore = defineStore("Moderation", () => {
     pageSize: 20,
     pageSizeLinked: true,
   });
+
+  const playerModerationTypeFilter = usePersistedStringArray("VRCX_playerModerationTableFilters", { allowed: moderationTypes });
+  watch(
+    playerModerationTypeFilter.values,
+    (types) => {
+      const typeFilter = playerModerationTable.value.filters[0];
+      if (typeFilter) {
+        typeFilter.value = [...types];
+      }
+    },
+    { immediate: true, flush: "sync" }
+  );
 
   watch(
     () => watchState.isLoggedIn,
@@ -225,6 +239,8 @@ export const useModerationStore = defineStore("Moderation", () => {
     cachedPlayerModerations,
     cachedPlayerModerationsUserIds,
     playerModerationTable,
+    isPlayerModerationFilterReady: playerModerationTypeFilter.isReady,
+    setPlayerModerationTypeFilter: playerModerationTypeFilter.set,
     moderationReportDialog,
 
     showModerationReportDialog,

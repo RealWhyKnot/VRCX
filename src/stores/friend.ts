@@ -23,6 +23,8 @@ import * as workerTimers from "worker-timers";
 
 import { createSortedFriends } from "./friend-sorted";
 import { createFriendHistory } from "./friend-history";
+import { usePersistedStringArray } from "../composables/use-persisted-string-array";
+import { friendLogTypes } from "../shared/constants/friend-log";
 import { bulkRefreshFriends, refetchBrokenFriends, refreshRemainingFriends } from "./friend-refresh";
 import { tryApplyFriendOrder as applyFriendOrderFromApi } from "./friend-order";
 import {
@@ -195,15 +197,17 @@ export const useFriendStore = defineStore("Friend", () => {
     { flush: "sync" }
   );
 
-  async function init(): Promise<void> {
-    const friendLogTableFiltersValue: unknown = JSON.parse(await configRepository.getString("VRCX_friendLogTableFilters", "[]"));
-    const typeFilter = friendLogTable.value.filters[0];
-    if (typeFilter) {
-      typeFilter.value = friendLogTableFiltersValue;
-    }
-  }
-
-  init().catch(logFailure);
+  const friendLogTypeFilter = usePersistedStringArray("VRCX_friendLogTableFilters", { allowed: friendLogTypes, onError: logFailure });
+  watch(
+    friendLogTypeFilter.values,
+    (types) => {
+      const typeFilter = friendLogTable.value.filters[0];
+      if (typeFilter) {
+        typeFilter.value = [...types];
+      }
+    },
+    { immediate: true, flush: "sync" }
+  );
 
   function updateLocalFavoriteFriends(): void {
     localFavoriteFriends.clear();
@@ -492,6 +496,8 @@ export const useFriendStore = defineStore("Friend", () => {
     getDerivedDebugCounters,
     initFriendLogHistoryTable,
     loadFriendLogHistoryPage: friendHistory.load,
+    friendLogFiltersReady: friendLogTypeFilter.ready,
+    setFriendLogTypeFilter: friendLogTypeFilter.set,
     friendLogHistoryTotal: friendHistory.total,
     setIsRefreshFriendsLoading,
   };

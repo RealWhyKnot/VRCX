@@ -103,7 +103,7 @@ type TableUpdateHandlers = {
   onColumnVisibilityChange?: (updaterOrValue: Updater<ColumnVisibilityState>) => void;
 };
 
-type VrcxTableOptions<TData extends RowData> = {
+export type VrcxTableOptions<TData extends RowData> = {
   data: MaybeRefOrGetter<TData[]>;
   columns: MaybeRefOrGetter<VrcxColumn<TData>[]>;
   getRowId?: (row: TData, index: number, parent?: unknown) => string;

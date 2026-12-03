@@ -2,6 +2,7 @@ import { computed, ref, shallowRef } from "vue";
 
 import { buildGameLogSessions } from "../../views/GameLog/sessions/build-game-log-sessions";
 import { gameLogDatabase } from "./game-log-database";
+import { createLatestRequestGuard } from "../../shared/utils/async-sequence";
 import {
   SESSIONS_EVENT_FILTER_ALL,
   SESSIONS_EVENT_FILTER_TYPES,
@@ -54,6 +55,7 @@ export function createSessionsState({ vrcxStore, gameLogIsFriend, gameLogIsFavor
   const sessionsRawLocations = shallowRef<SessionLocation[]>([]);
   const sessionsRawEvents = shallowRef<GameLogEntry[]>([]);
   let isSessionsReloadPending = false;
+  const sessionsGuard = createLatestRequestGuard();
 
   const sessionsDateRangeActive = computed(() => !!sessionsDateFrom.value || !!sessionsDateTo.value);
 
@@ -146,9 +148,9 @@ export function createSessionsState({ vrcxStore, gameLogIsFriend, gameLogIsFavor
     return events;
   }
 
-  async function loadSessionsSearchBatch(beforeId: number | null, fetchCount: number): Promise<SessionsSearchBatch> {
+  async function loadSessionsSearchBatch(beforeId: number | null, fetchCount: number, isCurrent: () => boolean): Promise<SessionsSearchBatch> {
     const locations = await gameLogDatabase.getSessionsLocationSegments(beforeId, fetchCount);
-    if (locations.length === 0) {
+    if (!isCurrent() || locations.length === 0) {
       return { beforeId, hasMore: false };
     }
 
@@ -161,6 +163,9 @@ export function createSessionsState({ vrcxStore, gameLogIsFriend, gameLogIsFavor
     }
 
     const events = await fetchEventsForLocations(locations);
+    if (!isCurrent()) {
+      return { beforeId, hasMore: false };
+    }
     sessionsRawLocations.value = [...sessionsRawLocations.value, ...locations];
     sessionsRawEvents.value = [...sessionsRawEvents.value, ...events];
     rebuildSessions();
@@ -171,7 +176,10 @@ export function createSessionsState({ vrcxStore, gameLogIsFriend, gameLogIsFavor
     };
   }
 
-  async function finishSessionsLoad() {
+  async function finishSessionsLoad(request: number) {
+    if (!sessionsGuard.isCurrent(request)) {
+      return;
+    }
     sessionsLoading.value = false;
     if (isSessionsReloadPending) {
       isSessionsReloadPending = false;
@@ -179,12 +187,18 @@ export function createSessionsState({ vrcxStore, gameLogIsFriend, gameLogIsFavor
     }
   }
 
+  function beginSessionsLoad() {
+    const request = sessionsGuard.next();
+    sessionsLoading.value = true;
+    return { request, isCurrent: () => sessionsGuard.isCurrent(request) };
+  }
+
   async function loadSessionsSegments() {
     if (sessionsLoading.value) {
       isSessionsReloadPending = true;
       return;
     }
-    sessionsLoading.value = true;
+    const { request, isCurrent } = beginSessionsLoad();
     try {
       sessionsCursor.value = null;
       sessionsHasMore.value = true;
@@ -202,7 +216,8 @@ export function createSessionsState({ vrcxStore, gameLogIsFriend, gameLogIsFavor
         sessionsSegments.value = [];
 
         while (hasMore && sessionsSegments.value.length === 0 && attempts < SESSIONS_SEARCH_BATCH_ATTEMPTS) {
-          const nextBatch = await loadSessionsSearchBatch(beforeId, fetchCount);
+          const nextBatch = await loadSessionsSearchBatch(beforeId, fetchCount, isCurrent);
+          if (!isCurrent()) return;
           beforeId = nextBatch.beforeId;
           hasMore = nextBatch.hasMore;
           attempts += 1;
@@ -224,6 +239,7 @@ export function createSessionsState({ vrcxStore, gameLogIsFriend, gameLogIsFavor
             beforeId === null
               ? await gameLogDatabase.getSessionsLocationSegmentsByAnchor(sessionsDateFrom.value || sessionsDateTo.value, fetchCount)
               : await gameLogDatabase.getSessionsLocationSegments(beforeId, fetchCount);
+          if (!isCurrent()) return;
           if (locations.length === 0) {
             hasMore = false;
             break;
@@ -255,6 +271,7 @@ export function createSessionsState({ vrcxStore, gameLogIsFriend, gameLogIsFavor
           }
 
           const events = await fetchEventsForLocations(inRangeLocations);
+          if (!isCurrent()) return;
           sessionsRawLocations.value = [...sessionsRawLocations.value, ...inRangeLocations];
           sessionsRawEvents.value = [...sessionsRawEvents.value, ...events];
           beforeId = lastItem(locations).id;
@@ -267,6 +284,7 @@ export function createSessionsState({ vrcxStore, gameLogIsFriend, gameLogIsFavor
       }
 
       const locations = await gameLogDatabase.getSessionsLocationSegments(null, fetchCount);
+      if (!isCurrent()) return;
       if (locations.length === 0) {
         sessionsRawLocations.value = [];
         sessionsRawEvents.value = [];
@@ -281,6 +299,7 @@ export function createSessionsState({ vrcxStore, gameLogIsFriend, gameLogIsFavor
       }
 
       const events = await fetchEventsForLocations(locations);
+      if (!isCurrent()) return;
       sessionsRawLocations.value = locations;
       sessionsRawEvents.value = events;
       rebuildSessions();
@@ -288,13 +307,13 @@ export function createSessionsState({ vrcxStore, gameLogIsFriend, gameLogIsFavor
       sessionsCursor.value = lastItem(locations).id;
       sessionsHasMore.value = hasExtraTail;
     } finally {
-      await finishSessionsLoad();
+      await finishSessionsLoad(request);
     }
   }
 
   async function loadMoreSessionsSegments() {
     if (sessionsLoading.value || !sessionsHasMore.value) return;
-    sessionsLoading.value = true;
+    const { request, isCurrent } = beginSessionsLoad();
     try {
       const batchBudget = Math.max(3, Math.ceil(vrcxStore.maxTableSize / 100));
       const fetchCount = batchBudget + 1;
@@ -313,7 +332,8 @@ export function createSessionsState({ vrcxStore, gameLogIsFriend, gameLogIsFavor
           sessionsSegments.value.length === previousCount &&
           attempts < SESSIONS_SEARCH_BATCH_ATTEMPTS
         ) {
-          const nextBatch = await loadSessionsSearchBatch(beforeId, fetchCount);
+          const nextBatch = await loadSessionsSearchBatch(beforeId, fetchCount, isCurrent);
+          if (!isCurrent()) return;
           beforeId = nextBatch.beforeId;
           hasMore = nextBatch.hasMore;
           attempts += 1;
@@ -325,6 +345,7 @@ export function createSessionsState({ vrcxStore, gameLogIsFriend, gameLogIsFavor
       }
 
       const moreLocations = await gameLogDatabase.getSessionsLocationSegments(sessionsCursor.value, fetchCount);
+      if (!isCurrent()) return;
       if (moreLocations.length === 0) {
         sessionsHasMore.value = false;
         return;
@@ -336,6 +357,7 @@ export function createSessionsState({ vrcxStore, gameLogIsFriend, gameLogIsFavor
       }
 
       const moreEvents = await fetchEventsForLocations(moreLocations);
+      if (!isCurrent()) return;
 
       sessionsRawLocations.value = [...sessionsRawLocations.value, ...moreLocations];
       sessionsRawEvents.value = [...sessionsRawEvents.value, ...moreEvents];
@@ -346,18 +368,19 @@ export function createSessionsState({ vrcxStore, gameLogIsFriend, gameLogIsFavor
       sessionsHasMore.value =
         hasExtraTail && (!sessionsDateRangeActive.value || toSessionsEpoch(lastLocation.created_at) >= toSessionsEpoch(sessionsDateFrom.value));
     } finally {
-      await finishSessionsLoad();
+      await finishSessionsLoad(request);
     }
   }
 
   async function jumpToSessionsAnchor(hours: number) {
     if (sessionsLoading.value) return;
-    sessionsLoading.value = true;
+    const { request, isCurrent } = beginSessionsLoad();
     try {
       const sinceDate = new Date(Date.now() - hours * 3600 * 1000).toISOString();
       const maxSegments = Math.max(10, Math.ceil(vrcxStore.maxTableSize / 25));
 
       const locations = await gameLogDatabase.getSessionsLocationSegmentsByAnchor(sinceDate, maxSegments + 1);
+      if (!isCurrent()) return;
       if (locations.length === 0) {
         sessionsRawLocations.value = [];
         sessionsRawEvents.value = [];
@@ -373,6 +396,7 @@ export function createSessionsState({ vrcxStore, gameLogIsFriend, gameLogIsFavor
       }
 
       const events = await fetchEventsForLocations(locations);
+      if (!isCurrent()) return;
       sessionsRawLocations.value = locations;
       sessionsRawEvents.value = events;
       rebuildSessions();
@@ -380,7 +404,7 @@ export function createSessionsState({ vrcxStore, gameLogIsFriend, gameLogIsFavor
       sessionsCursor.value = lastItem(locations).id;
       sessionsHasMore.value = true;
     } finally {
-      await finishSessionsLoad();
+      await finishSessionsLoad(request);
     }
   }
 
@@ -433,6 +457,13 @@ export function createSessionsState({ vrcxStore, gameLogIsFriend, gameLogIsFavor
   }
 
   function resetSessionsData() {
+    sessionsGuard.invalidate();
+    isSessionsReloadPending = false;
+    sessionsLoading.value = false;
+    if (rebuildSessionsTimer) {
+      clearTimeout(rebuildSessionsTimer);
+      rebuildSessionsTimer = null;
+    }
     sessionsSegments.value = [];
     sessionsRawLocations.value = [];
     sessionsRawEvents.value = [];

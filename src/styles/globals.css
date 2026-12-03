@@ -325,6 +325,15 @@ body {
   transition: background-color 0.15s ease;
 }
 
+.x-image-dim-hover img {
+  filter: saturate(0.8) contrast(0.8);
+  transition: filter 0.2s ease;
+}
+
+.x-image-dim-hover:hover img {
+  filter: saturate(1) contrast(1);
+}
+
 .x-hover-icon {
   transition:
     background-color 0.1s ease,

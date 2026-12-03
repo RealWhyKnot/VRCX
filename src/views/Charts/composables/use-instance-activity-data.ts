@@ -4,6 +4,7 @@ import type { Ref } from "vue";
 import dayjs from "dayjs";
 
 import { database } from "../../../services/database";
+import { createLatestRequestGuard } from "../../../shared/utils/async-sequence";
 import { getWorldName } from "../../../shared/utils/world";
 
 import type { InstanceActivityEntry, InstanceActivityRow } from "../activity-types";
@@ -14,6 +15,7 @@ function logActivityDetailReadyError(error: unknown) {
 
 export function useInstanceActivityData() {
   const activityData = ref<InstanceActivityEntry[]>([]);
+  const activityGuard = createLatestRequestGuard();
   const activityDetailData = ref<InstanceActivityEntry[][]>([]);
   const allDateOfActivity = ref(new Set<string>());
   const worldNameArray = ref<string[]>([]);
@@ -47,7 +49,11 @@ export function useInstanceActivityData() {
   ) {
     const localStartDate = dayjs.tz(selectedDate.value).startOf("day").toISOString();
     const localEndDate = dayjs.tz(selectedDate.value).endOf("day").toISOString();
+    const request = activityGuard.next();
     const dbData = await database.getInstanceActivity(localStartDate, localEndDate);
+    if (!activityGuard.isCurrent(request)) {
+      return;
+    }
 
     const isFriendOrFavorite = (userId: string | null) => userId !== null && (friends.value.has(userId) || localFavoriteFriends.value.has(userId));
 

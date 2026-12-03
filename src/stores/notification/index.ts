@@ -19,6 +19,8 @@ import { createNotificationActions } from "./actions";
 import { createNotificationHandlers } from "./notification-handlers";
 import { logError } from "./errors";
 import { isNotificationExpired } from "./helpers";
+import { usePersistedStringArray } from "../../composables/use-persisted-string-array";
+import { notificationFilterTypes } from "../../shared/constants/notification-filters";
 import type { FreeStoreItemDialog, InventoryBundleDialog, NotificationEntry, NotificationTable, NotyEntry } from "./types";
 import { useAdvancedSettingsStore } from "../settings/advanced";
 import { useFavoriteStore } from "../favorite";
@@ -126,7 +128,6 @@ export const useNotificationStore = defineStore("Notification", () => {
   });
 
   const {
-    init,
     initNotifications,
     loadNotificationHistory,
     refreshNotifications,
@@ -265,11 +266,20 @@ export const useNotificationStore = defineStore("Notification", () => {
     }
   );
 
-  void init().catch(logError);
+  const notificationTypeFilter = usePersistedStringArray("VRCX_notificationTableFilters", { allowed: notificationFilterTypes, onError: logError });
+  watch(
+    notificationTypeFilter.values,
+    (types) => {
+      notificationTable.value.filters[0].value = [...types];
+    },
+    { immediate: true, flush: "sync" }
+  );
 
   return {
     notificationInitStatus,
     notificationTable,
+    isNotificationFilterReady: notificationTypeFilter.isReady,
+    setNotificationTypeFilter: notificationTypeFilter.set,
     unseenNotifications,
     isNotificationsLoading: isNotificationDisplayLoading,
     isNotificationHistoryLoading,

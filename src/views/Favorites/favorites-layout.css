@@ -40,12 +40,35 @@
   padding-bottom: 12px;
 }
 
-.favorites-card-list {
+.favorites-card-list,
+.favorites-card-virtual-row-grid {
   display: grid;
   grid-template-columns: repeat(var(--favorites-grid-columns, 1), minmax(var(--favorites-card-min-width, 260px), var(--favorites-card-target-width, 1fr)));
   gap: var(--favorites-card-gap, 12px);
   justify-content: start;
   padding: 4px 2px 12px;
+}
+
+.favorites-card-virtual-row-grid {
+  padding-bottom: 0;
+  box-sizing: border-box;
+}
+
+.favorites-card-virtual {
+  width: 100%;
+  height: var(--favorites-virtual-height, 0);
+  position: relative;
+  box-sizing: border-box;
+}
+
+.favorites-card-virtual-row {
+  width: 100%;
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translateY(var(--favorites-virtual-start, 0));
+  box-sizing: border-box;
+  padding-bottom: var(--favorites-card-gap, 12px);
 }
 
 .favorites-card-list::after {

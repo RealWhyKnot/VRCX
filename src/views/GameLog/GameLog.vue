@@ -34,9 +34,9 @@
         :on-page-size-change="handlePageSizeChange"
       >
         <template #toolbar>
-          <div class="mt-0 mx-0 mb-2 flex items-center">
-            <div class="mr-2 flex flex-none items-center">
-              <ToggleGroup type="single" variant="outline" size="sm" :model-value="sessionsViewMode" class="mr-2" @update:model-value="handleViewModeChange">
+          <LogTableToolbar v-model:search="gameLogTable.search" :search-placeholder="t('view.game_log.search_placeholder')" @commit-search="lookupGameLog">
+            <template #leading>
+              <ToggleGroup type="single" variant="outline" size="sm" :model-value="sessionsViewMode" @update:model-value="handleViewModeChange">
                 <TooltipWrapper side="bottom" :content="t('view.game_log.sessions.switch_to_sessions')">
                   <ToggleGroupItem value="sessions" class="px-2" :aria-label="t('view.game_log.sessions.switch_to_sessions')">
                     <Logs class="size-4" />
@@ -53,51 +53,23 @@
                   </ToggleGroupItem>
                 </TooltipWrapper>
               </ToggleGroup>
-              <TooltipWrapper side="bottom" :content="t('view.feed.favorites_only_tooltip')">
-                <div>
-                  <Toggle
-                    variant="outline"
-                    size="sm"
-                    :model-value="gameLogTable.vip"
-                    :aria-label="t('view.feed.favorites_only_tooltip')"
-                    @update:model-value="
-                      (v) => {
-                        gameLogTable.vip = v;
-                        gameLogTableLookup();
-                      }
-                    "
-                  >
-                    <Star v-if="gameLogTable.vip" fill="currentColor" />
-                    <Star v-else />
-                  </Toggle>
-                </div>
-              </TooltipWrapper>
-            </div>
-            <Select multiple :model-value="Array.isArray(gameLogTable.filter) ? gameLogTable.filter : []" @update:model-value="handleGameLogFilterChange">
-              <SelectTrigger class="w-full flex-1">
-                <SelectValue :placeholder="t('view.game_log.filter_placeholder')" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  <SelectItem
-                    v-for="type in ['Location', 'OnPlayerJoined', 'OnPlayerLeft', 'VideoPlay', 'Event', 'External', 'StringLoad', 'ImageLoad']"
-                    :key="type"
-                    :value="type"
-                  >
-                    {{ t("view.game_log.filters." + type) }}
-                  </SelectItem>
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-            <InputGroupField
-              v-model="gameLogTable.search"
-              class="ml-2 flex-[0.4]"
-              :placeholder="t('view.game_log.search_placeholder')"
-              clearable
-              @keyup.enter="gameLogTableLookup"
-              @change="gameLogTableLookup"
-            />
-          </div>
+              <FavoritesOnlyToggle :is-active="gameLogTable.vip" @update="setFavoritesOnly" />
+            </template>
+            <template #filters>
+              <Select multiple :model-value="Array.isArray(gameLogTable.filter) ? gameLogTable.filter : []" @update:model-value="handleGameLogFilterChange">
+                <SelectTrigger class="w-full flex-1">
+                  <SelectValue :placeholder="t('view.game_log.filter_placeholder')" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem v-for="type in gameLogFilterTypes" :key="type" :value="type">
+                      {{ t("view.game_log.filters." + type) }}
+                    </SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </template>
+          </LogTableToolbar>
         </template>
       </DataTableLayout>
     </template>
@@ -111,33 +83,28 @@ import SelectGroup from "@/components/ui/select/SelectGroup.vue";
 import SelectItem from "@/components/ui/select/SelectItem.vue";
 import SelectTrigger from "@/components/ui/select/SelectTrigger.vue";
 import SelectValue from "@/components/ui/select/SelectValue.vue";
-import { computed } from "vue";
-import { Logs, Star, Table2 } from "lucide-vue-next";
-import Toggle from "@/components/ui/toggle/Toggle.vue";
+import { Logs, Table2 } from "lucide-vue-next";
 import ToggleGroup from "@/components/ui/toggle-group/ToggleGroup.vue";
 import ToggleGroupItem from "@/components/ui/toggle-group/ToggleGroupItem.vue";
 import { storeToRefs } from "pinia";
 import { useI18n } from "vue-i18n";
 
-import { useAppearanceSettingsStore } from "../../stores/settings/appearance";
 import { useGameLogStore } from "../../stores/gameLog";
 import { useModalStore } from "../../stores/modal";
-import { useVrcxStore } from "../../stores/vrcx";
 import { logFailure } from "../../stores/log-failure";
 import type { GameLogEntry } from "../../stores/gameLog/types";
 import DataTableLayout from "../../components/ui/data-table/DataTableLayout.vue";
-import InputGroupField from "../../components/ui/input-group/InputGroupField.vue";
+import FavoritesOnlyToggle from "../../components/ui/data-table/FavoritesOnlyToggle.vue";
+import LogTableToolbar from "../../components/ui/data-table/LogTableToolbar.vue";
 import TooltipWrapper from "../../components/ui/tooltip/TooltipWrapper.vue";
 import { createColumns } from "./columns.tsx";
 import { database } from "../../services/database";
-import { useVrcxVueTable } from "../../lib/table/use-vrcx-vue-table";
+import { usePagedDataTable } from "../../composables/use-paged-data-table";
 import { createTableRowIds } from "../../shared/utils/row-keys";
 import GameLogSessions from "./components/GameLogSessions.vue";
 
 const { gameLogTableLookup, setSessionsViewMode } = useGameLogStore();
 const { gameLogTable, gameLogTableData, sessionsViewMode } = storeToRefs(useGameLogStore());
-const appearanceSettingsStore = useAppearanceSettingsStore();
-const vrcxStore = useVrcxStore();
 const modalStore = useModalStore();
 
 function readNonEmptyText(value: unknown): string | undefined {
@@ -191,45 +158,39 @@ const columns = createColumns({
   onDeletePrompt: deleteGameLogEntryPrompt,
 });
 
-function handleGameLogFilterChange(value: unknown) {
-  gameLogTable.value.filter = Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+const gameLogFilterTypes = ["Location", "OnPlayerJoined", "OnPlayerLeft", "VideoPlay", "Event", "External", "StringLoad", "ImageLoad"] as const;
+
+function lookupGameLog() {
   void gameLogTableLookup().catch(logFailure("Failed to look up game log table:"));
 }
 
-const pageSizes = computed(() => appearanceSettingsStore.tablePageSizes);
+function setFavoritesOnly(isActive: boolean) {
+  gameLogTable.value.vip = isActive;
+  lookupGameLog();
+}
+
+function handleGameLogFilterChange(value: unknown) {
+  gameLogTable.value.filter = Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+  lookupGameLog();
+}
 
 const getGameLogRowId = createTableRowIds();
 
-const { table, pagination } = useVrcxVueTable({
-  persistKey: "gameLog",
-  get data() {
-    return gameLogTableData.value;
+const { table, pageSizes, totalItems, handlePageSizeChange } = usePagedDataTable(
+  {
+    persistKey: "gameLog",
+    get data() {
+      return gameLogTableData.value;
+    },
+    columns,
+    getRowId: getGameLogRowId,
+    initialSorting: [],
+    tableOptions: {
+      autoResetPageIndex: false,
+    },
   },
-  columns,
-  getRowId: getGameLogRowId,
-  initialSorting: [],
-  initialPagination: {
-    pageIndex: 0,
-    pageSize: appearanceSettingsStore.tablePageSize,
-  },
-  tableOptions: {
-    autoResetPageIndex: false,
-  },
-});
-
-const totalItems = computed(() => {
-  const length = table.getFilteredRowModel().rows.length;
-  const max = vrcxStore.maxTableSize;
-  return length > max && length < max + 51 ? max : length;
-});
-
-const handlePageSizeChange = (size: number) => {
-  pagination.value = {
-    ...pagination.value,
-    pageIndex: 0,
-    pageSize: size,
-  };
-};
+  { isClampedToMaxTableSize: true }
+);
 
 function handleViewModeChange(mode: unknown) {
   if (mode === "sessions" || mode === "table") {

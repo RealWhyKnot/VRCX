@@ -142,6 +142,7 @@
 </template>
 
 <script setup lang="ts">
+import { createLatestRequestGuard } from "../../../shared/utils/async-sequence";
 defineOptions({ name: "ChartsInstance" });
 
 import { computed, nextTick, onBeforeMount, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
@@ -260,6 +261,7 @@ let echartsInstance: echarts.EChartsType | null = null;
 const resizeObserver = ref<ResizeObserver | null>(null);
 const { handleIntersectionObserver } = useIntersectionObserver();
 const isLoading = ref(true);
+const reloadGuard = createLatestRequestGuard();
 
 const { selectedDate, isNextDayBtnDisabled, isPrevDayBtnDisabled, changeSelectedDateFromBtn, getDatePickerDisabledDate } = useDateNavigation(
   allDateOfActivity,
@@ -363,11 +365,20 @@ onBeforeUnmount(() => {
   }
 });
 
+function setIsLoading(isLoadingNext: boolean) {
+  isLoading.value = isLoadingNext;
+}
+
 async function reloadData() {
-  isLoading.value = true;
-  try {
+  await reloadGuard.runLatest(setIsLoading, async (isCurrent) => {
     await getActivityData(selectedDate, currentUser, friends, allFavoriteFriendIds, () => handleIntersectionObserver(activityDetailChartRef));
+    if (!isCurrent()) {
+      return;
+    }
     await getWorldNameData();
+    if (!isCurrent()) {
+      return;
+    }
 
     void getAllDateOfActivity().catch(logFailure("Loading activity dates failed:"));
 
@@ -389,9 +400,7 @@ async function reloadData() {
     } else if (echartsInstance) {
       echartsInstance.clear();
     }
-  } finally {
-    isLoading.value = false;
-  }
+  });
 }
 
 function logReloadError(error: unknown) {

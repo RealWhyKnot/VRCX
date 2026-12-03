@@ -10,7 +10,7 @@
           {{ deleteMenuLabel }}
         </ContextMenuItem>
       </template>
-      <Item variant="outline" class="favorites-item cursor-pointer hover:bg-muted x-hover-list" :style="itemStyle" @click="handleOpenProfile">
+      <Item variant="outline" class="x-image-dim-hover cursor-pointer hover:bg-muted x-hover-list" :style="itemStyle" @click="handleOpenProfile">
         <ItemMedia class="relative size-10">
           <Avatar class="size-full">
             <AvatarImage :src="userImage(favorite.ref, true)" loading="lazy" />
@@ -73,7 +73,7 @@
     </UserContextMenu>
   </template>
   <template v-else>
-    <Item variant="outline" class="favorites-item hover:bg-muted x-hover-list" :style="itemStyle">
+    <Item variant="outline" class="x-image-dim-hover hover:bg-muted x-hover-list" :style="itemStyle">
       <ItemMedia variant="image">
         <Avatar>
           <AvatarFallback>
@@ -311,14 +311,3 @@ function handleDeleteFavorite() {
   }
 }
 </script>
-
-<style scoped>
-.favorites-item :deep(img) {
-  filter: saturate(0.8) contrast(0.8);
-  transition: filter 0.2s ease;
-}
-
-.favorites-item:hover :deep(img) {
-  filter: saturate(1) contrast(1);
-}
-</style>

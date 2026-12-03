@@ -13,7 +13,6 @@ import { instanceRequest } from "../../api/instance";
 import { notificationRequest } from "../../api/notification";
 import { database, dbVars } from "../../services/database";
 import { AppDebug } from "../../services/app-config";
-import { configRepository } from "../../services/config";
 import { handleFriendAdd } from "../../coordinators/friend-relationship-coordinator";
 import type { useInstanceStore } from "../instance";
 import type { useNotificationsSettingsStore } from "../settings/notifications";
@@ -29,15 +28,7 @@ import {
   restoreFriendRequestRecord,
 } from "./friend-request-history";
 import { type InviteReply, recordInviteReply } from "./invite-reply-history";
-import {
-  findLastStoredNotification,
-  findStoredNotification,
-  forEachNotificationPage,
-  hasBoopFields,
-  isStringArray,
-  readMaxTableSize,
-  toStoredNotifications,
-} from "./helpers";
+import { findLastStoredNotification, findStoredNotification, forEachNotificationPage, hasBoopFields, readMaxTableSize, toStoredNotifications } from "./helpers";
 import {
   addFailedFreeListingIds as addFailedFreeListingIdsFor,
   checkFreeStoreItems as runFreeStoreItemCheck,
@@ -99,11 +90,6 @@ export function createNotificationHandlers({
   const knownIds = new Map<string, string | null>();
   const expiredIds = new Set<string>();
   const seenIds = new Set<string>();
-
-  async function init() {
-    const raw: unknown = JSON.parse(await configRepository.getString("VRCX_notificationTableFilters", "[]"));
-    notificationTable.value.filters[0].value = isStringArray(raw) ? raw : [];
-  }
 
   function handleNotification(args: NotificationArgs) {
     const ref = applyNotification(args.json);
@@ -557,7 +543,6 @@ export function createNotificationHandlers({
   }
 
   return {
-    init,
     initNotifications,
     loadNotificationHistory,
     refreshNotifications,

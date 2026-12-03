@@ -176,7 +176,7 @@ describe("FavoritesAvatarLocalHistoryItem.vue", () => {
   it("adds the unified hover classes on item", () => {
     const wrapper = mountItem();
 
-    expect(wrapper.get('[data-testid="item"]').classes()).toEqual(expect.arrayContaining(["favorites-item", "hover:bg-muted", "x-hover-list"]));
+    expect(wrapper.get('[data-testid="item"]').classes()).toEqual(expect.arrayContaining(["x-image-dim-hover", "hover:bg-muted", "x-hover-list"]));
   });
 
   it("uses rounded avatar shell and 128 thumbnail image", () => {

@@ -23,6 +23,7 @@ import { useVrcxStore } from "../vrcx";
 import { watchState } from "../../services/watch-state";
 
 import { configRepository } from "../../services/config";
+import { createLatestRequestGuard } from "../../shared/utils/async-sequence";
 
 import * as workerTimers from "worker-timers";
 
@@ -47,6 +48,10 @@ function createEmptyNowPlaying(): NowPlaying {
     spec: false,
     urlHidden: false,
   };
+}
+
+function logGameLogError(error: unknown) {
+  console.error("Game log update failed:", error);
 }
 
 function parseSavedFilters(raw: string): string[] {
@@ -120,11 +125,22 @@ export const useGameLogStore = defineStore("GameLog", () => {
 
   const latestGameLogEntry = ref<GameLogEntry | null>(null);
   let initPromise: Promise<void> = Promise.resolve();
+  const tableLookupGuard = createLatestRequestGuard();
+
+  function setTableLoading(isLoading: boolean) {
+    gameLogTable.value.loading = isLoading;
+  }
+
+  function clearTableData() {
+    tableLookupGuard.invalidate();
+    gameLogTable.value.loading = false;
+    gameLogTableData.value = [];
+  }
 
   watch(
     () => watchState.isLoggedIn,
     () => {
-      gameLogTableData.value = [];
+      clearTableData();
       resetSessionsData();
     },
     { flush: "sync" }
@@ -143,7 +159,7 @@ export const useGameLogStore = defineStore("GameLog", () => {
           await gameLogTableLookup();
         }
       } else {
-        gameLogTableData.value = [];
+        clearTableData();
         resetSessionsData();
       }
     },
@@ -379,31 +395,29 @@ export const useGameLogStore = defineStore("GameLog", () => {
     return friendStore.localFavoriteFriends.has(row.userId);
   }
 
-  async function gameLogTableLookup() {
-    await configRepository.setString("VRCX_gameLogTableFilters", JSON.stringify(gameLogTable.value.filter));
-    await configRepository.setBool("VRCX_gameLogTableVIPFilter", gameLogTable.value.vip);
-    gameLogTable.value.loading = true;
-    try {
-      let vipList: string[] = [];
-      if (gameLogTable.value.vip) {
-        vipList = Array.from(friendStore.localFavoriteFriends.values());
-      }
-      const search = gameLogTable.value.search.trim();
-      let rows: GameLogEntry[] = [];
-      if (search) {
-        rows = await gameLogDatabase.searchGameLogDatabase(search, gameLogTable.value.filter, vipList, vrcxStore.searchLimit);
-      } else {
-        rows = await gameLogDatabase.lookupGameLogDatabase(gameLogTable.value.filter, vipList);
-      }
+  function persistTableFilters() {
+    configRepository.setString("VRCX_gameLogTableFilters", JSON.stringify(gameLogTable.value.filter)).catch(logGameLogError);
+    configRepository.setBool("VRCX_gameLogTableVIPFilter", gameLogTable.value.vip).catch(logGameLogError);
+  }
 
+  async function gameLogTableLookup() {
+    persistTableFilters();
+    const filters = [...gameLogTable.value.filter];
+    const vipList = gameLogTable.value.vip ? Array.from(friendStore.localFavoriteFriends.values()) : [];
+    const search = gameLogTable.value.search.trim();
+    await tableLookupGuard.runLatest(setTableLoading, async (isCurrent) => {
+      const rows = search
+        ? await gameLogDatabase.searchGameLogDatabase(search, filters, vipList, vrcxStore.searchLimit)
+        : await gameLogDatabase.lookupGameLogDatabase(filters, vipList);
+      if (!isCurrent()) {
+        return;
+      }
       for (const row of rows) {
         row.isFriend = gameLogIsFriend(row);
         row.isFavorite = gameLogIsFavorite(row);
       }
       gameLogTableData.value = rows;
-    } finally {
-      gameLogTable.value.loading = false;
-    }
+    });
   }
 
   function addGameLog(entry: GameLogEntry) {
@@ -483,11 +497,11 @@ export const useGameLogStore = defineStore("GameLog", () => {
       return;
     }
     sessionsViewMode.value = mode;
-    await configRepository.setString("VRCX_gameLogViewMode", mode);
+    configRepository.setString("VRCX_gameLogViewMode", mode).catch(logGameLogError);
     if (mode === "table") {
       await gameLogTableLookup();
     } else {
-      gameLogTableData.value = [];
+      clearTableData();
       await loadSessionsSegments();
     }
   }

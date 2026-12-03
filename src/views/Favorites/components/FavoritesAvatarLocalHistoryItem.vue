@@ -1,7 +1,7 @@
 <template>
   <ContextMenu>
     <ContextMenuTrigger as-child>
-      <Item variant="outline" class="favorites-item cursor-pointer hover:bg-muted x-hover-list" :style="itemStyle" @click="handleViewDetails">
+      <Item variant="outline" class="x-image-dim-hover cursor-pointer hover:bg-muted x-hover-list" :style="itemStyle" @click="handleViewDetails">
         <ItemMedia variant="image">
           <Avatar class="rounded-sm size-full">
             <AvatarImage v-if="smallThumbnail" :src="smallThumbnail" loading="lazy" decoding="async" fetchpriority="low" class="rounded-sm object-cover" />
@@ -129,14 +129,3 @@ function handleEditFavorite() {
   }
 }
 </script>
-
-<style scoped>
-.favorites-item :deep(img) {
-  filter: saturate(0.8) contrast(0.8);
-  transition: filter 0.2s ease;
-}
-
-.favorites-item:hover :deep(img) {
-  filter: saturate(1) contrast(1);
-}
-</style>
