@@ -121,5 +121,6 @@ describe("GroupModerationDialog.vue", () => {
 
     expect(wrapper.find('[data-testid="join-request-count"]').text()).toBe("2");
     expect(wrapper.find("button").attributes("disabled")).toBeUndefined();
+    expect(wrapper.find("button").attributes("aria-label")).toBe("common.actions.refresh");
   });
 });

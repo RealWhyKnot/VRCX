@@ -29,7 +29,7 @@ function logRejection(message: string) {
 }
 
 function saveSetting(save: Promise<void>): void {
-  save.catch(logRejection("Failed to save notification setting:"));
+  Promise.resolve(save).catch(logRejection("Failed to save notification setting:"));
 }
 
 function isFeedFilterMap(value: unknown): value is FeedFilterMap {
@@ -216,7 +216,7 @@ export const useNotificationsSettingsStore = defineStore("NotificationsSettings"
       configRepository.getBool("VRCX_imageNotifications", true),
       configRepository.getString("VRCX_desktopToast", "Never"),
       configRepository.getBool("VRCX_afkDesktopToast", false),
-      configRepository.getBool("VRCX_queueReadyAlarm", false),
+      configRepository.getBool("VRCX_queueReadyAlarm"),
       configRepository.getString("VRCX_notificationAlarmSound", ""),
       configRepository.getInt("VRCX_notificationAlarmVolume", 100),
       configRepository.getString("VRCX_notificationTTS", "Never"),
@@ -323,7 +323,7 @@ export const useNotificationsSettingsStore = defineStore("NotificationsSettings"
     freeStoreItemNotifications.value = !freeStoreItemNotifications.value;
     saveSetting(configRepository.setBool("VRCX_freeStoreItemNotifications", freeStoreItemNotifications.value));
   }
-  function initSharedFeedFilters(isQueueReadyAlarm: boolean) {
+  function initSharedFeedFilters(isQueueReadyAlarm: boolean | null | undefined) {
     if (!sharedFeedFilters.value.noty["Blocked"]) {
       sharedFeedFilters.value.noty["Blocked"] = "Off";
       sharedFeedFilters.value.noty["Unblocked"] = "Off";
@@ -376,13 +376,20 @@ export const useNotificationsSettingsStore = defineStore("NotificationsSettings"
     if (!sharedFeedFilters.value.wrist["boop"] || sharedFeedFilters.value.wrist["boop"] === "On") {
       sharedFeedFilters.value.wrist["boop"] = "Friends";
     }
+    let shouldSaveSharedFeedFilters = false;
     if (!sharedFeedFilters.value.alarm) {
       sharedFeedFilters.value.alarm = { ...sharedFeedFiltersDefaults.alarm };
+      shouldSaveSharedFeedFilters = true;
+    }
+    if (typeof isQueueReadyAlarm === "boolean") {
       if (isQueueReadyAlarm) {
         sharedFeedFilters.value.alarm["group.queueReady"] = "On";
+        shouldSaveSharedFeedFilters = true;
       }
-      saveSetting(configRepository.setString("sharedFeedFilters", JSON.stringify(sharedFeedFilters.value)));
       saveSetting(configRepository.remove("VRCX_queueReadyAlarm"));
+    }
+    if (shouldSaveSharedFeedFilters) {
+      saveSetting(configRepository.setString("sharedFeedFilters", JSON.stringify(sharedFeedFilters.value)));
     }
   }
   function setNotificationTTSVoice(index: number) {

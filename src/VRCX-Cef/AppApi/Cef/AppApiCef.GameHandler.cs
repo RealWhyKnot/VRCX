@@ -159,25 +159,6 @@ internal partial class AppApiCef
         return true;
     }
 
-    private static bool IsNetworkPath(string path)
-    {
-        if (string.IsNullOrEmpty(path))
-        {
-            return false;
-        }
-
-        try
-        {
-            path = Path.GetFullPath(path);
-        }
-        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException or System.Security.SecurityException)
-        {
-            return true;
-        }
-
-        return path.StartsWith(@"\\", StringComparison.Ordinal) || path.StartsWith("//", StringComparison.Ordinal);
-    }
-
     [GeneratedRegex("^\"(?<path>.+?)\\\\steam.exe\"", RegexOptions.ExplicitCapture, 2000)]
     private static partial Regex MyRegex();
 

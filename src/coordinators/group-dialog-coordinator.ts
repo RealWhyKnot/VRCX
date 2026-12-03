@@ -18,7 +18,7 @@ import { applyGroup, logError, type GroupRoleEntry } from "./group-coordinator";
 
 type GroupDialogInstanceJson = Omit<Json<Instance>, "world"> & { world: VrcxInstanceWorld };
 type GroupModerationInstanceJson = Omit<Json<GroupInstance>, "world"> & {
-  world: VrcxInstanceWorld;
+  world?: VrcxInstanceWorld;
   id?: string;
   worldId?: string;
   shortName?: string | null;
@@ -391,7 +391,7 @@ export function getGroupDialogGroup(groupId: string, existingRef?: VrcxGroup) {
           }
           for (const json of instances) {
             instanceStore.applyInstance(json);
-            const worldId = json.world.id ?? ("worldId" in json ? json.worldId : undefined);
+            const worldId = json.world?.id ?? ("worldId" in json ? json.worldId : undefined);
             if (worldId) {
               queryRequest
                 .fetch("world.dialog", {

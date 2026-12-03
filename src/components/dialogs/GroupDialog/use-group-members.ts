@@ -9,6 +9,7 @@ import type { GroupSearchSort } from "vrchat";
 import type { GroupMemberRecord } from "../../../coordinators/group-coordinator";
 import type { GroupDialogState } from "../../../stores/group-types";
 import { hasUserId, toGroupSearchSort } from "./group-moderation-utils";
+import { usePausableLoader } from "./use-pausable-loader";
 
 import * as workerTimers from "worker-timers";
 
@@ -35,10 +36,18 @@ type GroupMembersDeps = {
 export function useGroupMembers(groupDialog: Ref<GroupMembersSource>, { currentUser, applyGroupMember, handleGroupMember, t }: GroupMembersDeps) {
   const isGroupMembersDone = ref(false);
   const isGroupMembersLoading = ref(false);
-  const isLoadingAllGroupMembers = ref(false);
-  let isLoadAllStopped = false;
-  let loadAllRunId = 0;
-  let skipLoadAllDelay: (() => void) | null = null;
+  const {
+    isRunning: isLoadingAllGroupMembers,
+    loadAll: loadAllGroupMembers,
+    stop: stopLoadAllGroupMembers,
+    reset: resetLoadAllGroupMembers,
+  } = usePausableLoader({
+    isLoading: isGroupMembersLoading,
+    isDone: isGroupMembersDone,
+    isVisible: () => groupDialog.value.visible,
+    loadFirstPage: getGroupDialogGroupMembers,
+    loadNextPage: loadMoreGroupMembers,
+  });
 
   const loadMoreGroupMembersParams = ref<MemberQueryParams>({
     n: 100,
@@ -212,8 +221,7 @@ export function useGroupMembers(groupDialog: Ref<GroupMembersSource>, { currentU
 
   async function getGroupDialogGroupMembers() {
     const D = groupDialog.value;
-    cancelLoadAllGroupMembers();
-    isLoadAllStopped = false;
+    resetLoadAllGroupMembers();
     D.members = [];
     isGroupMembersDone.value = false;
     loadMoreGroupMembersParams.value = {
@@ -297,55 +305,6 @@ export function useGroupMembers(groupDialog: Ref<GroupMembersSource>, { currentU
         isGroupMembersDone.value = true;
         throw err;
       });
-  }
-
-  async function loadAllGroupMembers() {
-    if (isGroupMembersLoading.value) {
-      return;
-    }
-    if (!isLoadAllStopped || isGroupMembersDone.value) {
-      await getGroupDialogGroupMembers();
-    }
-    await loadRemainingGroupMembers();
-  }
-
-  async function loadRemainingGroupMembers() {
-    const runId = ++loadAllRunId;
-    isLoadAllStopped = false;
-    isLoadingAllGroupMembers.value = true;
-    try {
-      while (runId === loadAllRunId && groupDialog.value.visible && !isGroupMembersDone.value) {
-        isGroupMembersLoading.value = true;
-        await new Promise<void>((resolve) => {
-          skipLoadAllDelay = resolve;
-          workerTimers.setTimeout(resolve, 1000);
-        });
-        isGroupMembersLoading.value = false;
-        if (runId !== loadAllRunId) {
-          return;
-        }
-        await loadMoreGroupMembers();
-      }
-    } finally {
-      if (runId === loadAllRunId) {
-        isLoadingAllGroupMembers.value = false;
-      }
-    }
-  }
-
-  function cancelLoadAllGroupMembers() {
-    loadAllRunId++;
-    isLoadingAllGroupMembers.value = false;
-    skipLoadAllDelay?.();
-    skipLoadAllDelay = null;
-  }
-
-  function stopLoadAllGroupMembers() {
-    if (!isLoadingAllGroupMembers.value) {
-      return;
-    }
-    cancelLoadAllGroupMembers();
-    isLoadAllStopped = true;
   }
 
   async function setGroupMemberSortOrder(sortOrder: { name: string; value: string }) {

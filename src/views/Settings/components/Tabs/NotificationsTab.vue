@@ -4,17 +4,11 @@
       <template #description>
         <span :class="{ 'text-destructive': currentUser.status === 'busy' }">{{ t("view.settings.notifications.notifications.busy_warning") }}</span>
       </template>
-      <SettingsItem
-        :label="t('view.settings.notifications.notifications.notification_filter')"
-        :description="t('view.settings.notifications.notifications.notification_filter_description')"
-      >
+      <SettingsItem :label="t('view.settings.notifications.notifications.notification_filter')">
         <Button size="sm" variant="outline" @click="showNotyFeedFiltersDialog">{{ t("view.settings.notifications.notifications.notification_filter") }}</Button>
       </SettingsItem>
 
-      <SettingsItem
-        :label="t('view.settings.notifications.notifications.notification_alarm')"
-        :description="t('view.settings.notifications.notifications.notification_alarm_description')"
-      >
+      <SettingsItem :label="t('view.settings.notifications.notifications.notification_alarm')">
         <Button size="sm" variant="outline" @click="showAlarmFeedFiltersDialog">{{ t("view.settings.notifications.notifications.notification_alarm") }}</Button>
       </SettingsItem>
 

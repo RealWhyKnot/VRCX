@@ -198,9 +198,33 @@ partial class AppApi
     private static bool IsMp4(byte[] b) => HasBytes(b, 4, "ftyp"u8);
     private static bool IsWebm(byte[] b) => HasBytes(b, 0, WebmSignature);
 
-    private static byte[]? ReadValidatedFile(string path, long maxSize, Func<string, Func<byte[], bool>?> getValidator)
+    protected static bool IsNetworkPath(string path)
     {
         if (string.IsNullOrEmpty(path))
+        {
+            return false;
+        }
+
+        if (path.StartsWith(@"\\", StringComparison.Ordinal) || path.StartsWith("//", StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        try
+        {
+            path = Path.GetFullPath(path);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException or System.Security.SecurityException)
+        {
+            return true;
+        }
+
+        return path.StartsWith(@"\\", StringComparison.Ordinal) || path.StartsWith("//", StringComparison.Ordinal);
+    }
+
+    private static byte[]? ReadValidatedFile(string path, long maxSize, Func<string, Func<byte[], bool>?> getValidator)
+    {
+        if (string.IsNullOrEmpty(path) || IsNetworkPath(path))
         {
             return null;
         }

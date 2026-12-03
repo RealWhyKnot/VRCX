@@ -7,6 +7,7 @@ import { queryRequest } from "../../../api/query-request";
 import type { GroupSearchSort } from "vrchat";
 import type { GroupMemberRecord } from "../../../coordinators/group-coordinator";
 import { hasUserId, toGroupSearchSort } from "./group-moderation-utils";
+import { usePausableLoader } from "./use-pausable-loader";
 import type { GroupMemberModerationState } from "../../../stores/group-types";
 import type { GroupLogsParams } from "../../../api/group-request-roles-gallery";
 import type {
@@ -53,10 +54,18 @@ export function useGroupModerationData(deps: GroupModerationDataDeps) {
   const isGroupMembersLoading = ref(false);
   let logsLoadId = 0;
   const isGroupMembersDone = ref(false);
-  const isLoadingAllGroupMembers = ref(false);
-  let isLoadAllStopped = false;
-  let loadAllRunId = 0;
-  let skipLoadAllDelay: (() => void) | null = null;
+  const {
+    isRunning: isLoadingAllGroupMembers,
+    loadAll: loadAllGroupMembers,
+    stop: stopLoadAllGroupMembers,
+    reset: resetLoadAllGroupMembers,
+  } = usePausableLoader({
+    isLoading: isGroupMembersLoading,
+    isDone: isGroupMembersDone,
+    isVisible: () => groupMemberModeration.value.visible,
+    loadFirstPage: getGroupMembers,
+    loadNextPage: loadMoreGroupMembers,
+  });
   const memberFilter = ref<MemberFilter>({
     id: null,
     name: "dialog.group.members.filters.everyone",
@@ -76,8 +85,7 @@ export function useGroupModerationData(deps: GroupModerationDataDeps) {
   });
 
   async function getGroupMembers() {
-    cancelLoadAllGroupMembers();
-    isLoadAllStopped = false;
+    resetLoadAllGroupMembers();
     members.value = [];
     isGroupMembersDone.value = false;
     loadMoreGroupMembersParams.value = {
@@ -161,55 +169,6 @@ export function useGroupModerationData(deps: GroupModerationDataDeps) {
         isGroupMembersDone.value = true;
         throw err;
       });
-  }
-
-  async function loadAllGroupMembers(options: { restart?: boolean } = {}) {
-    if (isGroupMembersLoading.value) {
-      return;
-    }
-    if (options.restart || !isLoadAllStopped || isGroupMembersDone.value) {
-      await getGroupMembers();
-    }
-    await loadRemainingGroupMembers();
-  }
-
-  async function loadRemainingGroupMembers() {
-    const runId = ++loadAllRunId;
-    isLoadAllStopped = false;
-    isLoadingAllGroupMembers.value = true;
-    try {
-      while (runId === loadAllRunId && groupMemberModeration.value.visible && !isGroupMembersDone.value) {
-        isGroupMembersLoading.value = true;
-        await new Promise<void>((resolve) => {
-          skipLoadAllDelay = resolve;
-          workerTimers.setTimeout(resolve, 1000);
-        });
-        isGroupMembersLoading.value = false;
-        if (runId !== loadAllRunId) {
-          return;
-        }
-        await loadMoreGroupMembers();
-      }
-    } finally {
-      if (runId === loadAllRunId) {
-        isLoadingAllGroupMembers.value = false;
-      }
-    }
-  }
-
-  function cancelLoadAllGroupMembers() {
-    loadAllRunId++;
-    isLoadingAllGroupMembers.value = false;
-    skipLoadAllDelay?.();
-    skipLoadAllDelay = null;
-  }
-
-  function stopLoadAllGroupMembers() {
-    if (!isLoadingAllGroupMembers.value) {
-      return;
-    }
-    cancelLoadAllGroupMembers();
-    isLoadAllStopped = true;
   }
 
   async function setGroupMemberSortOrder(sortOrder: MemberSortOrder) {
@@ -509,8 +468,7 @@ export function useGroupModerationData(deps: GroupModerationDataDeps) {
     memberSearch.value = "";
     members.value = [];
     isGroupMembersDone.value = false;
-    cancelLoadAllGroupMembers();
-    isLoadAllStopped = false;
+    resetLoadAllGroupMembers();
   }
 
   return {

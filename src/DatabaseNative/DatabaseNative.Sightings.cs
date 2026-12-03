@@ -8,7 +8,7 @@ internal static partial class DatabaseNative
     private static void CheckSightingSearch(SQLiteDatabase db, DatabaseApi api)
     {
         Ensure(Number(db, "SELECT COUNT(*) FROM pragma_table_info('usrreview001_instance_sightings') WHERE name = 'source'") == 1, "Sightings are missing the source column");
-        Ensure(Number(db, "SELECT COUNT(*) FROM sqlite_schema WHERE name IN ('usrreview001_instance_sightings_created_idx', 'usrreview001_instance_sightings_world_created_idx', 'usrreview001_instance_sighting_people_name_idx', 'usrreview001_feed_gps_location_idx', 'gamelog_location_location_idx')") == 5,
+        Ensure(Number(db, "SELECT COUNT(*) FROM sqlite_schema WHERE name IN ('usrreview001_instance_sightings_created_idx', 'usrreview001_instance_sightings_world_created_idx', 'usrreview001_feed_gps_location_idx', 'gamelog_location_location_idx')") == 4,
             "The sighting search indexes were not created");
         SeedSightings(api);
         try

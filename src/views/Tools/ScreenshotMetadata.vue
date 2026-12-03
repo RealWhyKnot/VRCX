@@ -418,10 +418,10 @@ function deleteMetadata(path: string | undefined) {
     .catch(logError);
 }
 
-function uploadScreenshotToGallery() {
+async function uploadScreenshotToGallery() {
   const D = screenshotMetadataDialog;
   const filePath = D.metadata.filePath;
-  if (!filePath) {
+  if (!filePath || D.isUploading) {
     return;
   }
   if (Number(D.metadata.fileSizeBytes) > 10000000) {
@@ -429,25 +429,21 @@ function uploadScreenshotToGallery() {
     return;
   }
   D.isUploading = true;
-  void window.AppApi.GetScreenshotBase64(filePath)
-    .then((base64Body) => {
-      void vrcPlusImageRequest
-        .uploadGalleryImage(base64Body ?? "")
-        .then((args) => {
-          handleGalleryImageAdd(args);
-          toast.success(t("message.gallery.uploaded"));
-          return args;
-        })
-        .finally(() => {
-          D.isUploading = false;
-        })
-        .catch(logError);
-    })
-    .catch((err: unknown) => {
+  try {
+    const base64Body = await window.AppApi.GetScreenshotBase64(filePath);
+    if (!base64Body) {
       toast.error(t("message.gallery.failed"));
-      console.error(err);
-      D.isUploading = false;
-    });
+      return;
+    }
+    const args = await vrcPlusImageRequest.uploadGalleryImage(base64Body);
+    handleGalleryImageAdd(args);
+    toast.success(t("message.gallery.uploaded"));
+  } catch (err: unknown) {
+    toast.error(t("message.gallery.failed"));
+    console.error(err);
+  } finally {
+    D.isUploading = false;
+  }
 }
 
 function screenshotMetadataSearch() {

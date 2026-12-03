@@ -238,4 +238,21 @@ describe("getGroupDialogGroup", () => {
     expect(mocks.getGroupModerationInstances).not.toHaveBeenCalled();
     expect(mocks.instanceStore.applyGroupDialogInstances).toHaveBeenCalledWith([instance]);
   });
+
+  test("handles moderation instances without a nested world object", async () => {
+    const noWorldInstance = { location: "wrld_b:1~group(grp_a)", instanceId: "1", worldId: "wrld_b" };
+    mocks.getGroupModerationInstances.mockResolvedValue({ json: [noWorldInstance], params: { groupId: "grp_a" } });
+    mocks.fetchGroup.mockImplementation((type: unknown) => {
+      if (type === "world.dialog") {
+        return Promise.resolve({ ref: { id: "wrld_b", name: "World B" } });
+      }
+      return Promise.resolve({ json: { id: "grp_a", roles: [], myMember: { permissions: ["group-instance-manage"] } } });
+    });
+
+    await getGroupDialogGroup("grp_a");
+    await flushPromises();
+
+    expect(mocks.fetchGroup).toHaveBeenCalledWith("world.dialog", { worldId: "wrld_b" });
+    expect(mocks.instanceStore.applyInstance).toHaveBeenCalledWith(noWorldInstance);
+  });
 });

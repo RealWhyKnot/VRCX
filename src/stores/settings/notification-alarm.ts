@@ -3,6 +3,8 @@ import { toast } from "vue-sonner";
 import type { useI18n } from "vue-i18n";
 
 import { configRepository } from "../../services/config";
+import { createLatestRequestGuard } from "../../shared/utils/async-sequence";
+import { debounce } from "../../shared/utils/common";
 
 type ActiveAlarmChime = {
   ctx: AudioContext;
@@ -84,6 +86,10 @@ export function createNotificationAlarm(deps: {
   let notificationAlarmAudio: HTMLAudioElement | null = null;
   let activeAlarmChime: ActiveAlarmChime | null = null;
   const isNotificationAlarmPlaying = ref(false);
+  const playbackGuard = createLatestRequestGuard();
+  const persistNotificationAlarmVolume = debounce((value: number) => {
+    saveSetting(configRepository.setInt("VRCX_notificationAlarmVolume", value));
+  }, 300);
 
   async function browseNotificationAlarmSound() {
     const patterns = Array.from(audioMimeTypes.keys())
@@ -113,13 +119,15 @@ export function createNotificationAlarm(deps: {
     saveSetting(configRepository.remove("VRCX_notificationAlarmSound"));
   }
 
-  function startAlarmChime(volume: number) {
+  function startAlarmChime(volume: number, playbackId: number) {
     const chime = playAlarmChime(
       volume,
       () => {
         if (activeAlarmChime === chime) {
           activeAlarmChime = null;
-          isNotificationAlarmPlaying.value = false;
+          if (playbackGuard.isCurrent(playbackId)) {
+            isNotificationAlarmPlaying.value = false;
+          }
         }
       },
       logRejection
@@ -133,27 +141,41 @@ export function createNotificationAlarm(deps: {
 
   async function playNotificationAlarm() {
     stopNotificationAlarm();
+    const playbackId = playbackGuard.next();
     const path = notificationAlarmSound.value;
     if (path && !notificationAlarmAudio) {
       const audio = await loadAlarmAudio(path);
+      if (!playbackGuard.isCurrent(playbackId)) {
+        return;
+      }
       if (path === notificationAlarmSound.value) {
         notificationAlarmAudio = audio;
       }
     }
+    if (!playbackGuard.isCurrent(playbackId)) {
+      return;
+    }
     const volume = notificationAlarmVolume.value / 100;
     if (!path || !notificationAlarmAudio) {
-      startAlarmChime(volume);
+      startAlarmChime(volume, playbackId);
       return;
     }
     notificationAlarmAudio.volume = volume;
     notificationAlarmAudio.onended = () => {
-      isNotificationAlarmPlaying.value = false;
+      if (playbackGuard.isCurrent(playbackId)) {
+        isNotificationAlarmPlaying.value = false;
+      }
     };
     isNotificationAlarmPlaying.value = true;
-    notificationAlarmAudio.play().catch(() => startAlarmChime(volume));
+    notificationAlarmAudio.play().catch(() => {
+      if (playbackGuard.isCurrent(playbackId)) {
+        startAlarmChime(volume, playbackId);
+      }
+    });
   }
 
   function stopNotificationAlarm() {
+    playbackGuard.invalidate();
     if (activeAlarmChime) {
       activeAlarmChime.ctx.close().catch(logRejection("Closing alarm audio context failed:"));
       activeAlarmChime = null;
@@ -167,7 +189,7 @@ export function createNotificationAlarm(deps: {
 
   function setNotificationAlarmVolume(value: number) {
     notificationAlarmVolume.value = value;
-    saveSetting(configRepository.setInt("VRCX_notificationAlarmVolume", value));
+    persistNotificationAlarmVolume(value);
     const volume = value / 100;
     if (notificationAlarmAudio) {
       notificationAlarmAudio.volume = volume;

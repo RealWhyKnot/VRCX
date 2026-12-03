@@ -7,9 +7,11 @@
 
       <div class="flex items-center gap-2">
         <InputGroupSearch v-model="search" size="sm" class="flex-1" :placeholder="t('dialog.group_moderation.search_placeholder')" />
-        <Button size="sm" variant="outline" :disabled="isLoading" @click="loadCounts">
-          <RefreshCw class="size-4" :class="{ 'animate-spin': isLoading }" />
-        </Button>
+        <TooltipWrapper side="top" :content="t('common.actions.refresh')">
+          <Button size="sm" variant="outline" :aria-label="t('common.actions.refresh')" :disabled="isLoading" @click="loadCounts">
+            <RefreshCw class="size-4" :class="{ 'animate-spin': isLoading }" />
+          </Button>
+        </TooltipWrapper>
       </div>
 
       <div class="max-h-[60vh] overflow-y-auto">

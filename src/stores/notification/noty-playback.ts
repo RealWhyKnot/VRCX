@@ -21,13 +21,32 @@ type WristOverlaySettingsStore = ReturnType<typeof useWristOverlaySettingsStore>
 type OverlayDispatch = ReturnType<typeof createOverlayDispatch>;
 
 export type NotyPlaybackDeps = {
-  userStore: UserStore;
-  friendStore: FriendStore;
-  gameStore: GameStore;
-  locationStore: LocationStore;
-  notificationsSettingsStore: NotificationsSettingsStore;
-  wristOverlaySettingsStore: WristOverlaySettingsStore;
-  overlay: OverlayDispatch;
+  userStore: Pick<UserStore, "cachedUsers" | "cachedUserIdsByDisplayName"> & {
+    currentUser: Pick<UserStore["currentUser"], "status" | "displayName">;
+  };
+  friendStore: Pick<FriendStore, "friends" | "localFavoriteFriends">;
+  gameStore: Pick<GameStore, "isSteamVRRunning" | "isGameRunning" | "isGameNoVR" | "isHmdAfk">;
+  locationStore: Pick<LocationStore, "lastLocationDestinationTime"> & {
+    lastLocation: Pick<LocationStore["lastLocation"], "date">;
+  };
+  notificationsSettingsStore: Pick<
+    NotificationsSettingsStore,
+    | "notificationTTSNickName"
+    | "speak"
+    | "notificationTTS"
+    | "desktopToast"
+    | "afkDesktopToast"
+    | "overlayToast"
+    | "overlayNotifications"
+    | "xsNotifications"
+    | "ovrtHudNotifications"
+    | "ovrtWristNotifications"
+    | "imageNotifications"
+    | "sharedFeedFilters"
+    | "playNotificationAlarm"
+  >;
+  wristOverlaySettingsStore: Pick<WristOverlaySettingsStore, "hidePrivateFromFeed">;
+  overlay: Pick<OverlayDispatch, "notySaveImage" | "displayXSNotification" | "displayOvrtNotification" | "displayDesktopToast" | "displayOverlayNotification">;
 };
 
 const MESSAGE_KEYS = ["inviteMessage", "requestMessage", "responseMessage"];
@@ -42,7 +61,7 @@ function detailText(value: unknown): string | undefined {
   return undefined;
 }
 
-export function resolveNotyUserId(noty: NotyEntry, userStore: UserStore): string {
+export function resolveNotyUserId(noty: NotyEntry, userStore: Pick<UserStore, "cachedUsers" | "cachedUserIdsByDisplayName">): string {
   const id = getUserIdFromNotyBase(asNotificationRecord(noty));
   if (id) return id;
   if (noty.displayName) {
@@ -196,7 +215,7 @@ export function createNotyPlayback(deps: NotyPlaybackDeps) {
   }
 
   function playNotyAlarm(noty: NotyEntry) {
-    if (!watchState.isFriendsLoaded) {
+    if (!watchState.isFriendsLoaded && noty.type !== "group.queueReady") {
       return;
     }
     if (noty.created_at < new Date(Date.now() - 60000).toJSON()) {
