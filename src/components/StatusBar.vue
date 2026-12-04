@@ -1,13 +1,13 @@
 <template>
   <div
-    class="shrink-0 h-[22px] flex items-center bg-sidebar border-t border-border text-xs select-none overflow-hidden [font-family:var(--font-mono-cjk)]"
+    class="shrink-0 h-6 flex items-center bg-sidebar border-t border-border text-xs select-none overflow-hidden [font-family:var(--font-mono-cjk)]"
     @contextmenu.prevent
   >
     <ContextMenu>
       <ContextMenuTrigger as-child>
         <div class="flex items-center w-full h-full px-2">
           <div
-            class="flex items-center flex-1 min-w-0 overflow-hidden [&>*:first-child]:pl-0.5 [mask-image:linear-gradient(to_right,black_calc(100%_-_20px),transparent_100%)]"
+            class="flex items-center flex-1 h-full min-w-0 overflow-hidden [&>*:first-child]:pl-0.5 [mask-image:linear-gradient(to_right,black_calc(100%_-_20px),transparent_100%)]"
           >
             <TooltipWrapper
               v-if="!isLinux && visibility.proxy"
@@ -15,11 +15,11 @@
               side="top"
             >
               <div
-                class="flex items-center gap-1 px-2 h-[22px] whitespace-nowrap border-r border-border cursor-pointer hover:bg-accent"
+                class="flex items-center gap-1 px-2 h-full whitespace-nowrap border-r border-border cursor-pointer hover:bg-accent"
                 @click="handleProxyClick"
               >
                 <span class="inline-block size-2 rounded-full shrink-0" :class="vrcxStore.proxyServer ? 'bg-status-online' : 'bg-status-offline-alt'" />
-                <span class="text-foreground text-[11px]">{{ vrcxStore.proxyServer || t("status_bar.proxy") }}</span>
+                <span class="text-foreground text-xs">{{ vrcxStore.proxyServer || t("status_bar.proxy") }}</span>
               </div>
             </TooltipWrapper>
 
@@ -28,53 +28,53 @@
               :content="gameStore.isSteamVRRunning ? t('status_bar.steamvr_running') : t('status_bar.steamvr_stopped')"
               side="top"
             >
-              <div class="flex items-center gap-1 px-2 h-[22px] whitespace-nowrap border-r border-border">
+              <div class="flex items-center gap-1 px-2 h-full whitespace-nowrap border-r border-border">
                 <span class="inline-block size-2 rounded-full shrink-0" :class="gameStore.isSteamVRRunning ? 'bg-status-online' : 'bg-status-offline-alt'" />
-                <span class="text-foreground text-[11px]">{{ t("status_bar.steamvr") }}</span>
+                <span class="text-foreground text-xs">{{ t("status_bar.steamvr") }}</span>
               </div>
             </TooltipWrapper>
 
             <HoverCard v-if="!isMacOS && visibility.vrchat" v-model:open="gameHoverOpen" :open-delay="50" :close-delay="50">
               <HoverCardTrigger as-child>
-                <div class="flex items-center gap-1 px-2 h-[22px] whitespace-nowrap border-r border-border">
+                <div class="flex items-center gap-1 px-2 h-full whitespace-nowrap border-r border-border">
                   <span class="inline-block size-2 rounded-full shrink-0" :class="gameStore.isGameRunning ? 'bg-status-online' : 'bg-status-offline-alt'" />
-                  <span class="text-foreground text-[11px]">{{ t("status_bar.game") }}</span>
-                  <span v-if="gameStore.isGameRunning" class="text-[10px] text-foreground">{{ gameSessionText }}</span>
+                  <span class="text-foreground text-xs">{{ t("status_bar.game") }}</span>
+                  <span v-if="gameStore.isGameRunning" class="text-xs tabular-nums text-foreground">{{ gameSessionText }}</span>
                 </div>
               </HoverCardTrigger>
               <HoverCardContent
                 v-if="gameStore.isGameRunning && userStore.currentUser.$online_for"
-                class="w-auto min-w-[160px] px-3 py-2"
+                class="w-auto min-w-40 px-3 py-2"
                 side="top"
                 align="start"
                 :side-offset="4"
               >
                 <div class="flex flex-col gap-1">
                   <div class="flex items-center justify-between gap-3">
-                    <span class="text-[11px] text-muted-foreground">{{ t("status_bar.game_started_at") }}</span>
-                    <span class="text-[11px] text-foreground">{{ gameStartedAtText }}</span>
+                    <span class="text-xs text-muted-foreground">{{ t("status_bar.game_started_at") }}</span>
+                    <span class="text-xs tabular-nums text-foreground">{{ gameStartedAtText }}</span>
                   </div>
                   <div class="flex items-center justify-between gap-3">
-                    <span class="text-[11px] text-muted-foreground">{{ t("status_bar.game_session_duration") }}</span>
-                    <span class="text-[11px] text-foreground">{{ gameSessionDetailText }}</span>
+                    <span class="text-xs text-muted-foreground">{{ t("status_bar.game_session_duration") }}</span>
+                    <span class="text-xs tabular-nums text-foreground">{{ gameSessionDetailText }}</span>
                   </div>
                 </div>
               </HoverCardContent>
               <HoverCardContent
                 v-else-if="!gameStore.isGameRunning && gameStore.lastSessionDurationMs > 0"
-                class="w-auto min-w-[160px] px-3 py-2"
+                class="w-auto min-w-40 px-3 py-2"
                 side="top"
                 align="start"
                 :side-offset="4"
               >
                 <div class="flex flex-col gap-1">
                   <div class="flex items-center justify-between gap-3">
-                    <span class="text-[11px] text-muted-foreground">{{ t("status_bar.game_last_session") }}</span>
-                    <span class="text-[11px] text-foreground">{{ lastSessionText }}</span>
+                    <span class="text-xs text-muted-foreground">{{ t("status_bar.game_last_session") }}</span>
+                    <span class="text-xs tabular-nums text-foreground">{{ lastSessionText }}</span>
                   </div>
                   <div class="flex items-center justify-between gap-3">
-                    <span class="text-[11px] text-muted-foreground">{{ t("status_bar.game_last_offline") }}</span>
-                    <span class="text-[11px] text-foreground">{{ lastOfflineTimeText }}</span>
+                    <span class="text-xs text-muted-foreground">{{ t("status_bar.game_last_offline") }}</span>
+                    <span class="text-xs tabular-nums text-foreground">{{ lastOfflineTimeText }}</span>
                   </div>
                 </div>
               </HoverCardContent>
@@ -84,80 +84,79 @@
               <HoverCardTrigger as-child>
                 <TooltipWrapper v-if="!vrcStatusStore.hasIssue" :content="t(hasVrcApiTrouble ? 'status_bar.api_trouble' : 'status_bar.servers_ok')" side="top">
                   <div
-                    class="flex items-center gap-1 px-2 h-[22px] whitespace-nowrap border-r border-border cursor-pointer hover:bg-accent"
+                    class="flex items-center gap-1 px-2 h-full whitespace-nowrap border-r border-border cursor-pointer hover:bg-accent"
                     @click="vrcStatusStore.openStatusPage()"
                   >
                     <span class="inline-block size-2 rounded-full shrink-0" :class="hasVrcApiTrouble ? 'bg-status-askme' : 'bg-status-online'" />
-                    <span class="text-foreground text-[11px]">{{ t("status_bar.servers") }}</span>
+                    <span class="text-foreground text-xs">{{ t("status_bar.servers") }}</span>
                   </div>
                 </TooltipWrapper>
                 <div
                   v-else
-                  class="flex items-center gap-1 px-2 h-[22px] whitespace-nowrap border-r border-border cursor-pointer hover:bg-accent"
+                  class="flex items-center gap-1 px-2 h-full whitespace-nowrap border-r border-border cursor-pointer hover:bg-accent"
                   @click="vrcStatusStore.openStatusPage()"
                 >
                   <span class="inline-block size-2 rounded-full shrink-0" :class="vrcStatusStore.isMajor ? 'bg-destructive' : 'bg-status-askme'" />
-                  <span class="text-foreground text-[11px]">{{ t("status_bar.servers") }}</span>
+                  <span class="text-foreground text-xs">{{ t("status_bar.servers") }}</span>
                 </div>
               </HoverCardTrigger>
-              <HoverCardContent v-if="vrcStatusStore.hasIssue" class="w-[280px] px-3 py-2.5" side="top" align="start" :side-offset="4">
+              <HoverCardContent v-if="vrcStatusStore.hasIssue" class="w-72 px-3 py-2.5" side="top" align="start" :side-offset="4">
                 <div class="flex items-center gap-1.5 mb-1.5">
                   <span class="inline-block size-2 rounded-full shrink-0" :class="vrcStatusStore.isMajor ? 'bg-destructive' : 'bg-status-askme'" />
                   <span class="font-semibold text-xs text-foreground">{{ t("status_bar.servers_issue") }}</span>
                 </div>
-                <p class="text-[11px] text-muted-foreground m-0 leading-[1.4]">
+                <p class="text-xs text-muted-foreground m-0 leading-snug">
                   {{ vrcStatusStore.statusText }}
                 </p>
-                <p v-if="hasVrcApiTrouble" class="mt-1 text-[11px] text-muted-foreground">{{ t("status_bar.api_trouble") }}</p>
+                <p v-if="hasVrcApiTrouble" class="mt-1 text-xs text-muted-foreground">{{ t("status_bar.api_trouble") }}</p>
               </HoverCardContent>
             </HoverCard>
 
             <TooltipWrapper v-if="visibility.ws" :content="wsTooltip" side="top">
-              <div class="flex items-center gap-1 px-2 h-[22px] whitespace-nowrap border-r border-border">
+              <div class="flex items-center gap-1 px-2 h-full whitespace-nowrap border-r border-border">
                 <span class="inline-block size-2 rounded-full shrink-0" :class="wsState.connected ? 'bg-status-online' : 'bg-status-offline-alt'" />
-                <span class="text-foreground text-[11px]">WebSocket</span>
+                <span class="text-foreground text-xs">WebSocket</span>
                 <canvas ref="wsCanvasRef" class="shrink-0 rounded-sm" />
-                <span class="text-[10px] text-foreground">{{ t("status_bar.ws_avg_per_minute", { count: msgsPerMinuteAvg }) }}</span>
+                <span class="text-xs tabular-nums text-foreground">{{ t("status_bar.ws_avg_per_minute", { count: msgsPerMinuteAvg }) }}</span>
               </div>
             </TooltipWrapper>
 
             <div
               v-if="visibility.nowPlaying && nowPlaying.url"
-              class="flex items-center gap-1 px-2 h-[22px] whitespace-nowrap border-r border-border min-w-0 max-w-[400px]"
+              class="flex items-center gap-1 px-2 h-full whitespace-nowrap border-r border-border min-w-0 max-w-sm"
             >
-              <i v-if="!isYouTubeNowPlaying" class="ri-play-fill text-[10px] shrink-0" />
-              <i v-if="isYouTubeNowPlaying" class="ri-youtube-fill text-[#FF0000] shrink-0 text-[12px]" />
+              <i v-if="!isYouTubeNowPlaying" class="ri-play-fill text-xs shrink-0" />
+              <i v-if="isYouTubeNowPlaying" class="ri-youtube-fill text-(--brand-youtube) shrink-0 text-xs" />
               <TooltipWrapper side="top" content-class="p-2">
                 <template #content>
-                  <div class="flex flex-col gap-1.5 max-w-[320px]">
-                    <img v-if="nowPlaying.thumbnailUrl" :src="nowPlaying.thumbnailUrl" class="w-full max-h-[180px] object-contain rounded" loading="lazy" />
+                  <div class="flex flex-col gap-1.5 max-w-xs">
+                    <img v-if="nowPlaying.thumbnailUrl" :src="nowPlaying.thumbnailUrl" class="w-full max-h-44 object-contain rounded" loading="lazy" />
                     <span v-if="nowPlaying.name" class="whitespace-pre-wrap">{{ nowPlaying.name }}</span>
                     <span v-if="!nowPlaying.urlHidden" class="break-all text-muted-foreground">{{ nowPlaying.url }}</span>
                   </div>
                 </template>
-                <span class="text-[11px] text-foreground truncate cursor-pointer" @click="handleNowPlayingClick">{{ nowPlaying.name || nowPlaying.url }}</span>
+                <span class="text-xs text-foreground truncate cursor-pointer" @click="handleNowPlayingClick">{{ nowPlaying.name || nowPlaying.url }}</span>
               </TooltipWrapper>
               <template v-if="nowPlaying.playing">
-                <div class="shrink-0 h-[4px] rounded-full bg-muted overflow-hidden ml-1 w-[40px]" :title="`${nowPlayingElapsedText} / ${nowPlayingLengthText}`">
-                  <div
-                    class="h-full w-(--now-playing-progress) rounded-full bg-foreground/60 transition-[width] duration-1000 ease-linear"
-                    :style="{ '--now-playing-progress': `${nowPlaying.percentage}%` }"
-                  />
-                </div>
-                <span class="text-[10px] tabular-nums shrink-0"> {{ nowPlayingElapsedText }} / {{ nowPlayingLengthText }} </span>
+                <Progress
+                  :model-value="nowPlaying.percentage"
+                  class="ml-1 h-1 w-10 shrink-0 bg-muted [&>[data-slot=progress-indicator]]:bg-foreground/60 [&>[data-slot=progress-indicator]]:duration-1000 [&>[data-slot=progress-indicator]]:ease-linear"
+                  :title="`${nowPlayingElapsedText} / ${nowPlayingLengthText}`"
+                />
+                <span class="text-xs tabular-nums shrink-0"> {{ nowPlayingElapsedText }} / {{ nowPlayingLengthText }} </span>
               </template>
             </div>
           </div>
 
-          <div class="flex items-center shrink-0 ml-auto [&>*:last-child]:border-r-0 [&>*:last-child]:pr-0.5">
+          <div class="flex items-center h-full shrink-0 ml-auto [&>*:last-child]:border-r-0 [&>*:last-child]:pr-0.5">
             <template v-if="visibility.clocks">
               <Popover v-for="(clock, idx) in visibleClocks" :key="idx" v-model:open="clockPopoverOpen[idx]">
                 <PopoverTrigger as-child>
-                  <div class="flex items-center gap-1 px-2 h-[22px] whitespace-nowrap border-r border-border cursor-pointer hover:bg-accent">
-                    <span class="text-[10px] text-foreground">{{ formatClock(clock) }}</span>
+                  <div class="flex items-center gap-1 px-2 h-full whitespace-nowrap border-r border-border cursor-pointer hover:bg-accent">
+                    <span class="text-xs tabular-nums text-foreground">{{ formatClock(clock) }}</span>
                   </div>
                 </PopoverTrigger>
-                <PopoverContent class="w-[280px]" side="top" align="center">
+                <PopoverContent class="w-72" side="top" align="center">
                   <div class="flex flex-col gap-2 p-1">
                     <label class="text-xs font-medium">{{ t("status_bar.timezone") }}</label>
                     <Select :model-value="String(clock.offset)" @update:model-value="(offset) => updateClockTimezone(idx, offset)">
@@ -180,31 +179,28 @@
             </template>
 
             <TooltipWrapper v-if="visibility.zoom" :content="t('status_bar.zoom_tooltip')" side="top" :disabled="zoomEditing">
-              <div
-                class="flex items-center gap-1 px-2 h-[22px] whitespace-nowrap border-r border-border cursor-pointer hover:bg-accent"
-                @click="toggleZoomEdit"
-              >
+              <div class="flex items-center gap-1 px-2 h-full whitespace-nowrap border-r border-border cursor-pointer hover:bg-accent" @click="toggleZoomEdit">
                 <template v-if="zoomEditing">
-                  <span class="text-[10px] text-foreground">{{ t("status_bar.zoom") }}</span>
+                  <span class="text-xs text-foreground">{{ t("status_bar.zoom") }}</span>
                   <NumberField v-model="zoomLevel" :step="1" :format-options="{ maximumFractionDigits: 0 }" class="w-20" @click.stop>
                     <NumberFieldContent>
                       <NumberFieldDecrement />
-                      <NumberFieldInput ref="zoomInputRef" class="h-[18px] text-[11px] px-0.5 text-center" @blur="setZoomLevel" />
+                      <NumberFieldInput ref="zoomInputRef" class="h-5 text-xs px-0.5 text-center tabular-nums" @blur="setZoomLevel" />
                       <NumberFieldIncrement />
                     </NumberFieldContent>
                   </NumberField>
                 </template>
                 <template v-else>
-                  <span class="text-[10px] text-foreground">{{ t("status_bar.zoom") }}</span>
-                  <span class="text-[10px] text-foreground">{{ zoomLevel }}%</span>
+                  <span class="text-xs text-foreground">{{ t("status_bar.zoom") }}</span>
+                  <span class="text-xs tabular-nums text-foreground">{{ zoomLevel }}%</span>
                 </template>
               </div>
             </TooltipWrapper>
 
             <TooltipWrapper v-if="visibility.uptime" :content="t('status_bar.app_uptime')" side="top">
-              <div class="flex items-center gap-1 px-2 h-[22px] whitespace-nowrap border-r border-border">
-                <span class="text-[10px] text-foreground">{{ t("status_bar.app_uptime_short") }}</span>
-                <span class="text-[10px] text-foreground">{{ appUptimeText }}</span>
+              <div class="flex items-center gap-1 px-2 h-full whitespace-nowrap border-r border-border">
+                <span class="text-xs text-foreground">{{ t("status_bar.app_uptime_short") }}</span>
+                <span class="text-xs tabular-nums text-foreground">{{ appUptimeText }}</span>
               </div>
             </TooltipWrapper>
           </div>
@@ -294,6 +290,7 @@ import { formatSeconds, timeToText } from "@/shared/utils/base/format";
 import Popover from "@/components/ui/popover/Popover.vue";
 import PopoverContent from "@/components/ui/popover/PopoverContent.vue";
 import PopoverTrigger from "@/components/ui/popover/PopoverTrigger.vue";
+import Progress from "@/components/ui/progress/Progress.vue";
 import { useIntervalFn, useNow } from "@vueuse/core";
 import TooltipWrapper from "@/components/ui/tooltip/TooltipWrapper.vue";
 import { useI18n } from "vue-i18n";

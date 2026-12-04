@@ -24,8 +24,17 @@ import type { Json } from "@/types/vrcx";
 import type { CalendarEvent } from "vrchat";
 
 const props = defineProps<{ groupId: string }>();
+const emit = defineEmits<{ change: [eventId: string | null] }>();
 const { t } = useI18n();
 const event = shallowRef<Json<CalendarEvent> | null>(null);
+
+watch(
+  () => event.value?.id ?? null,
+  (eventId) => {
+    emit("change", eventId);
+  },
+  { immediate: true }
+);
 
 watch(
   () => props.groupId,

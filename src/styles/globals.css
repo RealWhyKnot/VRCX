@@ -85,6 +85,11 @@
   --visibility-public: #22c55e;
   --visibility-friends: #0ea5e9;
   --visibility-private: #ef4444;
+  --brand-blue: oklch(62.3% 0.214 259.8deg);
+  --brand-discord: oklch(64.5% 0.135 270.6deg);
+  --brand-youtube: oklch(62.8% 0.258 29.2deg);
+  --status-friend: oklch(72.3% 0.219 149.6deg);
+  --sparkline-fallback: oklch(86.4% 0.012 264.5deg);
   --dark-background: oklch(20.5% 0 0deg);
   --dark-foreground: oklch(98.5% 0 0deg);
   --dark-card: oklch(20.5% 0 0deg);
@@ -117,6 +122,11 @@
   --dark-sidebar-accent-foreground: oklch(98.5% 0 0deg);
   --dark-sidebar-border: oklch(100% 0 0deg / 10%);
   --dark-sidebar-ring: oklch(55.6% 0 0deg);
+  --dark-brand-blue: oklch(62.3% 0.214 259.8deg);
+  --dark-brand-discord: oklch(64.5% 0.135 270.6deg);
+  --dark-brand-youtube: oklch(62.8% 0.258 29.2deg);
+  --dark-status-friend: oklch(72.3% 0.219 149.6deg);
+  --dark-sparkline-fallback: oklch(86.4% 0.012 264.5deg);
 }
 
 .dark {
@@ -153,6 +163,11 @@
   --sidebar-accent-foreground: var(--dark-sidebar-accent-foreground);
   --sidebar-border: var(--dark-sidebar-border);
   --sidebar-ring: var(--dark-sidebar-ring);
+  --brand-blue: var(--dark-brand-blue);
+  --brand-discord: var(--dark-brand-discord);
+  --brand-youtube: var(--dark-brand-youtube);
+  --status-friend: var(--dark-status-friend);
+  --sparkline-fallback: var(--dark-sparkline-fallback);
 }
 
 @theme {
@@ -211,6 +226,11 @@
   --color-visibility-public: var(--visibility-public);
   --color-visibility-friends: var(--visibility-friends);
   --color-visibility-private: var(--visibility-private);
+  --color-brand-blue: var(--brand-blue);
+  --color-brand-discord: var(--brand-discord);
+  --color-brand-youtube: var(--brand-youtube);
+  --color-status-friend: var(--status-friend);
+  --color-sparkline-fallback: var(--sparkline-fallback);
 }
 
 html {

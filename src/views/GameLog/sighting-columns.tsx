@@ -1,6 +1,8 @@
-import { ListFilter } from "lucide-vue-next";
+import { Info, ListFilter, UserCheck } from "lucide-vue-next";
 
 import Location from "../../components/Location.vue";
+import Button from "../../components/ui/button/Button.vue";
+import TooltipWrapper from "../../components/ui/tooltip/TooltipWrapper.vue";
 import { i18n } from "../../plugins/i18n";
 import type { SightingRow } from "../../shared/utils/instance-sightings";
 import type { VrcxColumn } from "../FriendList/vrcx-column";
@@ -11,11 +13,17 @@ const { t } = i18n.global;
 
 const MAX_NAMES_SHOWN = 6;
 
+type CreatorFilterTarget = {
+  id: string;
+  name: string;
+};
+
 type SightingColumnsOptions = {
   onOpenUser: (userId: string) => void;
   onOpenGroup: (groupId: string) => void;
   onLookUp: (displayName: string) => void;
-  onFilterCreator: (creator: string) => void;
+  onFilterCreator: (creator: CreatorFilterTarget) => void;
+  onOpenInfo: (location: string) => void;
 };
 
 function creatorLabel(row: SightingRow, { onOpenUser, onOpenGroup }: SightingColumnsOptions) {
@@ -34,8 +42,7 @@ function creatorLabel(row: SightingRow, { onOpenUser, onOpenGroup }: SightingCol
 }
 
 function creatorCell(row: SightingRow, options: SightingColumnsOptions) {
-  const filterValue = row.creatorId || row.creatorName;
-  if (!filterValue) {
+  if (!row.creatorId && !row.creatorName) {
     return null;
   }
   const label = t("view.tools.instance_log.filter_creator");
@@ -48,7 +55,7 @@ function creatorCell(row: SightingRow, options: SightingColumnsOptions) {
         title={label}
         aria-label={label}
         data-testid="sighting-filter-creator"
-        onClick={() => options.onFilterCreator(filterValue)}
+        onClick={() => options.onFilterCreator({ id: row.creatorId, name: row.creatorName })}
       >
         <ListFilter class="size-3.5" />
       </button>
@@ -57,21 +64,22 @@ function creatorCell(row: SightingRow, options: SightingColumnsOptions) {
 }
 
 function createSightingColumns(options: SightingColumnsOptions): VrcxColumn<SightingRow>[] {
-  const { onLookUp, onOpenUser } = options;
+  const { onLookUp, onOpenUser, onOpenInfo } = options;
   return [
     spacer<SightingRow>(),
     {
       accessorKey: "at",
-      size: 120,
+      size: 98,
+      minSize: 92,
       meta: { label: () => t("view.tools.people_patterns.when") },
       header: ({ column }) => sortButton(column, t("view.tools.people_patterns.when")),
       cell: ({ row }) => dateCell(row.original.at, ""),
     },
     {
       accessorKey: "worldName",
-      size: 170,
-      minSize: 120,
-      meta: { label: () => t("view.tools.people_patterns.world") },
+      size: 122,
+      minSize: 96,
+      meta: { stretch: true, label: () => t("view.tools.people_patterns.world") },
       header: ({ column }) => sortButton(column, t("view.tools.people_patterns.world")),
       cell: ({ row }) => (
         <div class="w-full min-w-0 truncate pl-2" data-testid="sighting-world">
@@ -81,8 +89,8 @@ function createSightingColumns(options: SightingColumnsOptions): VrcxColumn<Sigh
     },
     {
       accessorKey: "creatorName",
-      size: 140,
-      minSize: 100,
+      size: 120,
+      minSize: 112,
       meta: { label: () => t("view.tools.people_patterns.created_by") },
       header: ({ column }) => sortButton(column, t("view.tools.people_patterns.created_by")),
       cell: ({ row }) => (
@@ -93,7 +101,8 @@ function createSightingColumns(options: SightingColumnsOptions): VrcxColumn<Sigh
     },
     {
       accessorKey: "userCount",
-      size: 100,
+      size: 88,
+      minSize: 76,
       meta: { label: () => t("view.tools.people_patterns.in_instance") },
       header: ({ column }) => sortButton(column, t("view.tools.people_patterns.in_instance")),
       cell: ({ row }) => (
@@ -102,8 +111,8 @@ function createSightingColumns(options: SightingColumnsOptions): VrcxColumn<Sigh
     },
     {
       accessorKey: "source",
-      size: 120,
-      minSize: 120,
+      size: 118,
+      minSize: 114,
       meta: { label: () => t("view.tools.instance_log.source") },
       header: ({ column }) => sortButton(column, t("view.tools.instance_log.source")),
       cell: ({ row }) =>
@@ -115,8 +124,8 @@ function createSightingColumns(options: SightingColumnsOptions): VrcxColumn<Sigh
     },
     {
       accessorKey: "peopleCount",
-      size: 190,
-      minSize: 120,
+      size: 122,
+      minSize: 96,
       meta: { stretch: true, label: () => t("view.tools.people_patterns.people") },
       header: ({ column }) => sortButton(column, t("view.tools.people_patterns.people")),
       cell: ({ row }) => {
@@ -128,9 +137,11 @@ function createSightingColumns(options: SightingColumnsOptions): VrcxColumn<Sigh
               <span key={person.userId || person.displayName} class="flex max-w-40 min-w-0 items-center gap-1">
                 {person.userId ? personButton(person.userId, person.displayName, onOpenUser) : personButton(person.displayName, person.displayName, onLookUp)}
                 {person.isFriend ? (
-                  <span class="shrink-0" data-testid="sighting-friend">
-                    💚
-                  </span>
+                  <TooltipWrapper content={t("view.tools.people_patterns.friend")}>
+                    <span class="inline-flex shrink-0 items-center" data-testid="sighting-friend">
+                      <UserCheck class="size-3.5 shrink-0 text-(--status-friend)" />
+                    </span>
+                  </TooltipWrapper>
                 ) : null}
               </span>
             ))}
@@ -147,7 +158,32 @@ function createSightingColumns(options: SightingColumnsOptions): VrcxColumn<Sigh
         );
       },
     },
+    {
+      id: "action",
+      size: 40,
+      minSize: 40,
+      maxSize: 48,
+      enableSorting: false,
+      meta: { label: () => t("table.gameLog.action") },
+      header: () => null,
+      cell: ({ row }) =>
+        row.original.location ? (
+          <TooltipWrapper side="left" content={t("dialog.previous_instances.info")}>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              class="rounded-full"
+              aria-label={t("dialog.previous_instances.info")}
+              data-testid="sighting-info"
+              onClick={() => onOpenInfo(row.original.location)}
+            >
+              <Info />
+            </Button>
+          </TooltipWrapper>
+        ) : null,
+    },
   ];
 }
 
 export { createSightingColumns };
+export type { CreatorFilterTarget };

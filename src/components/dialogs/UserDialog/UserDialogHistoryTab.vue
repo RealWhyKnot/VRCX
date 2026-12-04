@@ -15,8 +15,14 @@
       <ToggleGroupItem v-if="isFriend" value="platform">{{ t("dialog.avatar.info.platform") }}</ToggleGroupItem>
     </ToggleGroup>
     <div v-show="kind === 'charts'" class="min-h-0 flex-1"><slot /></div>
-    <UserDialogInstancesTab v-if="kind === 'instances'" :user-id="userId" :is-active="isActive" />
-    <RetainedHistoryTable v-else-if="isActive && userId && kind !== 'charts'" :kind="kind" :user-id="userId" />
+    <UserDialogInstancesTab v-if="kind === 'instances'" class="rounded-xl bg-(--profile-card) p-2" :user-id="userId" :is-active="isActive" />
+    <RetainedHistoryTable
+      v-else-if="isActive && userId && kind !== 'charts'"
+      :key="kind"
+      class="rounded-xl bg-(--profile-card) p-2"
+      :kind="kind"
+      :user-id="userId"
+    />
   </div>
 </template>
 

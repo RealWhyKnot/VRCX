@@ -14,9 +14,19 @@
             </SelectItem>
           </SelectContent>
         </Select>
-        <Button size="sm" variant="outline" class="ml-auto" :disabled="state.status === 'loading'" data-testid="earnings-refresh" @click="reload">
-          <RefreshCw class="size-4" :class="{ 'animate-spin': state.status === 'loading' }" />
-        </Button>
+        <TooltipWrapper side="top" :content="t('common.actions.refresh')">
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            class="ml-auto rounded-full"
+            :aria-label="t('common.actions.refresh')"
+            :disabled="state.status === 'loading'"
+            data-testid="earnings-refresh"
+            @click="reload"
+          >
+            <RefreshCw class="size-4" :class="{ 'animate-spin': state.status === 'loading' }" />
+          </Button>
+        </TooltipWrapper>
       </div>
 
       <div v-if="state.status === 'ready'" class="grid grid-cols-2 gap-3" data-testid="earnings-totals">
@@ -51,6 +61,7 @@ import SelectItem from "@/components/ui/select/SelectItem.vue";
 import SelectTrigger from "@/components/ui/select/SelectTrigger.vue";
 import SelectValue from "@/components/ui/select/SelectValue.vue";
 import Spinner from "@/components/ui/spinner/Spinner.vue";
+import TooltipWrapper from "@/components/ui/tooltip/TooltipWrapper.vue";
 import { logError } from "@/stores/vrcx-messages";
 import { EARNINGS_RANGES, useCreatorEarnings, type EarningsTotals } from "../composables/use-creator-earnings";
 

@@ -1,11 +1,10 @@
 <template>
   <div class="flex h-full min-h-0 min-w-0 flex-col gap-2">
-    <div class="flex shrink-0 flex-wrap items-center justify-between gap-2">
+    <div class="flex shrink-0 flex-wrap items-center gap-2">
       <ToggleGroup type="single" variant="outline" size="sm" :model-value="scope" @update:model-value="selectScope">
         <ToggleGroupItem value="live">{{ t("dialog.group_calendar.live") }}</ToggleGroupItem>
         <ToggleGroupItem value="upcoming">{{ t("dialog.group_calendar.upcoming") }}</ToggleGroupItem>
       </ToggleGroup>
-      <slot />
     </div>
     <div class="min-h-0 flex-1 overflow-y-auto" :aria-busy="isLoading">
       <Spinner v-if="isLoading" class="mx-auto mt-4" />
@@ -74,7 +73,7 @@ async function loadPage(index: number) {
   try {
     const response = await groupCalendarRequest.discoverGroupCalendars(scope.value, cursor);
     if (requestGeneration !== generation) return;
-    events.value = response.results.slice(0, 12);
+    events.value = Array.isArray(response.results) ? response.results.slice(0, 12) : [];
     nextCursor.value = response.nextCursor !== cursor && !cursorHistory.slice(0, index).includes(response.nextCursor) ? response.nextCursor : undefined;
     cursorHistory[index + 1] = nextCursor.value;
   } catch (error) {

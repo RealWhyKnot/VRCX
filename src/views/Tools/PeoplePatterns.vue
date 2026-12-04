@@ -1,78 +1,12 @@
 <template>
   <div class="x-container x-container-auto-height">
     <DataTableLayout
-      v-if="view === 'repeat'"
-      :table="repeatTable.table"
+      :table="activeTable.table"
       :loading="isLoading"
       auto-height
       :page-sizes="pageSizes"
-      :total-items="repeatRows.length"
-      :on-page-size-change="(size) => resizeTable(repeatTable, size)"
-    >
-      <template #toolbar>
-        <PeoplePatternsToolbar v-model:view="view" v-model:search="searchText" :is-loading="isLoading" @refresh="reload" />
-      </template>
-    </DataTableLayout>
-    <DataTableLayout
-      v-else-if="view === 'gatherings'"
-      :table="gatheringTable.table"
-      :loading="isLoading"
-      auto-height
-      :page-sizes="pageSizes"
-      :total-items="gatheringRows.length"
-      :on-page-size-change="(size) => resizeTable(gatheringTable, size)"
-    >
-      <template #toolbar>
-        <PeoplePatternsToolbar v-model:view="view" v-model:search="searchText" :is-loading="isLoading" @refresh="reload" />
-      </template>
-    </DataTableLayout>
-    <DataTableLayout
-      v-else-if="view === 'votekicks'"
-      :table="voteKickTable.table"
-      :loading="isLoading"
-      auto-height
-      :page-sizes="pageSizes"
-      :total-items="voteKickRows.length"
-      :on-page-size-change="(size) => resizeTable(voteKickTable, size)"
-    >
-      <template #toolbar>
-        <PeoplePatternsToolbar v-model:view="view" v-model:search="searchText" :is-loading="isLoading" @refresh="reload" />
-      </template>
-    </DataTableLayout>
-    <DataTableLayout
-      v-else-if="view === 'hosts'"
-      :table="hostTable.table"
-      :loading="isLoading"
-      auto-height
-      :page-sizes="pageSizes"
-      :total-items="hostRows.length"
-      :on-page-size-change="(size) => resizeTable(hostTable, size)"
-    >
-      <template #toolbar>
-        <PeoplePatternsToolbar v-model:view="view" v-model:search="searchText" :is-loading="isLoading" @refresh="reload" />
-      </template>
-    </DataTableLayout>
-    <DataTableLayout
-      v-else-if="view === 'spotted'"
-      :table="spottedTable.table"
-      :loading="isLoading"
-      auto-height
-      :page-sizes="pageSizes"
-      :total-items="spottedRows.length"
-      :on-page-size-change="(size) => resizeTable(spottedTable, size)"
-    >
-      <template #toolbar>
-        <PeoplePatternsToolbar v-model:view="view" v-model:search="searchText" :is-loading="isLoading" @refresh="reload" />
-      </template>
-    </DataTableLayout>
-    <DataTableLayout
-      v-else
-      :table="overlapTable.table"
-      :loading="isLoading"
-      auto-height
-      :page-sizes="pageSizes"
-      :total-items="overlapRows.length"
-      :on-page-size-change="(size) => resizeTable(overlapTable, size)"
+      :total-items="activeTotal"
+      :on-page-size-change="(size) => resizeTable(activeTable, size)"
     >
       <template #toolbar>
         <PeoplePatternsToolbar v-model:view="view" v-model:search="searchText" :is-loading="isLoading" @refresh="reload" />
@@ -90,6 +24,7 @@ import DataTableLayout from "@/components/ui/data-table/DataTableLayout.vue";
 import { showGroupDialog } from "@/coordinators/group-dialog-coordinator";
 import { openInstanceLog } from "@/coordinators/instance-log-coordinator";
 import { lookupUser, showUserDialog } from "@/coordinators/user-coordinator";
+import { showWorldDialog } from "@/coordinators/world-coordinator";
 import { useVrcxVueTable } from "@/lib/table/use-vrcx-vue-table";
 import { database } from "@/services/database";
 import {
@@ -122,6 +57,8 @@ import {
   createRepeatColumns,
   createSpottedColumns,
   createVoteKickColumns,
+  type PeopleRow,
+  type SightingsQuery,
 } from "./people-patterns-columns.tsx";
 
 defineOptions({ name: "PeoplePatternsView" });
@@ -141,12 +78,12 @@ const voteKicks = shallowRef<VoteKick[]>([]);
 const hosts = shallowRef<TopInstanceHost[]>([]);
 const spotted = shallowRef<SpottedPerson[]>([]);
 
-const repeatRows = computed(() => filterRepeatEncounters(encounters.value, searchText.value));
-const gatheringRows = computed(() => filterGatherings(gatherings.value, searchText.value));
-const overlapRows = computed(() => filterOnlineOverlap(overlaps.value, searchText.value));
-const voteKickRows = computed(() => filterVoteKicks(voteKicks.value, searchText.value));
-const hostRows = computed(() => filterTopInstanceHosts(hosts.value, searchText.value));
-const spottedRows = computed(() => filterSpottedPeople(spotted.value, searchText.value));
+const repeatRows = computed<PeopleRow[]>(() => filterRepeatEncounters(encounters.value, searchText.value).map((item) => ({ kind: "repeat", item })));
+const gatheringRows = computed<PeopleRow[]>(() => filterGatherings(gatherings.value, searchText.value).map((item) => ({ kind: "gatherings", item })));
+const overlapRows = computed<PeopleRow[]>(() => filterOnlineOverlap(overlaps.value, searchText.value).map((item) => ({ kind: "overlap", item })));
+const voteKickRows = computed<PeopleRow[]>(() => filterVoteKicks(voteKicks.value, searchText.value).map((item) => ({ kind: "votekicks", item })));
+const hostRows = computed<PeopleRow[]>(() => filterTopInstanceHosts(hosts.value, searchText.value).map((item) => ({ kind: "hosts", item })));
+const spottedRows = computed<PeopleRow[]>(() => filterSpottedPeople(spotted.value, searchText.value).map((item) => ({ kind: "spotted", item })));
 
 const loaders = {
   repeat: async () => {
@@ -195,89 +132,114 @@ function reload() {
   void load(view.value).catch(logError);
 }
 
+function openSightings(query: SightingsQuery) {
+  openInstanceLog(query);
+}
+
+function lookUpVoteKickUser(displayName: string) {
+  void lookupUser({ displayName }).catch(logError);
+}
+
 const columnOptions = { onOpenUser: showUserDialog };
 const pageSizes = computed(() => appearanceSettingsStore.tablePageSizes);
 const initialPagination = { pageIndex: 0, pageSize: appearanceSettingsStore.tablePageSize };
 const tableOptions = { autoResetPageIndex: false };
 
-const repeatTable = useVrcxVueTable({
+const repeatTable = useVrcxVueTable<PeopleRow>({
   persistKey: "peopleRepeat",
   get data() {
     return repeatRows.value;
   },
   columns: createRepeatColumns(columnOptions),
-  getRowId: (row) => row.id,
+  getRowId: (row) => (row.kind === "repeat" ? row.item.id : ""),
   initialSorting: [{ id: "placeCount", desc: true }],
   initialPagination,
   tableOptions,
 });
 
-const gatheringTable = useVrcxVueTable({
+const gatheringTable = useVrcxVueTable<PeopleRow>({
   persistKey: "peopleGatherings",
   get data() {
     return gatheringRows.value;
   },
   columns: createGatheringColumns(columnOptions),
-  getRowId: (row) => row.id,
+  getRowId: (row) => (row.kind === "gatherings" ? row.item.id : ""),
   initialSorting: [{ id: "startedAt", desc: true }],
   initialPagination,
   tableOptions,
 });
 
-const overlapTable = useVrcxVueTable({
+const overlapTable = useVrcxVueTable<PeopleRow>({
   persistKey: "peopleOverlap",
   get data() {
     return overlapRows.value;
   },
   columns: createOverlapColumns(columnOptions),
-  getRowId: (row) => row.id,
+  getRowId: (row) => (row.kind === "overlap" ? row.item.id : ""),
   initialSorting: [{ id: "timeTogether", desc: true }],
   initialPagination,
   tableOptions,
 });
 
-const voteKickTable = useVrcxVueTable({
+const voteKickTable = useVrcxVueTable<PeopleRow>({
   persistKey: "peopleVoteKicks",
   get data() {
     return voteKickRows.value;
   },
-  columns: createVoteKickColumns({ onLookUp: lookUpByName }),
-  getRowId: (row) => row.id,
+  columns: createVoteKickColumns({ onLookUp: lookUpVoteKickUser }),
+  getRowId: (row) => (row.kind === "votekicks" ? row.item.id : ""),
   initialSorting: [{ id: "at", desc: true }],
   initialPagination,
   tableOptions,
 });
 
-const hostTable = useVrcxVueTable({
+const hostTable = useVrcxVueTable<PeopleRow>({
   persistKey: "peopleHosts",
   get data() {
     return hostRows.value;
   },
-  columns: createHostColumns({ onOpenUser: showUserDialog, onOpenGroup: showGroupDialog, onOpenInstanceLog: openInstanceLog }),
-  getRowId: (row) => row.creatorId,
+  columns: createHostColumns({ onOpenUser: showUserDialog, onOpenGroup: showGroupDialog, onOpenWorld: showWorldDialog, onOpenInstanceLog: openSightings }),
+  getRowId: (row) => (row.kind === "hosts" ? row.item.creatorId : ""),
   initialSorting: [{ id: "sightingCount", desc: true }],
   initialPagination,
   tableOptions,
 });
 
-const spottedTable = useVrcxVueTable({
+const spottedTable = useVrcxVueTable<PeopleRow>({
   persistKey: "peopleSpotted",
   get data() {
     return spottedRows.value;
   },
-  columns: createSpottedColumns({ onOpenUser: showUserDialog, onOpenInstanceLog: openInstanceLog }),
-  getRowId: (row) => row.userId,
+  columns: createSpottedColumns({ onOpenUser: showUserDialog, onOpenWorld: showWorldDialog, onOpenInstanceLog: openSightings }),
+  getRowId: (row) => (row.kind === "spotted" ? row.item.userId : ""),
   initialSorting: [{ id: "sightingCount", desc: true }],
   initialPagination,
   tableOptions,
 });
 
-function resizeTable(target: { pagination: { value: { pageIndex: number; pageSize: number } } }, size: number) {
-  target.pagination.value = { ...target.pagination.value, pageIndex: 0, pageSize: size };
-}
+const tables = {
+  repeat: repeatTable,
+  gatherings: gatheringTable,
+  overlap: overlapTable,
+  votekicks: voteKickTable,
+  hosts: hostTable,
+  spotted: spottedTable,
+} as const satisfies Record<PeopleView, ReturnType<typeof useVrcxVueTable<PeopleRow>>>;
 
-function lookUpByName(displayName: string) {
-  void lookupUser({ displayName }).catch(logError);
+const rowCounts = computed(() => ({
+  repeat: repeatRows.value.length,
+  gatherings: gatheringRows.value.length,
+  overlap: overlapRows.value.length,
+  votekicks: voteKickRows.value.length,
+  hosts: hostRows.value.length,
+  spotted: spottedRows.value.length,
+}));
+
+const activeTable = computed(() => tables[view.value]);
+const activeTotal = computed(() => rowCounts.value[view.value]);
+
+function resizeTable(target: ReturnType<typeof useVrcxVueTable<PeopleRow>>, size: number) {
+  target.pagination.value = { ...target.pagination.value, pageIndex: 0, pageSize: size };
 }
 
 watch(view, (next) => {

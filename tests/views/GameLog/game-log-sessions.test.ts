@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { mount, type DOMWrapper } from "@vue/test-utils";
-import { nextTick, ref } from "vue";
+import { nextTick } from "vue";
+
+import { createGameLogEntityFilters } from "../../../src/stores/gameLog/entity-filters";
 const mocks = vi.hoisted(() => ({
   makeRef: <T>(value: T) => ({ value, __v_isRef: true }),
   handleSessionsEventFilterChange: vi.fn<(...args: unknown[]) => Promise<void>>(() => Promise.resolve()),
@@ -13,13 +15,14 @@ const mocks = vi.hoisted(() => ({
   loadMoreSessionsSegments: vi.fn<(...args: unknown[]) => Promise<void>>(() => Promise.resolve()),
 }));
 
+const entityFilters = createGameLogEntityFilters({ cachedUsers: new Map(), cachedGroups: new Map() });
 const sessionsSegments = mocks.makeRef<unknown[]>([]);
 const sessionsLoading = mocks.makeRef(false);
 const sessionsHasMore = mocks.makeRef(false);
 const sessionsVipFilter = mocks.makeRef(false);
 const sessionsSearch = mocks.makeRef("");
-const sessionsCreator = ref("");
-const sessionsParticipant = ref("");
+const sessionsCreator = entityFilters.creator;
+const sessionsParticipant = entityFilters.participant;
 const sessionsDateFrom = mocks.makeRef("");
 const sessionsDateTo = mocks.makeRef("");
 const sessionsEventFilterSelection = mocks.makeRef(["All"]);
@@ -54,6 +57,9 @@ vi.mock("../../../src/stores/gameLog", () => ({
     sessionsSearch,
     sessionsCreator,
     sessionsParticipant,
+    entityCreatorDisplay: entityFilters.entityCreatorDisplay,
+    entityParticipantDisplay: entityFilters.entityParticipantDisplay,
+    setEntityFilterInput: entityFilters.setEntityFilterInput,
     sessionsDateFrom,
     sessionsDateTo,
     sessionsEventFilterSelection,
@@ -125,7 +131,7 @@ vi.mock("../../../src/components/ui/input-group/InputGroupField.vue", () => ({
     props: ["modelValue", "size"],
     emits: ["update:modelValue", "change", "keyup.enter"],
     template:
-      '<input :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" @change="$emit(\'change\')" @keyup.enter="$emit(\'keyup.enter\')" />',
+      '<input :value="modelValue" :data-size="size" @input="$emit(\'update:modelValue\', $event.target.value)" @change="$emit(\'change\')" @keyup.enter="$emit(\'keyup.enter\')" />',
   },
 }));
 
@@ -182,8 +188,7 @@ describe("GameLogSessions.vue", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     sessionsSearch.value = "";
-    sessionsCreator.value = "";
-    sessionsParticipant.value = "";
+    entityFilters.clearEntityFilters();
     sessionsDateFrom.value = "";
     sessionsDateTo.value = "";
     sessionsEventFilterSelection.value = ["All"];
@@ -192,8 +197,7 @@ describe("GameLogSessions.vue", () => {
     mocks.setSessionsSearch.mockReset();
     mocks.loadSessionsSegments.mockReset().mockResolvedValue(undefined);
     mocks.clearSessionsEntityFilters.mockReset().mockImplementation(() => {
-      sessionsCreator.value = "";
-      sessionsParticipant.value = "";
+      entityFilters.clearEntityFilters();
       return Promise.resolve();
     });
     mocks.setSessionsDateRange.mockReset();
@@ -230,7 +234,22 @@ describe("GameLogSessions.vue", () => {
     await input.setValue("alice");
     await input.trigger("change");
 
+    expect(input.attributes("data-size")).toBe("sm");
     expect(mocks.setSessionsSearch).toHaveBeenCalledWith("alice");
+  });
+
+  test("displays the human label for an ID filter and clears the ID override on typing", async () => {
+    entityFilters.applyEntityFilter("creator", "usr_owner", "Sheepa");
+    const wrapper = mount(GameLogSessions);
+
+    const creator = wrapper.get<HTMLInputElement>('[data-testid="sessions-filter-creator"]');
+    expect(creator.element.value).toBe("Sheepa");
+    expect(sessionsCreator.value).toBe("usr_owner");
+
+    await creator.setValue("Bob");
+    expect(sessionsCreator.value).toBe("Bob");
+    expect(creator.element.value).toBe("Bob");
+    wrapper.unmount();
   });
 
   test("debounces creator and participant filters, clears them, and cleans up on unmount", async () => {

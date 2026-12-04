@@ -5,7 +5,7 @@
   </div>
   <div v-if="expires" class="flex min-w-0 items-center justify-between gap-2 text-xs text-muted-foreground">
     <span>{{ t(dateLabel) }}</span>
-    <time class="min-w-0 truncate" :datetime="expires" :title="formattedExpiry">{{ formattedExpiry }}</time>
+    <time class="min-w-0 truncate tabular-nums" :datetime="expires" :title="formattedExpiry">{{ formattedExpiry }}</time>
   </div>
 </template>
 

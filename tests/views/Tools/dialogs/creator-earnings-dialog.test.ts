@@ -22,6 +22,7 @@ const stubs = {
   SelectValue: { template: "<span />" },
   SelectContent: { template: "<div><slot /></div>" },
   SelectItem: { template: "<div><slot /></div>" },
+  TooltipWrapper: { template: "<div><slot /></div>" },
 };
 
 async function open() {
@@ -56,7 +57,10 @@ describe("CreatorEarningsDialog.vue", () => {
 
   test("reloads from the refresh button", async () => {
     const wrapper = await open();
-    await wrapper.get('[data-testid="earnings-refresh"]').trigger("click");
+    const refreshButton = wrapper.get('[data-testid="earnings-refresh"]');
+    expect(refreshButton.attributes("aria-label")).toBe("common.actions.refresh");
+    expect(refreshButton.classes()).toContain("rounded-full");
+    await refreshButton.trigger("click");
     await flushPromises();
     expect(mocks.getEarningsMetrics).toHaveBeenCalledTimes(2);
   });

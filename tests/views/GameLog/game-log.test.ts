@@ -2,30 +2,30 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mount } from "@vue/test-utils";
 import { nextTick, ref } from "vue";
 
+import { createGameLogEntityFilters } from "../../../src/stores/gameLog/entity-filters";
+
 const mocks = vi.hoisted(() => {
-  const table = {
-    value: { vip: false, filter: [] as string[], search: "", creator: "", participant: "" },
-  };
   const lookup = vi.fn<(...args: unknown[]) => Promise<void>>(() => Promise.resolve());
   const route: { name: string; query: Record<string, unknown> } = { name: "game-log", query: {} };
   return {
     lookup,
-    clearGameLogTableEntityFilters: vi.fn<(...args: unknown[]) => Promise<void>>(() => {
-      table.value.creator = "";
-      table.value.participant = "";
-      return lookup();
-    }),
+    clearGameLogTableEntityFilters: vi.fn<(...args: unknown[]) => Promise<void>>(() => Promise.resolve()),
     setSessionsViewMode: vi.fn<(...args: unknown[]) => Promise<void>>(() => Promise.resolve()),
-    table,
     sessionsViewMode: { value: "table", __v_isRef: true },
     route,
   };
 });
 
-const tableRef = ref(mocks.table.value);
+const entityFilters = createGameLogEntityFilters({ cachedUsers: new Map(), cachedGroups: new Map() });
+const tableRef = ref({
+  vip: false,
+  filter: [] as string[],
+  search: "",
+  creator: entityFilters.creator,
+  participant: entityFilters.participant,
+});
 mocks.clearGameLogTableEntityFilters.mockImplementation(() => {
-  tableRef.value.creator = "";
-  tableRef.value.participant = "";
+  entityFilters.clearEntityFilters();
   return mocks.lookup();
 });
 
@@ -37,6 +37,9 @@ vi.mock("../../../src/stores/gameLog", () => ({
     gameLogTableLookup: (...args: unknown[]) => mocks.lookup(...args),
     clearGameLogTableEntityFilters: (...args: unknown[]) => mocks.clearGameLogTableEntityFilters(...args),
     setSessionsViewMode: (...args: unknown[]) => mocks.setSessionsViewMode(...args),
+    setEntityFilterInput: entityFilters.setEntityFilterInput,
+    entityCreatorDisplay: entityFilters.entityCreatorDisplay,
+    entityParticipantDisplay: entityFilters.entityParticipantDisplay,
     gameLogTable: tableRef,
     gameLogTableData: ref([]),
     sessionsViewMode: mocks.sessionsViewMode,
@@ -62,16 +65,18 @@ vi.mock("../../../src/components/ui/tooltip/TooltipWrapper.vue", () => ({
 }));
 vi.mock("../../../src/components/ui/input-group/InputGroupField.vue", () => ({
   default: {
-    props: ["modelValue"],
-    emits: ["update:modelValue", "keyup.enter"],
-    template: '<input :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" @keyup.enter="$emit(\'keyup.enter\')" />',
+    props: ["modelValue", "size"],
+    emits: ["update:modelValue", "keyup.enter", "change"],
+    template:
+      '<input :value="modelValue" :data-size="size" @input="$emit(\'update:modelValue\', $event.target.value)" @keyup.enter="$emit(\'keyup.enter\')" @change="$emit(\'change\')" />',
   },
 }));
 vi.mock("@/components/ui/input-group/InputGroupField.vue", () => ({
   default: {
-    props: ["modelValue"],
-    emits: ["update:modelValue", "keyup.enter"],
-    template: '<input :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" @keyup.enter="$emit(\'keyup.enter\')" />',
+    props: ["modelValue", "size"],
+    emits: ["update:modelValue", "keyup.enter", "change"],
+    template:
+      '<input :value="modelValue" :data-size="size" @input="$emit(\'update:modelValue\', $event.target.value)" @keyup.enter="$emit(\'keyup.enter\')" @change="$emit(\'change\')" />',
   },
 }));
 vi.mock("@/components/ui/button/Button.vue", () => ({
@@ -150,8 +155,9 @@ describe("GameLog.vue", () => {
     vi.useFakeTimers();
     mocks.lookup.mockClear();
     mocks.clearGameLogTableEntityFilters.mockClear();
-    mocks.table.value.creator = "";
-    mocks.table.value.participant = "";
+    entityFilters.clearEntityFilters();
+    tableRef.value.filter = [];
+    tableRef.value.search = "";
     mocks.setSessionsViewMode.mockClear();
     mocks.route.name = "game-log";
     mocks.route.query = {};
@@ -205,5 +211,19 @@ describe("GameLog.vue", () => {
     wrapper.unmount();
     vi.advanceTimersByTime(500);
     expect(mocks.lookup).toHaveBeenCalledTimes(2);
+  });
+
+  it("displays the human label for an ID filter and clears the ID override on typing", async () => {
+    entityFilters.applyEntityFilter("creator", "usr_owner", "Sheepa");
+    const wrapper = mount(GameLog);
+
+    const creator = wrapper.get<HTMLInputElement>('[data-testid="gamelog-filter-creator"]');
+    expect(creator.element.value).toBe("Sheepa");
+    expect(tableRef.value.creator).toBe("usr_owner");
+
+    await creator.setValue("Bob");
+    expect(tableRef.value.creator).toBe("Bob");
+    expect(creator.element.value).toBe("Bob");
+    wrapper.unmount();
   });
 });

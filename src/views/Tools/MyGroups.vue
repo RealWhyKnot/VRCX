@@ -9,29 +9,34 @@
       :on-page-size-change="handlePageSizeChange"
     >
       <template #toolbar>
-        <div class="flex min-w-0 flex-col">
-          <div class="mb-2 ml-2 flex min-w-0 items-center justify-between gap-2">
+        <div class="flex min-w-0 flex-wrap items-center justify-between gap-2">
+          <div class="flex shrink-0 items-center gap-2">
+            <TooltipWrapper side="bottom" :content="t('view.tools.my_groups.refresh')">
+              <Button
+                class="shrink-0 rounded-full"
+                size="icon-sm"
+                variant="ghost"
+                :aria-label="t('view.tools.my_groups.refresh')"
+                :disabled="isLoading"
+                data-testid="groups-refresh"
+                @click="reload"
+              >
+                <Spinner v-if="isLoading" />
+                <RefreshCw v-else />
+              </Button>
+            </TooltipWrapper>
             <span :class="['text-xs tabular-nums', groupCount >= GROUP_LIMIT ? 'text-destructive' : 'text-muted-foreground']" data-testid="group-count"
               >{{ groupCount }} / {{ GROUP_LIMIT }}</span
             >
-            <div class="flex min-w-0 items-center gap-2">
-              <InputGroupField v-model="searchText" :maxlength="100" :placeholder="t('view.tools.my_groups.search_placeholder')" class="w-[220px] min-w-0" />
-              <TooltipWrapper side="bottom" :content="t('view.tools.my_groups.refresh')">
-                <Button
-                  class="shrink-0 rounded-full"
-                  size="icon-sm"
-                  variant="ghost"
-                  :aria-label="t('view.tools.my_groups.refresh')"
-                  :disabled="isLoading"
-                  data-testid="groups-refresh"
-                  @click="reload"
-                >
-                  <Spinner v-if="isLoading" />
-                  <RefreshCw v-else />
-                </Button>
-              </TooltipWrapper>
-            </div>
           </div>
+          <InputGroupField
+            v-model="searchText"
+            size="sm"
+            clearable
+            :maxlength="100"
+            :placeholder="t('view.tools.my_groups.search_placeholder')"
+            class="w-56 min-w-0"
+          />
         </div>
       </template>
     </DataTableLayout>

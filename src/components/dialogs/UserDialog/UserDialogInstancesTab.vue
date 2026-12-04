@@ -9,7 +9,7 @@
     data-testid="user-instances"
   >
     <template #toolbar>
-      <div class="flex min-w-0 items-center justify-between gap-2 pb-2">
+      <div class="flex min-w-0 items-center justify-between gap-2">
         <div class="flex min-w-0 items-center">
           <Button
             class="rounded-full"
@@ -23,7 +23,9 @@
             <Spinner v-if="isLoading" />
             <RefreshCw v-else />
           </Button>
-          <span class="ml-1.5 truncate text-sm" data-testid="instances-count">{{ t("dialog.user.worlds.total_count", { count: shown.length }) }}</span>
+          <span class="ml-1.5 truncate text-sm tabular-nums" data-testid="instances-count">{{
+            t("dialog.user.worlds.total_count", { count: shown.length })
+          }}</span>
         </div>
         <div class="flex min-w-0 items-center gap-2">
           <Select :model-value="filter.kind || ALL" @update:model-value="selectKind">

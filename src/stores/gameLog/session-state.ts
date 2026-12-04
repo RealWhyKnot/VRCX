@@ -1,4 +1,4 @@
-import { computed, ref, shallowRef } from "vue";
+import { computed, ref, shallowRef, type Ref } from "vue";
 
 import { buildGameLogSessions } from "../../views/GameLog/sessions/build-game-log-sessions";
 import { gameLogDatabase } from "./game-log-database";
@@ -30,6 +30,10 @@ type SessionsDependencies = {
   vrcxStore: { maxTableSize: number; searchLimit: number };
   gameLogIsFriend: (row: GameLogEntry) => boolean;
   gameLogIsFavorite: (row: GameLogEntry) => boolean;
+  sessionsCreator?: Ref<string>;
+  sessionsParticipant?: Ref<string>;
+  onClearEntityLabel?: (kind: "creator" | "participant") => void;
+  onClearEntityFilters?: () => void;
 };
 
 const buildSessions: BuildGameLogSessions = buildGameLogSessions;
@@ -41,7 +45,15 @@ function logSessionsError(error: unknown) {
   console.error("Game log sessions update failed:", error);
 }
 
-export function createSessionsState({ vrcxStore, gameLogIsFriend, gameLogIsFavorite }: SessionsDependencies) {
+export function createSessionsState({
+  vrcxStore,
+  gameLogIsFriend,
+  gameLogIsFavorite,
+  sessionsCreator: sharedCreator,
+  sessionsParticipant: sharedParticipant,
+  onClearEntityLabel,
+  onClearEntityFilters,
+}: SessionsDependencies) {
   const sessionsViewMode = ref<SessionsViewMode>("sessions");
   const sessionsSegments = shallowRef<SessionSegment[]>([]);
   const sessionsCursor = ref<number | null>(null);
@@ -50,8 +62,8 @@ export function createSessionsState({ vrcxStore, gameLogIsFriend, gameLogIsFavor
   const sessionsVipFilter = ref(false);
   const sessionsEventFilters = ref<string[]>([]);
   const sessionsSearch = ref("");
-  const sessionsCreator = ref("");
-  const sessionsParticipant = ref("");
+  const sessionsCreator = sharedCreator ?? ref("");
+  const sessionsParticipant = sharedParticipant ?? ref("");
   const sessionsDateFrom = ref("");
   const sessionsDateTo = ref("");
   const sessionsRawLocations = shallowRef<SessionLocation[]>([]);
@@ -127,17 +139,23 @@ export function createSessionsState({ vrcxStore, gameLogIsFriend, gameLogIsFavor
 
   async function setSessionsCreator(value: string | null | undefined) {
     sessionsCreator.value = value ?? "";
+    onClearEntityLabel?.("creator");
     await loadSessionsSegments();
   }
 
   async function setSessionsParticipant(value: string | null | undefined) {
     sessionsParticipant.value = value ?? "";
+    onClearEntityLabel?.("participant");
     await loadSessionsSegments();
   }
 
   async function clearSessionsEntityFilters() {
-    sessionsCreator.value = "";
-    sessionsParticipant.value = "";
+    if (onClearEntityFilters) {
+      onClearEntityFilters();
+    } else {
+      sessionsCreator.value = "";
+      sessionsParticipant.value = "";
+    }
     await loadSessionsSegments();
   }
 

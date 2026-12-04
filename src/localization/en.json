@@ -788,7 +788,7 @@
         "description": "Instances you've seen and who was in them",
         "search_placeholder": "Search",
         "refresh": "Refresh",
-        "load_failed": "Couldn't load the instance log.",
+        "load_failed": "Failed to load sightings",
         "creator_placeholder": "Creator",
         "participant_placeholder": "Who was there",
         "source": "Found via",
@@ -821,7 +821,7 @@
         "min_people": "Min people",
         "group_hosted": "Group hosted",
         "trending_only": "Trending worlds",
-        "search_placeholder": "Filter this list",
+        "search_placeholder": "Search",
         "refresh": "Refresh",
         "full": "Full",
         "queue": "{count} in queue",
@@ -830,11 +830,11 @@
         "launch": "Launch",
         "invite_me": "Invite me",
         "load_more": "Load more",
-        "load_failed": "Couldn't load instances. Try again in a moment.",
-        "face_look_up": "Find out who this is",
+        "load_failed": "Failed to load instances",
+        "face_look_up": "Look up",
         "face_open_profile": "Open profile",
-        "face_is_avatar": "Can't tell who's wearing this avatar.",
-        "face_not_found": "Couldn't work out who this is from the picture."
+        "face_is_avatar": "Avatar thumbnail",
+        "face_not_found": "User not found"
       },
       "my_groups": {
         "group": "Group",
@@ -849,7 +849,7 @@
         "owner": "Owner",
         "refresh": "Refresh",
         "search_placeholder": "Search groups",
-        "load_failed": "Couldn't load your groups."
+        "load_failed": "Failed to load groups"
       },
       "people_patterns": {
         "tab_repeat": "Familiar faces",
@@ -887,7 +887,7 @@
         "my_share": "Of your time",
         "refresh": "Refresh",
         "search_placeholder": "Search",
-        "load_failed": "Couldn't load this list."
+        "load_failed": "Failed to load"
       },
       "jams": {
         "title": "Jams",
@@ -3169,11 +3169,11 @@
       "otp_count": "One-time purchases",
       "subscriber_earnings": "Subscription earnings",
       "subscriber_months": "Subscriber months",
-      "load_failed": "Couldn't load earnings. Try again in a moment."
+      "load_failed": "Failed to load earnings"
     },
     "fullscreen_image": {
-      "find_uploader": "Open the uploader's profile",
-      "uploader_not_found": "Couldn't find who uploaded this picture."
+      "find_uploader": "Find uploader",
+      "uploader_not_found": "Uploader not found"
     },
     "retained_history": {
       "profile": "Profile",

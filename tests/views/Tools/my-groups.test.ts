@@ -84,6 +84,8 @@ describe("MyGroups.vue", () => {
     expect(text).toContain("view.tools.my_groups.never");
     expect(text).toContain("short:2025-07-01T00:00:00.000Z");
     expect(text).toContain("1,234");
+    expect(text).toContain("short:2026-11-02T00:00:00.000Z");
+    expect(text).toContain("1000ms");
     wrapper.unmount();
   });
 
@@ -102,6 +104,7 @@ describe("MyGroups.vue", () => {
     expect(mocks.showGroupDialog).toHaveBeenCalledWith("grp_b");
     const leaveButtons = wrapper.findAll('[data-testid="group-leave"]');
     expect(leaveButtons).toHaveLength(2);
+    expect(leaveButtons[0]?.classes()).toEqual(expect.arrayContaining(["rounded-full", "text-destructive"]));
     await leaveButtons[0]?.trigger("click");
     expect(mocks.leaveGroupPrompt).toHaveBeenCalledWith("grp_b");
     expect(wrapper.text()).toContain("view.tools.my_groups.owner");
@@ -142,7 +145,7 @@ describe("MyGroups.vue", () => {
     expect(wrapper.get('[data-testid="group-count"]').text()).toBe("200 / 200");
     await wrapper.get("input").setValue("GGGG");
     const cell = wrapper.get('[data-testid="group-name"]');
-    expect(cell.classes()).toEqual(expect.arrayContaining(["min-w-0", "w-full"]));
+    expect(cell.classes()).toEqual(expect.arrayContaining(["min-w-0", "w-full", "font-medium"]));
     expect(cell.get("span:last-child").classes()).toEqual(expect.arrayContaining(["min-w-0", "truncate"]));
     expect(cell.attributes("title")).toBe(LONG);
     expect(wrapper.find('[data-testid="history-hint"]').exists()).toBe(false);

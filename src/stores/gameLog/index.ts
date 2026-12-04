@@ -8,23 +8,22 @@ import { formatSeconds } from "../../shared/utils/base/format";
 import { getGroupName } from "../../shared/utils/group";
 import { createMediaParsers } from "./media-parsers";
 import { createNowPlayingSpecHandler } from "./now-playing-spec";
+import { createGameLogEntityFilters } from "./entity-filters";
 import { gameLogDatabase } from "./game-log-database";
 import { createSessionsState } from "./session-state";
 import { SESSIONS_DATE_RANGE_MAX_DAYS, SESSIONS_EVENT_FILTER_TYPES, toSessionFilterList } from "./session-query";
 import { tryLoadPlayerList } from "../../coordinators/game-log-coordinator";
 import { useAdvancedSettingsStore } from "../settings/advanced";
 import { useFriendStore } from "../friend";
+import { useGroupStore } from "../group";
 import { useNotificationStore } from "../notification";
 import { useDashboardStore } from "../dashboard";
-
 import { useUserStore } from "../user";
 import { useVrStore } from "../vr";
 import { useVrcxStore } from "../vrcx";
 import { watchState } from "../../services/watch-state";
-
 import { configRepository } from "../../services/config";
 import { createLatestRequestGuard } from "../../shared/utils/async-sequence";
-
 import * as workerTimers from "worker-timers";
 
 import type { NotyEntry } from "../notification/types";
@@ -71,74 +70,57 @@ export const useGameLogStore = defineStore("GameLog", () => {
   const notificationStore = useNotificationStore();
   const vrStore = useVrStore();
   const friendStore = useFriendStore();
+  const groupStore = useGroupStore();
   const userStore = useUserStore();
-
   const vrcxStore = useVrcxStore();
   const advancedSettingsStore = useAdvancedSettingsStore();
   const dashboardStore = useDashboardStore();
-
   const router = useRouter();
 
   const state = reactive({
     lastLocationAvatarList: new Map<string, string>(),
   });
 
+  const {
+    creator: sharedCreator,
+    participant: sharedParticipant,
+    clearLabel: clearEntityLabel,
+    resetAppliedSightingsRoute,
+    ...entityPublic
+  } = createGameLogEntityFilters({
+    cachedUsers: userStore.cachedUsers,
+    cachedGroups: groupStore.cachedGroups,
+  });
+
   const gameLogTableData = shallowRef<GameLogEntry[]>([]);
-  const gameLogTable = ref<GameLogTableState>({
+  const gameLogTableState: GameLogTableState = reactive({
     loading: false,
     search: "",
-    creator: "",
-    participant: "",
-    filter: [],
+    creator: sharedCreator,
+    participant: sharedParticipant,
+    filter: [] as string[],
     pageSize: 20,
     pageSizeLinked: true,
     vip: false,
   });
+  const gameLogTable = ref<GameLogTableState>(gameLogTableState);
 
-  const {
-    sessionsViewMode,
-    sessionsSegments,
-    sessionsLoading,
-    sessionsHasMore,
-    sessionsVipFilter,
-    sessionsEventFilters,
-    sessionsSearch,
-    sessionsCreator,
-    sessionsParticipant,
-    sessionsDateFrom,
-    sessionsDateTo,
-    sessionsDateRangeActive,
-    sessionsEntityFiltersActive,
-    sessionsEventFilterSelection,
-    sessionsRawEvents,
-    loadSessionsSegments,
-    loadMoreSessionsSegments,
-    jumpToSessionsAnchor,
-    toggleSessionsVipFilter,
-    handleSessionsEventFilterChange,
-    setSessionsSearch,
-    setSessionsCreator,
-    setSessionsParticipant,
-    clearSessionsEntityFilters,
-    setSessionsDateRange,
-    clearSessionsDateRange,
-    appendSessionsEntry,
-    rebuildSessionsDebounced,
-    resetSessionsData,
-  } = createSessionsState({
+  const { sessionsRawEvents, appendSessionsEntry, rebuildSessionsDebounced, resetSessionsData, ...sessionsPublic } = createSessionsState({
     vrcxStore,
     gameLogIsFriend,
     gameLogIsFavorite,
+    sessionsCreator: sharedCreator,
+    sessionsParticipant: sharedParticipant,
+    onClearEntityLabel: clearEntityLabel,
+    onClearEntityFilters: entityPublic.clearEntityFilters,
   });
+  const { sessionsViewMode, loadSessionsSegments } = sessionsPublic;
 
   const nowPlaying = ref<NowPlaying>(createEmptyNowPlaying());
   let nowPlayingTimer: ReturnType<typeof workerTimers.setTimeout> | null = null;
   let nowPlayingEntry: PersistedGameLogEntry | null = null;
-
   const lastVideoUrl = ref("");
-
   const lastResourceloadUrl = ref("");
-
   const latestGameLogEntry = ref<GameLogEntry | null>(null);
   let initPromise: Promise<void> = Promise.resolve();
   const tableLookupGuard = createLatestRequestGuard();
@@ -158,6 +140,7 @@ export const useGameLogStore = defineStore("GameLog", () => {
     () => {
       clearTableData();
       resetSessionsData();
+      resetAppliedSightingsRoute();
     },
     { flush: "sync" }
   );
@@ -177,6 +160,7 @@ export const useGameLogStore = defineStore("GameLog", () => {
       } else {
         clearTableData();
         resetSessionsData();
+        resetAppliedSightingsRoute();
       }
     },
     { immediate: true, deep: true }
@@ -441,8 +425,7 @@ export const useGameLogStore = defineStore("GameLog", () => {
   }
 
   async function clearGameLogTableEntityFilters() {
-    gameLogTable.value.creator = "";
-    gameLogTable.value.participant = "";
+    entityPublic.clearEntityFilters();
     await gameLogTableLookup();
   }
 
@@ -538,31 +521,17 @@ export const useGameLogStore = defineStore("GameLog", () => {
 
   return {
     state,
-
     nowPlaying,
     gameLogTable,
     gameLogTableData,
     lastVideoUrl,
     lastResourceloadUrl,
     latestGameLogEntry,
-
-    sessionsViewMode,
-    sessionsSegments,
-    sessionsLoading,
-    sessionsHasMore,
-    sessionsVipFilter,
-    sessionsEventFilters,
-    sessionsSearch,
-    sessionsCreator,
-    sessionsParticipant,
-    sessionsDateFrom,
-    sessionsDateTo,
-    sessionsEventFilterSelection,
-    sessionsDateRangeActive,
-    sessionsEntityFiltersActive,
+    ...entityPublic,
+    resetAppliedSightingsRoute,
+    ...sessionsPublic,
     sessionsEventFilterTypes: SESSIONS_EVENT_FILTER_TYPES,
     sessionsDateRangeMaxDays: SESSIONS_DATE_RANGE_MAX_DAYS,
-
     clearNowPlaying,
     resetLastMediaUrls,
     gameLogIsFriend,
@@ -571,20 +540,7 @@ export const useGameLogStore = defineStore("GameLog", () => {
     clearGameLogTableEntityFilters,
     addGameLog,
     addGamelogLocationToDatabase,
-
-    loadSessionsSegments,
-    loadMoreSessionsSegments,
-    jumpToSessionsAnchor,
     setSessionsViewMode,
-    toggleSessionsVipFilter,
-    handleSessionsEventFilterChange,
-    setSessionsSearch,
-    setSessionsCreator,
-    setSessionsParticipant,
-    clearSessionsEntityFilters,
-    setSessionsDateRange,
-    clearSessionsDateRange,
-
     addGameLogVideo,
     addGameLogVRDancing,
     addGameLogLSMedia,

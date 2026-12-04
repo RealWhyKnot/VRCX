@@ -29,7 +29,7 @@ vi.mock("@/components/ui/data-table/DataTableEmpty.vue", () => ({
 }));
 vi.mock("@/components/ui/input-group/InputGroupSearch.vue", () => ({
   default: {
-    props: ["modelValue"],
+    props: ["modelValue", "size"],
     emits: ["update:modelValue"],
     template: '<input :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
   },
@@ -122,5 +122,46 @@ describe("GroupModerationDialog.vue", () => {
     expect(wrapper.find('[data-testid="join-request-count"]').text()).toBe("2");
     expect(wrapper.find("button").attributes("disabled")).toBeUndefined();
     expect(wrapper.find("button").attributes("aria-label")).toBe("common.actions.refresh");
+  });
+
+  it("loads join request counts with bounded concurrency of 4 and shows loading indicators", async () => {
+    const ids = ["grp_1", "grp_2", "grp_3", "grp_4", "grp_5", "grp_6"];
+    mocks.groupStore.currentUserGroups.value = new Map(ids.map((id) => [id, group(id, ["group-invites-manage"])]));
+    let inFlight = 0;
+    let peakInFlight = 0;
+    const resolvers = new Map<string, (value: unknown) => void>();
+    mocks.getGroupJoinRequests.mockImplementation(({ groupId }: { groupId: string }) => {
+      inFlight++;
+      peakInFlight = Math.max(peakInFlight, inFlight);
+      return new Promise((resolve) => {
+        resolvers.set(groupId, (value) => {
+          inFlight--;
+          resolve(value);
+        });
+      });
+    });
+
+    const wrapper = mount(GroupModerationDialog, { props: { visible: false } });
+    await wrapper.setProps({ visible: true });
+    await flushPromises();
+
+    expect(peakInFlight).toBe(4);
+    expect(inFlight).toBe(4);
+    expect(wrapper.findAll('[data-testid="join-request-loading"]')).toHaveLength(6);
+
+    for (const id of ids.slice(0, 4)) {
+      resolvers.get(id)?.({ json: [{}] });
+    }
+    await flushPromises();
+    expect(peakInFlight).toBe(4);
+    expect(inFlight).toBe(2);
+
+    for (const id of ids.slice(4)) {
+      resolvers.get(id)?.({ json: [{}, {}] });
+    }
+    await flushPromises();
+
+    expect(wrapper.findAll('[data-testid="join-request-loading"]')).toHaveLength(0);
+    expect(wrapper.findAll('[data-testid="join-request-count"]').map((el) => el.text())).toEqual(["1", "1", "1", "1", "2", "2"]);
   });
 });

@@ -4,7 +4,7 @@
       <div :class="['shrink-0 overflow-hidden bg-muted ring-1 ring-border', tile.frameClass]">
         <img :src="src" alt="" draggable="false" :class="tile.imageClass" />
       </div>
-      <span class="max-w-28 truncate text-[11px] text-muted-foreground" :title="t(tile.labelKey)">{{ t(tile.labelKey) }}</span>
+      <span class="max-w-28 truncate text-xs text-muted-foreground" :title="t(tile.labelKey)">{{ t(tile.labelKey) }}</span>
     </div>
   </div>
 </template>

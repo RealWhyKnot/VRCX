@@ -70,7 +70,7 @@
           </div>
           <InstancePeople
             v-if="isRealInstance(userDialog.$location.tag)"
-            class="mt-1.5"
+            class="mt-1.5 mb-1"
             :location="userDialog.$location.tag ?? ''"
             :instance="userDialog.instance.ref"
           />

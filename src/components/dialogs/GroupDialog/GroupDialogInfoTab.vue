@@ -138,14 +138,14 @@
       <pre v-else class="text-xs font-[inherit] text-muted-foreground">—</pre>
     </div>
 
-    <GroupNextEvent v-if="groupDialog.visible && groupDialog.id" :group-id="groupDialog.id" />
-    <div v-if="upcomingCalenderEvents.length" class="rounded-xl bg-(--profile-card) p-3">
+    <GroupNextEvent v-if="groupDialog.visible && groupDialog.id" :group-id="groupDialog.id" @change="nextEventId = $event" />
+    <div v-if="remainingUpcomingEvents.length" class="rounded-xl bg-(--profile-card) p-3">
       <div class="text-[10px] font-bold uppercase tracking-wide text-muted-foreground mb-2 pb-2 border-b border-border">
         {{ t("dialog.group.info.upcoming_events") }}
       </div>
-      <div v-if="upcomingCalenderEvents.length" class="flex flex-wrap gap-4 overflow-y-auto max-h-[360px] py-2.5">
+      <div class="flex flex-wrap gap-4 overflow-y-auto max-h-[360px] py-2.5">
         <GroupCalendarEventCard
-          v-for="value in upcomingCalenderEvents"
+          v-for="value in remainingUpcomingEvents"
           :key="value.id"
           :event="value"
           :is-following="value.userInterest?.isFollowing ?? false"
@@ -154,7 +154,6 @@
           @update-following-calendar-data="updateFollowingCalendarData"
         />
       </div>
-      <span v-else class="text-xs text-muted-foreground">—</span>
     </div>
 
     <div v-if="pastCalenderEvents.length" class="rounded-xl bg-(--profile-card) p-3">
@@ -194,7 +193,7 @@ import AvatarImage from "@/components/ui/avatar/AvatarImage.vue";
 import IconFrame from "@/components/IconFrame.vue";
 import Button from "@/components/ui/button/Button.vue";
 import Spinner from "@/components/ui/spinner/Spinner.vue";
-import { ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { useI18n } from "vue-i18n";
 
@@ -229,11 +228,30 @@ const { showFullscreenImageDialog } = useGalleryStore();
 const { pastCalenderEvents, upcomingCalenderEvents, updateFollowingCalendarData } = useGroupCalendarEvents(groupDialog);
 
 const announcementPhotoError = ref(false);
+const nextEventId = ref<string | null>(null);
+
+const remainingUpcomingEvents = computed(() => {
+  const highlightedId = nextEventId.value;
+  if (!highlightedId) {
+    return upcomingCalenderEvents.value;
+  }
+  return upcomingCalenderEvents.value.filter((event) => event.id !== highlightedId);
+});
 
 watch(
   () => groupDialog.value.id,
   () => {
     announcementPhotoError.value = false;
+    nextEventId.value = null;
+  }
+);
+
+watch(
+  () => groupDialog.value.visible,
+  (isVisible) => {
+    if (!isVisible) {
+      nextEventId.value = null;
+    }
   }
 );
 </script>

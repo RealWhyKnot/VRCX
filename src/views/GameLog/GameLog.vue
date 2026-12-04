@@ -1,5 +1,5 @@
 <template>
-  <div ref="gameLogRef" class="x-container x-container-auto-height">
+  <div ref="gameLogRef" class="x-container x-container-auto-height w-full max-w-full min-w-0 overflow-x-hidden">
     <template v-if="sessionsViewMode === 'sessions'">
       <GameLogSessions>
         <template #leading>
@@ -16,6 +16,7 @@
 
     <template v-else>
       <DataTableLayout
+        class="w-full max-w-full min-w-0 overflow-hidden"
         :table="table"
         :loading="gameLogTable.loading"
         auto-height
@@ -24,14 +25,14 @@
         :on-page-size-change="handlePageSizeChange"
       >
         <template #toolbar>
-          <LogTableToolbar v-model:search="gameLogTable.search" :search-placeholder="t('view.game_log.search_placeholder')" @commit-search="lookupGameLog">
+          <LogTableToolbar>
             <template #leading>
               <GameLogViewToggle :mode="sessionsViewMode" @change="handleViewModeChange" />
               <FavoritesOnlyToggle :is-active="gameLogTable.vip" @update="setFavoritesOnly" />
             </template>
             <template #filters>
               <Select multiple :model-value="Array.isArray(gameLogTable.filter) ? gameLogTable.filter : []" @update:model-value="handleGameLogFilterChange">
-                <SelectTrigger class="min-w-[120px] flex-1">
+                <SelectTrigger size="sm" class="min-w-28 max-w-full flex-1">
                   <SelectValue :placeholder="t('view.game_log.filter_placeholder')" />
                 </SelectTrigger>
                 <SelectContent>
@@ -43,20 +44,22 @@
                 </SelectContent>
               </Select>
               <InputGroupField
-                :model-value="gameLogTable.creator"
+                :model-value="entityCreatorDisplay"
                 :maxlength="100"
                 :placeholder="t('view.game_log.creator_placeholder')"
-                class="w-[150px] min-w-0 shrink-0"
+                size="sm"
+                class="w-32 max-w-full min-w-0 shrink-0"
                 clearable
                 data-testid="gamelog-filter-creator"
                 @update:model-value="handleCreatorInput"
                 @keyup.enter="entityDebounce.commitNow"
               />
               <InputGroupField
-                :model-value="gameLogTable.participant"
+                :model-value="entityParticipantDisplay"
                 :maxlength="100"
                 :placeholder="t('view.game_log.participant_placeholder')"
-                class="w-[150px] min-w-0 shrink-0"
+                size="sm"
+                class="w-32 max-w-full min-w-0 shrink-0"
                 clearable
                 data-testid="gamelog-filter-participant"
                 @update:model-value="handleParticipantInput"
@@ -66,6 +69,17 @@
                 <X class="size-4" />
                 {{ t("view.game_log.clear_filters") }}
               </Button>
+            </template>
+            <template #search>
+              <InputGroupField
+                v-model="gameLogTable.search"
+                size="sm"
+                class="min-w-32 max-w-full flex-[0.4]"
+                :placeholder="t('view.game_log.search_placeholder')"
+                clearable
+                @keyup.enter="lookupGameLog"
+                @change="lookupGameLog"
+              />
             </template>
           </LogTableToolbar>
         </template>
@@ -108,7 +122,7 @@ import type { SessionsViewMode } from "../../stores/gameLog/types";
 
 const gameLogStore = useGameLogStore();
 const { gameLogTableLookup, setSessionsViewMode } = gameLogStore;
-const { gameLogTable, gameLogTableData, sessionsViewMode } = storeToRefs(gameLogStore);
+const { gameLogTable, gameLogTableData, sessionsViewMode, entityCreatorDisplay, entityParticipantDisplay } = storeToRefs(gameLogStore);
 const modalStore = useModalStore();
 
 function readNonEmptyText(value: unknown): string | undefined {
@@ -173,25 +187,19 @@ const entityDebounce = useEntityFilterInputs(lookupGameLog);
 
 function handleCreatorInput(value: unknown) {
   const text = typeof value === "string" ? value : "";
-  gameLogTable.value.creator = text;
+  gameLogStore.setEntityFilterInput("creator", text);
   entityDebounce.schedule(text);
 }
 
 function handleParticipantInput(value: unknown) {
   const text = typeof value === "string" ? value : "";
-  gameLogTable.value.participant = text;
+  gameLogStore.setEntityFilterInput("participant", text);
   entityDebounce.schedule(text);
 }
 
 function clearEntityFilters() {
   entityDebounce.cancel();
-  gameLogTable.value.creator = "";
-  gameLogTable.value.participant = "";
-  if (typeof gameLogStore.clearGameLogTableEntityFilters === "function") {
-    void gameLogStore.clearGameLogTableEntityFilters().catch(logFailure("Failed to clear game log entity filters:"));
-    return;
-  }
-  lookupGameLog();
+  void gameLogStore.clearGameLogTableEntityFilters().catch(logFailure("Failed to clear game log entity filters:"));
 }
 
 function setFavoritesOnly(isActive: boolean) {
@@ -229,10 +237,10 @@ function handleViewModeChange(mode: SessionsViewMode) {
 }
 
 watch(
-  () => (route.name === "game-log" ? route.query["view"] : undefined),
-  (view) => {
-    if (view === "sightings") {
-      handleViewModeChange(view);
+  () => (route.name === "game-log" ? route.query : undefined),
+  (query) => {
+    if (query?.["view"] === "sightings") {
+      handleViewModeChange("sightings");
     }
   },
   { immediate: true }

@@ -1,69 +1,54 @@
 <template>
-  <div>
-    <DialogHeader>
-      <DialogTitle>{{ t("dialog.previous_instances.info") }}</DialogTitle>
+  <div class="flex w-full min-w-0 flex-col overflow-hidden">
+    <DialogHeader class="min-w-0">
+      <DialogTitle class="truncate">{{ t("dialog.previous_instances.info") }}</DialogTitle>
     </DialogHeader>
+
+    <div class="flex w-full min-w-0 flex-wrap items-center justify-between gap-2 py-2" data-testid="previous-instances-info-toolbar">
+      <div class="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
+        <ToggleGroup type="single" :model-value="viewMode" variant="outline" size="sm" class="shrink-0" @update:model-value="handleViewModeChange">
+          <TooltipWrapper :content="t('dialog.previous_instances.table_view')" side="bottom" :delay-duration="300">
+            <ToggleGroupItem value="table" class="px-2" :aria-label="t('dialog.previous_instances.table_view')">
+              <List class="size-4" />
+            </ToggleGroupItem>
+          </TooltipWrapper>
+          <TooltipWrapper :content="t('dialog.previous_instances.chart_view')" side="bottom" :delay-duration="300">
+            <ToggleGroupItem value="chart" class="px-2" :aria-label="t('dialog.previous_instances.chart_view')">
+              <BarChart3 class="size-4" />
+            </ToggleGroupItem>
+          </TooltipWrapper>
+        </ToggleGroup>
+        <Location :location="location.tag" class="min-w-0 flex-1 overflow-hidden text-sm" />
+        <TooltipWrapper v-if="seenSummary" side="bottom" :content="formatDateFilter(seen.lastAt, 'long')">
+          <span class="shrink-0 text-xs text-muted-foreground tabular-nums" data-testid="instance-seen-summary">{{ seenSummary }}</span>
+        </TooltipWrapper>
+      </div>
+      <InputGroupField
+        v-if="viewMode === 'table'"
+        v-model="search"
+        :placeholder="t('dialog.previous_instances.search_placeholder')"
+        size="sm"
+        class="w-40 max-w-full shrink-0"
+        clearable
+        data-testid="previous-instances-info-search"
+      />
+    </div>
 
     <DataTableLayout
       v-if="viewMode === 'table'"
-      class="min-w-0 w-full"
+      class="min-w-0 w-full max-h-full overflow-hidden"
       :table="table"
       :loading="loading"
-      :table-style="tableStyle"
       :page-sizes="pageSizes"
       :total-items="totalItems"
       :on-page-size-change="handlePageSizeChange"
       :on-page-change="handlePageChange"
       :on-sort-change="handleSortChange"
-    >
-      <template #toolbar>
-        <div class="flex items-center justify-between">
-          <div class="flex items-center gap-2 px-1 py-2">
-            <ToggleGroup type="single" :model-value="viewMode" variant="outline" @update:model-value="handleViewModeChange">
-              <TooltipWrapper :content="t('dialog.previous_instances.table_view')" side="bottom" :delay-duration="300">
-                <ToggleGroupItem value="table" class="px-2" :class="viewMode === 'table' && 'bg-accent text-accent-foreground'">
-                  <List class="size-4" />
-                </ToggleGroupItem>
-              </TooltipWrapper>
-              <TooltipWrapper :content="t('dialog.previous_instances.chart_view')" side="bottom" :delay-duration="300">
-                <ToggleGroupItem value="chart" class="px-2">
-                  <BarChart3 class="size-4" />
-                </ToggleGroupItem>
-              </TooltipWrapper>
-            </ToggleGroup>
-            <Location :location="location.tag" class="text-sm" />
-            <TooltipWrapper v-if="seenSummary" side="bottom" :content="formatDateFilter(seen.lastAt, 'long')">
-              <span class="shrink-0 text-xs text-muted-foreground tabular-nums" data-testid="instance-seen-summary">{{ seenSummary }}</span>
-            </TooltipWrapper>
-          </div>
-          <InputGroupField v-model="search" :placeholder="t('dialog.previous_instances.search_placeholder')" class="w-[150px]" clearable />
-        </div>
-      </template>
-    </DataTableLayout>
+    />
 
-    <div v-else-if="viewMode === 'chart'" class="flex flex-col min-w-0 w-full h-full">
-      <div class="flex items-center justify-between px-1 py-2">
-        <div class="flex items-center gap-2">
-          <ToggleGroup type="single" :model-value="viewMode" variant="outline" @update:model-value="handleViewModeChange">
-            <TooltipWrapper :content="t('dialog.previous_instances.table_view')" side="bottom" :delay-duration="300">
-              <ToggleGroupItem value="table" class="px-2">
-                <List class="size-4" />
-              </ToggleGroupItem>
-            </TooltipWrapper>
-            <TooltipWrapper :content="t('dialog.previous_instances.chart_view')" side="bottom" :delay-duration="300">
-              <ToggleGroupItem value="chart" class="px-2" :class="viewMode === 'chart' && 'bg-accent text-accent-foreground'">
-                <BarChart3 class="size-4" />
-              </ToggleGroupItem>
-            </TooltipWrapper>
-          </ToggleGroup>
-          <Location :location="location.tag" class="text-sm" />
-          <TooltipWrapper v-if="seenSummary" side="bottom" :content="formatDateFilter(seen.lastAt, 'long')">
-            <span class="shrink-0 text-xs text-muted-foreground tabular-nums">{{ seenSummary }}</span>
-          </TooltipWrapper>
-        </div>
-      </div>
-      <div class="flex-1 overflow-auto min-h-0">
-        <div v-if="chartLoading" class="flex items-center justify-center min-h-[200px]">
+    <div v-else-if="viewMode === 'chart'" class="flex min-w-0 w-full flex-col overflow-hidden">
+      <div class="min-h-0 min-w-0 flex-1 overflow-auto">
+        <div v-if="chartLoading" class="flex items-center justify-center min-h-50">
           <span class="text-muted-foreground text-sm">{{ t("view.friends_locations.loading_more") }}</span>
         </div>
         <PreviousInstancesInfoChart v-else :chart-data="chartData" />
@@ -138,7 +123,6 @@ const pageIndex = computed({
     dialogState.value.pageIndex = value;
   },
 });
-const tableStyle = { maxHeight: "100%" };
 const search = computed({
   get: () => dialogState.value.search,
   set: (value) => {

@@ -16,7 +16,7 @@
           ><h2 ref="heading" tabindex="-1" class="outline-none">{{ t("dialog.retained_history.favorites") }}</h2></DialogTitle
         ></DialogHeader
       >
-      <RetainedHistoryTable :key="userStore.currentUser.id" kind="favorite" />
+      <RetainedHistoryTable :key="userStore.currentUser.id" kind="favorite" auto-height />
     </DialogContent>
   </Dialog>
 </template>

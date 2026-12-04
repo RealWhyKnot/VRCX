@@ -51,12 +51,14 @@ describe("UserDialogHistoryRows", () => {
     expect(tip).not.toContain("Rank8 → Rank9");
   });
 
-  test("shows where I last spotted them and opens their sightings on click", async () => {
+  test("shows where I last spotted them with relative time and opens their sightings on click", async () => {
     const location = "wrld_1:75245~region(jp)";
     const wrapper = open("", [], { ...NO_SIGHTINGS, spottedAt: "2026-11-12T08:15:59.028Z", spottedLocation: location, spottedWorldName: "Sunset Bay" });
     const row = wrapper.get('[data-testid="user-spotted"]');
+    expect(row.classes()).toEqual(expect.arrayContaining(["group", "hover:text-foreground"]));
     expect(row.text()).toContain("dialog.user.info.spotted");
     expect(row.text()).toContain("Sunset Bay");
+    expect(row.text()).toContain("ago:2026-11-12T08:15:59.028Z");
     expect(wrapper.text()).toContain("date:2026-11-12T08:15:59.028Z");
     await row.trigger("click");
     expect(mocks.openWhereSeen).toHaveBeenCalledWith("sighted");
@@ -65,6 +67,7 @@ describe("UserDialogHistoryRows", () => {
 
   test("falls back to how long ago when the world name is unknown", () => {
     const wrapper = open("", [], { ...NO_SIGHTINGS, spottedAt: "2026-11-12T08:15:59.028Z", spottedLocation: "wrld_1:1" });
+    expect(wrapper.find('[data-testid="user-spotted-world"]').exists()).toBe(false);
     expect(wrapper.get('[data-testid="user-spotted"]').text()).toContain("ago:2026-11-12T08:15:59.028Z");
   });
 
@@ -76,12 +79,15 @@ describe("UserDialogHistoryRows", () => {
       hostedCount: 12345,
       lastHostedAt: "2026-11-11T00:00:00.000Z",
     });
-    expect(wrapper.get('[data-testid="user-hosted"]').text()).toContain("12,345");
-    await wrapper.get('[data-testid="user-hosted"]').trigger("click");
+    const hosted = wrapper.get('[data-testid="user-hosted"]');
+    expect(hosted.classes()).toEqual(expect.arrayContaining(["group", "hover:text-foreground"]));
+    expect(hosted.text()).toContain("12,345");
+    await hosted.trigger("click");
     expect(mocks.openWhereSeen).toHaveBeenCalledWith("hosted");
-    expect(wrapper.get('[data-testid="user-hosted"]').element.tagName).toBe("BUTTON");
+    expect(hosted.element.tagName).toBe("BUTTON");
     expect(wrapper.text()).toContain("date:2026-11-11T00:00:00.000Z");
-    const name = wrapper.get('[data-testid="user-spotted"] span:last-child');
-    expect(name.classes()).toEqual(expect.arrayContaining(["min-w-0", "truncate"]));
+    const name = wrapper.get('[data-testid="user-spotted-world"]');
+    expect(name.classes()).toEqual(expect.arrayContaining(["min-w-0", "truncate", "group-hover:text-foreground"]));
+    expect(name.classes()).not.toContain("text-muted-foreground");
   });
 });

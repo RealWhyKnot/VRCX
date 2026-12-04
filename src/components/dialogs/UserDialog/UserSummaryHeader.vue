@@ -75,7 +75,7 @@
               v-text="userDialog.ref.displayName || userDialog.id"
             ></span>
             <TooltipWrapper v-if="userDialog.publicProfileRef?.isEconomyCreator" side="top" :content="t('dialog.user.info.economy_creator')">
-              <BadgeCheck class="h-3.5 w-3.5 text-[#3b82f6]" />
+              <BadgeCheck class="h-3.5 w-3.5 text-(--brand-blue)" />
             </TooltipWrapper>
             <span v-if="userDialog.ref.pronouns" class="basis-full h-0"></span>
             <TooltipWrapper v-if="userDialog.ref.pronouns" side="top" :content="t('dialog.user.pronouns')">
@@ -107,16 +107,16 @@
         </div>
       </div>
 
-      <div v-show="!userDialog.loading" class="flex flex-wrap gap-1 text-[11px]">
+      <div v-show="!userDialog.loading" class="flex flex-wrap gap-1 text-xs">
         <TooltipWrapper side="top" :content="t('dialog.user.tags.trust_level')">
-          <Badge variant="outline" class="name h-5 px-1.5 text-[11px] leading-none" :class="userDialog.ref.$trustClass">
+          <Badge variant="outline" class="name h-5 px-1.5 text-xs leading-none" :class="userDialog.ref.$trustClass">
             <Shield class="h-2.5 w-2.5" /> {{ userDialog.ref.$trustLevel }}
           </Badge>
         </TooltipWrapper>
         <TooltipWrapper v-if="userDialog.id === currentUser.id && currentUser.accountStanding" side="top" :content="accountStandingTooltip">
           <Badge
             variant="outline"
-            class="h-5 px-1.5 text-[11px] leading-none capitalize"
+            class="h-5 px-1.5 text-xs leading-none capitalize"
             :class="currentUser.accountStanding === 'good' ? 'text-green-500 border-green-500!' : 'text-red-500 border-red-500!'"
           >
             <ShieldCheck v-if="currentUser.accountStanding === 'good'" class="h-2.5 w-2.5" />
@@ -125,7 +125,7 @@
           </Badge>
         </TooltipWrapper>
         <TooltipWrapper v-if="userDialog.ref.ageVerified && userDialog.ref.ageVerificationStatus" side="top" :content="t('dialog.user.tags.age_verified')">
-          <Badge variant="outline" class="h-5 px-1.5 text-[11px] leading-none text-[#3b82f6] border-[#3b82f6]!">
+          <Badge variant="outline" class="h-5 px-1.5 text-xs leading-none text-(--brand-blue) border-(--brand-blue)!">
             <template v-if="userDialog.ref.ageVerificationStatus === '18+'"> <IdCard class="h-2.5 w-2.5" /> 18+ </template>
             <template v-else>
               <IdCard class="h-2.5 w-2.5" />
@@ -133,19 +133,19 @@
           </Badge>
         </TooltipWrapper>
         <TooltipWrapper v-if="userDialog.isFriend && userDialog.friend" side="top" :content="t('dialog.user.tags.friend_number')">
-          <Badge variant="outline" class="h-5 px-1.5 text-[11px] leading-none text-amber-400 border-amber-400!">
+          <Badge variant="outline" class="h-5 px-1.5 text-xs leading-none text-amber-400 border-amber-400!">
             <UserPlus class="h-2.5 w-2.5" />
             {{ userDialog.ref.$friendNumber ? userDialog.ref.$friendNumber : "" }}
           </Badge>
         </TooltipWrapper>
         <TooltipWrapper v-if="userDialog.mutualFriendCount" side="top" :content="t('dialog.user.tags.mutual_friends')">
-          <Badge variant="outline" class="h-5 px-1.5 text-[11px] leading-none border-zinc-500/50! dark:border-zinc-400!">
+          <Badge variant="outline" class="h-5 px-1.5 text-xs leading-none border-zinc-500/50! dark:border-zinc-400!">
             <Users class="h-2.5 w-2.5" />
             {{ userDialog.mutualFriendCount }}
           </Badge>
         </TooltipWrapper>
         <TooltipWrapper v-if="userDialog.mutualGroupCount" side="top" :content="t('dialog.user.tags.mutual_groups')">
-          <Badge variant="outline" class="h-5 px-1.5 text-[11px] leading-none border-zinc-500/50! dark:border-zinc-400!">
+          <Badge variant="outline" class="h-5 px-1.5 text-xs leading-none border-zinc-500/50! dark:border-zinc-400!">
             <Network class="h-2.5 w-2.5" />
             {{ userDialog.mutualGroupCount }}
           </Badge>
@@ -153,47 +153,47 @@
         <TooltipWrapper v-if="userDialog.ref.discordId" side="top" :content="t('dialog.user.tags.open_in_discord')">
           <Badge
             variant="outline"
-            class="h-5 px-1.5 text-[11px] leading-none text-[#7289da] border-[#7289da]! cursor-pointer"
+            class="h-5 px-1.5 text-xs leading-none text-(--brand-discord) border-(--brand-discord)! cursor-pointer"
             @click="openDiscordProfile(userDialog.ref.discordId)"
           >
-            <i class="ri-discord-line inline-flex mt-0.5 h-2.5 w-2.5 items-center justify-center text-[10px] leading-none before:block before:leading-none"></i>
+            <i class="ri-discord-line inline-flex mt-0.5 h-3 w-3 items-center justify-center text-xs leading-none before:block before:leading-none"></i>
             {{ t("dialog.user.tags.discord") }}
           </Badge>
         </TooltipWrapper>
-        <Badge v-if="userDialog.ref.$isTroll" variant="outline" class="x-tag-troll h-5 px-1.5 text-[11px] leading-none">
+        <Badge v-if="userDialog.ref.$isTroll" variant="outline" class="x-tag-troll h-5 px-1.5 text-xs leading-none">
           {{ t("view.settings.appearance.user_colors.trust_levels.nuisance") }}
         </Badge>
-        <Badge v-if="userDialog.ref.$isProbableTroll" variant="outline" class="x-tag-troll h-5 px-1.5 text-[11px] leading-none">
+        <Badge v-if="userDialog.ref.$isProbableTroll" variant="outline" class="x-tag-troll h-5 px-1.5 text-xs leading-none">
           {{ t("view.favorite.avatars.almost_nuisance") }}
         </Badge>
-        <Badge v-if="userDialog.ref.$isModerator" variant="outline" class="x-tag-vip h-5 px-1.5 text-[11px] leading-none">
+        <Badge v-if="userDialog.ref.$isModerator" variant="outline" class="x-tag-vip h-5 px-1.5 text-xs leading-none">
           {{ t("dialog.user.tags.vrchat_team") }}
         </Badge>
         <TooltipWrapper v-if="userDialog.ref.$platform === 'standalonewindows'" side="top" content="PC">
-          <Badge variant="outline" class="h-5 px-1.5 text-[11px] text-platform-pc border-platform-pc!">
+          <Badge variant="outline" class="h-5 px-1.5 text-xs text-platform-pc border-platform-pc!">
             <Monitor class="h-3 w-3 text-platform-pc" />
             PC
           </Badge>
         </TooltipWrapper>
         <TooltipWrapper v-else-if="userDialog.ref.$platform === 'android'" side="top" content="Android">
-          <Badge variant="outline" class="h-5 px-1.5 text-[11px] text-platform-quest border-platform-quest!">
+          <Badge variant="outline" class="h-5 px-1.5 text-xs text-platform-quest border-platform-quest!">
             <Smartphone class="h-3 w-3 text-platform-quest" />
             Android
           </Badge>
         </TooltipWrapper>
         <TooltipWrapper v-else-if="userDialog.ref.$platform === 'ios'" side="top" content="iOS">
-          <Badge variant="outline" class="h-5 px-1.5 text-[11px] text-platform-ios border-platform-ios">
+          <Badge variant="outline" class="h-5 px-1.5 text-xs text-platform-ios border-platform-ios">
             <Apple class="h-3 w-3 text-platform-ios" />
             iOS
           </Badge>
         </TooltipWrapper>
-        <Badge v-else-if="userDialog.ref.$platform" variant="outline" class="h-5 px-1.5 text-[11px] leading-none text-muted-foreground">
+        <Badge v-else-if="userDialog.ref.$platform" variant="outline" class="h-5 px-1.5 text-xs leading-none text-muted-foreground">
           {{ userDialog.ref.$platform }}
         </Badge>
         <Badge
           v-if="userDialog.ref.$customTag"
           variant="outline"
-          class="name h-5 px-1.5 text-[11px] leading-none text-[var(--custom-tag-colour,var(--foreground))] [border-color:var(--custom-tag-colour,var(--border))]"
+          class="name h-5 px-1.5 text-xs leading-none text-[var(--custom-tag-colour,var(--foreground))] [border-color:var(--custom-tag-colour,var(--border))]"
           :style="{
             '--custom-tag-colour': userDialog.ref.$customTagColour,
           }"
@@ -206,7 +206,7 @@
           v-for="item in userDialog.ref.$languages"
           :key="item.key"
           variant="outline"
-          class="h-5 px-1.5 inline-flex items-center gap-1 text-[11px] leading-none border-muted-foreground/30"
+          class="h-5 px-1.5 inline-flex items-center gap-1 text-xs leading-none border-muted-foreground/30"
         >
           <span class="flags inline-block shrink-0 self-center" :class="languageClass(item.key)"></span>
           <span class="inline-flex items-center leading-none">{{ item.value }} ({{ item.key }})</span>
@@ -265,35 +265,57 @@
         </TooltipWrapper>
       </div>
 
+      <div
+        v-if="currentUser.id === userDialog.id && userDialog.visible && currentUser.id"
+        class="border-t border-muted-foreground/20 flex flex-col gap-1.5 pt-1.5"
+        data-testid="user-subscription-section"
+      >
+        <UserSubscriptionStatus :user-id="currentUser.id" :is-supporter="currentUser.$isVRCPlus" />
+      </div>
+
       <div v-if="currentUser.id === userDialog.id" class="border-t border-muted-foreground/20 flex flex-col gap-1.5 pt-1.5">
-        <UserSubscriptionStatus v-if="userDialog.visible && currentUser.id" :user-id="currentUser.id" :is-supporter="currentUser.$isVRCPlus" />
-        <div class="flex justify-between items-center text-xs cursor-pointer hover:text-foreground" @click="toggleAvatarCopying">
-          <span class="text-muted-foreground">{{ t("dialog.user.info.avatar_cloning") }}</span>
-          <span class="text-muted-foreground">{{
+        <div
+          class="group flex justify-between items-center text-xs text-muted-foreground cursor-pointer transition-colors hover:text-foreground"
+          @click="toggleAvatarCopying"
+        >
+          <span class="group-hover:text-foreground">{{ t("dialog.user.info.avatar_cloning") }}</span>
+          <span class="group-hover:text-foreground">{{
             currentUser.allowAvatarCopying ? t("dialog.user.info.avatar_cloning_allow") : t("dialog.user.info.avatar_cloning_deny")
           }}</span>
         </div>
-        <div class="flex justify-between items-center text-xs cursor-pointer hover:text-foreground" @click="toggleAllowBooping">
-          <span class="text-muted-foreground">{{ t("dialog.user.info.booping") }}</span>
-          <span class="text-muted-foreground">{{
+        <div
+          class="group flex justify-between items-center text-xs text-muted-foreground cursor-pointer transition-colors hover:text-foreground"
+          @click="toggleAllowBooping"
+        >
+          <span class="group-hover:text-foreground">{{ t("dialog.user.info.booping") }}</span>
+          <span class="group-hover:text-foreground">{{
             currentUser.isBoopingEnabled ? t("dialog.user.info.avatar_cloning_allow") : t("dialog.user.info.avatar_cloning_deny")
           }}</span>
         </div>
-        <div class="flex justify-between items-center text-xs cursor-pointer hover:text-foreground" @click="toggleSharedConnectionsOptOut">
-          <span class="text-muted-foreground">{{ t("dialog.user.info.show_mutual_friends") }}</span>
-          <span class="text-muted-foreground">{{
+        <div
+          class="group flex justify-between items-center text-xs text-muted-foreground cursor-pointer transition-colors hover:text-foreground"
+          @click="toggleSharedConnectionsOptOut"
+        >
+          <span class="group-hover:text-foreground">{{ t("dialog.user.info.show_mutual_friends") }}</span>
+          <span class="group-hover:text-foreground">{{
             !currentUser.hasSharedConnectionsOptOut ? t("dialog.user.info.avatar_cloning_allow") : t("dialog.user.info.avatar_cloning_deny")
           }}</span>
         </div>
-        <div class="flex justify-between items-center text-xs cursor-pointer hover:text-foreground" @click="toggleDiscordFriendsOptOut">
-          <span class="text-muted-foreground">{{ t("dialog.user.info.show_discord_connections") }}</span>
-          <span class="text-muted-foreground">{{
+        <div
+          class="group flex justify-between items-center text-xs text-muted-foreground cursor-pointer transition-colors hover:text-foreground"
+          @click="toggleDiscordFriendsOptOut"
+        >
+          <span class="group-hover:text-foreground">{{ t("dialog.user.info.show_discord_connections") }}</span>
+          <span class="group-hover:text-foreground">{{
             !currentUser.hasDiscordFriendsOptOut ? t("dialog.user.info.avatar_cloning_allow") : t("dialog.user.info.avatar_cloning_deny")
           }}</span>
         </div>
-        <div class="flex justify-between items-center text-xs cursor-pointer hover:text-foreground" @click="toggleReducedProfileAnimations">
-          <span class="text-muted-foreground">{{ t("dialog.user.info.reduced_profile_animations") }}</span>
-          <span class="text-muted-foreground">{{
+        <div
+          class="group flex justify-between items-center text-xs text-muted-foreground cursor-pointer transition-colors hover:text-foreground"
+          @click="toggleReducedProfileAnimations"
+        >
+          <span class="group-hover:text-foreground">{{ t("dialog.user.info.reduced_profile_animations") }}</span>
+          <span class="group-hover:text-foreground">{{
             currentUserClientConfig.accessReduceDecorAnim ? t("dialog.user.info.avatar_cloning_allow") : t("dialog.user.info.avatar_cloning_deny")
           }}</span>
         </div>

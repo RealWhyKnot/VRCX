@@ -86,14 +86,15 @@ describe("InstancePeople.vue", () => {
   });
 
   test("renders nothing when the instance has no pictures or has not loaded", () => {
-    expect(open(null).find("button").exists()).toBe(false);
+    expect(open(null).find('[data-testid="instance-people-strip"]').exists()).toBe(false);
     expect(open({ userCount: 30 }).find("button").exists()).toBe(false);
     expect(open({ userCount: 30, userIcons: [] }).find('[data-testid="faces-hidden"]').exists()).toBe(false);
   });
 
-  test("keeps a crowded instance to one fixed row", () => {
+  test("labels the spotted faces strip and keeps a crowded instance to one fixed row", () => {
     const crowd = Array.from({ length: 300 }, (_, position) => icon(`crowd${position}`));
     const wrapper = open({ userCount: 987654321, userIcons: crowd });
+    expect(wrapper.get('[data-testid="instance-people-label"]').text()).toBe("dialog.previous_instances.spotted");
     const strip = wrapper.get('[data-testid="instance-people"]');
     expect(strip.findAll("button")).toHaveLength(8);
     expect(strip.classes()).toEqual(expect.arrayContaining(["h-6", "min-w-0", "overflow-hidden"]));

@@ -155,9 +155,48 @@ describe("useInstanceBrowser", () => {
     const { scope, browser } = setup();
     await browser.refresh();
     browser.searchText.value = "world 2";
+    expect(browser.hasActiveFilters.value).toBe(true);
     expect(browser.visibleInstances.value.map((instance) => instance.location)).toEqual(["wrld_1:2"]);
     browser.resetFilters();
     expect(browser.searchText.value).toBe("");
+    expect(browser.hasActiveFilters.value).toBe(false);
+    scope.stop();
+  });
+
+  test("extracts worldAuthorId from raw discover payloads", async () => {
+    mocks.discoverInstances.mockResolvedValueOnce({
+      instances: [
+        {
+          worldId: "wrld_1",
+          instanceId: "1",
+          location: "wrld_1:1",
+          world: { id: "wrld_1", name: "World 1", authorId: "usr_author_1", authorName: "Mika" },
+        },
+        {
+          worldId: "wrld_2",
+          instanceId: "2",
+          location: "wrld_2:2",
+          world: { id: "wrld_2", name: "World 2", authorId: "not_a_user", authorName: "Other" },
+        },
+      ],
+    });
+    const { scope, browser } = setup();
+    await browser.refresh();
+    expect(browser.visibleInstances.value.map((instance) => instance.worldAuthorId)).toEqual(["usr_author_1", ""]);
+    scope.stop();
+  });
+
+  test("tracks active filters across discover and active sources", () => {
+    const { scope, browser } = setup();
+    expect(browser.hasActiveFilters.value).toBe(false);
+    browser.filters.value.region = "eu";
+    expect(browser.hasActiveFilters.value).toBe(true);
+    browser.source.value = "active";
+    expect(browser.hasActiveFilters.value).toBe(false);
+    browser.searchText.value = "rooftop";
+    expect(browser.hasActiveFilters.value).toBe(true);
+    browser.resetFilters();
+    expect(browser.hasActiveFilters.value).toBe(false);
     scope.stop();
   });
 });

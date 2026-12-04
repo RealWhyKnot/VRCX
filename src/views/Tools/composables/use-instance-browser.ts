@@ -29,13 +29,33 @@ export function useInstanceBrowser(peopleAt?: (instance: DiscoveredInstance) => 
   let latest = 0;
   let nextOffset = 0;
 
-  const visibleInstances = computed(() => filterDiscovered(instances.value, searchText.value, peopleAt));
+  const hasActiveFilters = computed(() => {
+    if (searchText.value.trim().length > 0) {
+      return true;
+    }
+    if (source.value !== "discover") {
+      return false;
+    }
+    const current = filters.value;
+    return Boolean(
+      current.region ||
+      current.platform ||
+      current.categoryId ||
+      current.vibeIds.length > 0 ||
+      current.minOccupants > 0 ||
+      current.isGroupHosted ||
+      current.isTrendingOnly
+    );
+  });
+
+  const visibleInstances = computed<DiscoveredInstance[]>(() => filterDiscovered(instances.value, searchText.value, peopleAt));
 
   async function fetchPage(offset: number): Promise<DiscoveredInstance[]> {
-    if (source.value === "active") {
-      return parseDiscovery(await instanceRequest.getActiveInstances({ n: DISCOVER_PAGE_SIZE, offset }));
-    }
-    return parseDiscovery(await instanceRequest.discoverInstances(buildDiscoverQuery(filters.value)));
+    const raw: unknown =
+      source.value === "active"
+        ? await instanceRequest.getActiveInstances({ n: DISCOVER_PAGE_SIZE, offset })
+        : await instanceRequest.discoverInstances(buildDiscoverQuery(filters.value));
+    return parseDiscovery(raw);
   }
 
   async function load(offset: number): Promise<void> {
@@ -115,6 +135,7 @@ export function useInstanceBrowser(peopleAt?: (instance: DiscoveredInstance) => 
     searchText,
     instances,
     visibleInstances,
+    hasActiveFilters,
     isLoading,
     hasLoadFailed,
     hasMore,

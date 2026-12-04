@@ -90,6 +90,7 @@ describe("toDiscoveredInstance", () => {
     expect(toDiscoveredInstance(row({ friendIcons: ["a", "b"], vibeIds: ["v1", 7], queueSize: 3 }))).toMatchObject({
       location: "wrld_1:12345~region(eu)",
       worldName: "Rooftop",
+      worldAuthorId: "",
       worldAuthorName: "Mika",
       worldImageUrl: "https://example.test/t.png",
       userCount: 12,
@@ -118,6 +119,11 @@ describe("toDiscoveredInstance", () => {
 
   test.each([[null], ["text"], [[]], [{}], [{ instanceId: "1" }]])("rejects %j", (input) => {
     expect(toDiscoveredInstance(input)).toBeUndefined();
+  });
+
+  test("extracts valid usr_ world author ids and clears non-user values", () => {
+    expect(toDiscoveredInstance(row({ world: { id: "wrld_1", name: "Rooftop", authorId: "usr_mika", authorName: "Mika" } }))?.worldAuthorId).toBe("usr_mika");
+    expect(toDiscoveredInstance(row({ world: { id: "wrld_1", name: "Rooftop", authorId: "grp_not_user", authorName: "Mika" } }))?.worldAuthorId).toBe("");
   });
 
   test("turns bad numbers into zero", () => {

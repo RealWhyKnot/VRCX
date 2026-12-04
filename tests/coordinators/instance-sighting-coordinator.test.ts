@@ -253,6 +253,7 @@ describe("instance sighting coordinator", () => {
           displayName: "",
           description: "",
           worldName: "Black Cat",
+          worldAuthorId: "",
           worldAuthorName: "",
           worldImageUrl: "",
           userCount: 40,

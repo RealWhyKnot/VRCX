@@ -1,8 +1,8 @@
 <template>
-  <div class="border-b border-border last:border-b-0" :class="{ 'border-b-0': isLast }">
+  <div class="min-w-0 max-w-full overflow-x-hidden border-b border-border last:border-b-0" :class="{ 'border-b-0': isLast }">
     <button
       type="button"
-      class="sticky top-0 z-[5] flex items-center gap-2 px-3 py-2 bg-muted/80 backdrop-blur-sm w-full text-left border-none cursor-pointer hover:bg-muted transition-colors border-b border-border"
+      class="sticky top-0 z-[5] flex min-w-0 max-w-full w-full items-center gap-2 overflow-hidden px-3 py-2 bg-muted/80 backdrop-blur-sm text-left border-none cursor-pointer hover:bg-muted transition-colors border-b border-border"
       @click="collapsed = !collapsed"
     >
       <ChevronRight
@@ -42,7 +42,7 @@
       </div>
     </button>
 
-    <div v-if="!collapsed && segment.events && segment.events.length > 0" class="py-1 px-1">
+    <div v-if="!collapsed && segment.events && segment.events.length > 0" class="min-w-0 max-w-full overflow-x-hidden py-1 px-1">
       <GameLogSessionsEvent v-for="(event, idx) in segment.events" :key="idx" :event="event" />
     </div>
   </div>

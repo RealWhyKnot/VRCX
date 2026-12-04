@@ -1,92 +1,146 @@
 <template>
-  <div class="@container flex min-h-0 min-w-0 flex-col gap-2">
-    <div class="min-h-0 overflow-y-auto" :aria-busy="isLoading">
-      <Table class="table-fixed">
-        <TableHeader>
-          <TableRow>
-            <TableHead scope="col" class="w-1/3 @max-[19.5rem]:w-26">{{ t("table.friendLog.date") }}</TableHead>
-            <TableHead scope="col">{{ columnLabel }}</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          <TableRow v-for="item in items" :key="item.id">
-            <TableCell class="align-top"
-              ><time class="block whitespace-normal wrap-anywhere tabular-nums" :datetime="item.at" :title="item.date">{{ item.date }}</time></TableCell
+  <DataTableLayout
+    class="min-w-0"
+    :table="table.table"
+    :loading="isLoading"
+    :total-items="filteredItems.length"
+    :auto-height="autoHeight"
+    :enable-column-reorder="false"
+    :enable-column-visibility="false"
+    :aria-busy="isLoading || isLoadingMore"
+    data-testid="retained-history-table"
+  >
+    <template #toolbar>
+      <div class="flex min-w-0 flex-wrap items-center justify-between gap-2">
+        <div class="flex min-w-0 items-center gap-1.5">
+          <TooltipWrapper side="bottom" :content="t('common.actions.refresh')">
+            <Button
+              class="rounded-full"
+              variant="ghost"
+              size="icon-sm"
+              :aria-label="t('common.actions.refresh')"
+              :disabled="isLoading || isLoadingMore"
+              data-testid="retained-history-refresh"
+              @click="reload"
             >
-            <TableCell>
-              <div class="flex min-w-0 items-center gap-2">
-                <Avatar v-if="kind === 'avatar'" class="size-7 shrink-0 rounded">
-                  <AvatarImage v-if="item.image" :src="item.image" alt="" class="object-cover" />
-                  <AvatarFallback class="rounded"><Image class="size-4 text-muted-foreground" aria-hidden="true" /></AvatarFallback>
-                </Avatar>
-                <div class="min-w-0 flex-1">
-                  <span class="block truncate" :title="item.title">{{ item.title }}</span>
-                  <Location
-                    v-if="item.location"
-                    :location="item.location"
-                    :hint="item.worldName"
-                    :grouphint="item.groupName"
-                    :can-fetch-names="false"
-                    has-full-text-tooltip
-                    enable-context-menu
-                    class="min-w-0 text-xs text-muted-foreground"
-                    :title="item.location"
-                  />
-                  <ProfileHistoryTags v-else-if="item.tags" :tags="item.tags" />
-                  <span v-else-if="item.detail" class="block truncate text-xs text-muted-foreground" :title="item.detail">{{ item.detail }}</span>
-                </div>
-              </div>
-            </TableCell>
-          </TableRow>
-        </TableBody>
-      </Table>
-      <div v-if="isLoading" role="status" class="flex justify-center p-4"><Spinner /></div>
-      <div v-else-if="hasError" role="alert" class="flex flex-wrap items-center justify-center gap-2 p-3 text-sm">
-        {{ t("view.tools.people_patterns.load_failed") }}
-        <Button size="sm" variant="outline" @click="load(requestedPage)">{{ t("common.actions.retry") }}</Button>
+              <Spinner v-if="isLoading" />
+              <RefreshCw v-else />
+            </Button>
+          </TooltipWrapper>
+          <span class="truncate text-sm tabular-nums" data-testid="retained-history-count">
+            {{ t("dialog.user.worlds.total_count", { count: filteredItems.length }) }}
+          </span>
+          <Button
+            v-if="hasMore"
+            size="sm"
+            variant="outline"
+            class="shrink-0"
+            :disabled="isLoading || isLoadingMore"
+            data-testid="retained-history-load-more"
+            @click="loadMore"
+          >
+            <Spinner v-if="isLoadingMore" />
+            {{ t("common.load_more") }}
+          </Button>
+        </div>
+        <InputGroupField
+          v-model="search"
+          :maxlength="MAX_FILTER_LENGTH"
+          :placeholder="t('dialog.user.where_seen.search_placeholder')"
+          size="sm"
+          clearable
+          class="w-40 min-w-0"
+          data-testid="retained-history-search"
+        />
       </div>
-      <DataTableEmpty v-else-if="!items.length" />
-    </div>
-    <div v-if="page || hasNext" class="flex shrink-0 justify-end gap-2">
-      <Button size="sm" variant="outline" :disabled="isLoading || !page" @click="load(page - 1)">{{ t("table.pagination.previous") }}</Button>
-      <Button size="sm" variant="outline" :disabled="isLoading || !hasNext" @click="load(page + 1)">{{ t("table.pagination.next") }}</Button>
-    </div>
-  </div>
+      <div v-if="hasError && filteredItems.length > 0" role="alert" class="mt-2 flex flex-wrap items-center justify-center gap-2 text-sm">
+        {{ t("view.tools.people_patterns.load_failed") }}
+        <Button size="sm" variant="outline" @click="reload">{{ t("common.actions.retry") }}</Button>
+      </div>
+    </template>
+    <template #empty>
+      <div v-if="hasError" role="alert" class="flex flex-wrap items-center justify-center gap-2 p-3 text-sm">
+        {{ t("view.tools.people_patterns.load_failed") }}
+        <Button size="sm" variant="outline" @click="reload">{{ t("common.actions.retry") }}</Button>
+      </div>
+      <DataTableEmpty v-else-if="!isLoading" :type="items.length === 0 ? 'nodata' : 'nomatch'" />
+    </template>
+  </DataTableLayout>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch } from "vue";
+import { computed, h, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { Image } from "lucide-vue-next";
+import { Image, RefreshCw } from "lucide-vue-next";
+
 import Avatar from "@/components/ui/avatar/Avatar.vue";
-import AvatarImage from "@/components/ui/avatar/AvatarImage.vue";
 import AvatarFallback from "@/components/ui/avatar/AvatarFallback.vue";
+import AvatarImage from "@/components/ui/avatar/AvatarImage.vue";
 import Button from "@/components/ui/button/Button.vue";
 import DataTableEmpty from "@/components/ui/data-table/DataTableEmpty.vue";
+import DataTableLayout from "@/components/ui/data-table/DataTableLayout.vue";
+import InputGroupField from "@/components/ui/input-group/InputGroupField.vue";
 import Spinner from "@/components/ui/spinner/Spinner.vue";
-import Table from "@/components/ui/table/Table.vue";
-import TableBody from "@/components/ui/table/TableBody.vue";
-import TableCell from "@/components/ui/table/TableCell.vue";
-import TableHead from "@/components/ui/table/TableHead.vue";
-import TableHeader from "@/components/ui/table/TableHeader.vue";
-import TableRow from "@/components/ui/table/TableRow.vue";
-import { formatDateFilter } from "@/coordinators/date-coordinator";
-import { retainedEvents, type HistoryRow } from "@/services/database/retained-events";
+import TooltipWrapper from "@/components/ui/tooltip/TooltipWrapper.vue";
 import Location from "@/components/Location.vue";
+import { showAvatarDialog } from "@/coordinators/avatar-coordinator";
+import { formatDateFilter } from "@/coordinators/date-coordinator";
+import { useVrcxVueTable, type VrcxColumn } from "@/lib/table/use-vrcx-vue-table";
+import { retainedEvents, type HistoryRow } from "@/services/database/retained-events";
+import { MAX_FILTER_LENGTH } from "@/shared/utils/instance-sightings";
+import { logError } from "@/stores/vrcx-messages";
+import { sortButton } from "@/views/Tools/table-cells.tsx";
 import ProfileHistoryTags from "./ProfileHistoryTags.vue";
 import { historyText } from "./history-text";
 
-const props = defineProps<{ kind: "avatar" | "profile" | "platform" | "favorite"; userId?: string }>();
+type HistoryItem = {
+  id: number;
+  at: string;
+  date: string;
+  title: string;
+  detail: string;
+  avatarId: string;
+  location: string;
+  worldName: string;
+  groupName: string;
+  tags: string[] | undefined;
+  image: string;
+};
+
+const BATCH_SIZE = 500;
+const PAGE_SIZE = 25;
+
+const props = withDefaults(
+  defineProps<{
+    kind: "avatar" | "profile" | "platform" | "favorite";
+    userId?: string | undefined;
+    autoHeight?: boolean;
+  }>(),
+  {
+    userId: undefined,
+    autoHeight: false,
+  }
+);
+
 const { t } = useI18n();
 const rows = shallowRef<HistoryRow[]>([]);
-const pageSize = 25;
-const cursors: (number | null)[] = [null];
+const search = ref("");
 const isLoading = ref(false);
-const hasNext = ref(false);
+const isLoadingMore = ref(false);
+const hasMore = ref(false);
 const hasError = ref(false);
-const page = ref(0);
-const requestedPage = ref(0);
 let revision = 0;
+
+const oldestId = computed(() => {
+  let min: number | null = null;
+  for (const row of rows.value) {
+    if (min === null || row.id < min) {
+      min = row.id;
+    }
+  }
+  return min;
+});
+
 const columnLabel = computed(() =>
   t(
     { avatar: "table.playerList.avatar", profile: "dialog.retained_history.profile", platform: "table.playerList.platform", favorite: "nav_tooltip.favorites" }[
@@ -94,16 +148,19 @@ const columnLabel = computed(() =>
     ]
   )
 );
-const items = computed(() =>
+
+const items = computed<HistoryItem[]>(() =>
   rows.value.map((row) => {
     let title = row.detail;
     let detail = "";
+    let avatarId = "";
     let image = "";
     let location = "";
     let tags: string[] | undefined;
     switch (props.kind) {
       case "avatar": {
         title = historyText(row.data, "avatarName") || row.detail;
+        avatarId = historyText(row.data, "avatarId");
         image = historyText(row.data, "thumbnailImageUrl") || historyText(row.data, "imageUrl");
         location = historyText(row.data, "location");
         break;
@@ -142,6 +199,7 @@ const items = computed(() =>
       date: formatDateFilter(row.createdAt, "long"),
       title,
       detail,
+      avatarId,
       location,
       worldName: historyText(row.data, "worldName"),
       groupName: historyText(row.data, "groupName"),
@@ -151,42 +209,169 @@ const items = computed(() =>
   })
 );
 
-function read(before: number | null) {
-  const limit = pageSize + 1;
-  if (props.kind === "favorite") return retainedEvents.getFavoriteHistory(limit, before);
-  if (!props.userId) return Promise.resolve([]);
-  if (props.kind === "profile") return retainedEvents.getProfileHistory(props.userId, limit, before);
-  if (props.kind === "platform") return retainedEvents.getFriendPlatformHistory(props.userId, limit, before);
-  return retainedEvents.getPlayerAvatarHistory(props.userId, limit, before);
+const filteredItems = computed(() => {
+  const query = search.value.trim().toLowerCase();
+  if (!query) return items.value;
+  return items.value.filter((item) =>
+    [item.title, item.detail, item.worldName, item.groupName, item.location, ...(item.tags ?? [])].some((part) => part.toLowerCase().includes(query))
+  );
+});
+
+function renderContentCell(item: HistoryItem) {
+  const titleNode =
+    props.kind === "avatar" && item.avatarId
+      ? h(
+          "button",
+          {
+            type: "button",
+            class:
+              "block min-w-0 max-w-full cursor-pointer truncate rounded-sm text-left font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring",
+            title: item.title,
+            "data-testid": "retained-avatar-link",
+            onClick: () => showAvatarDialog(item.avatarId),
+          },
+          item.title
+        )
+      : h("span", { class: "block truncate", title: item.title }, item.title);
+
+  const detailNode = item.location
+    ? h("div", { class: "min-w-0 text-xs text-muted-foreground", title: item.location }, [
+        h(Location, {
+          location: item.location,
+          hint: item.worldName,
+          grouphint: item.groupName,
+          canFetchNames: false,
+          hasFullTextTooltip: true,
+          enableContextMenu: true,
+        }),
+      ])
+    : item.tags
+      ? h(ProfileHistoryTags, { tags: item.tags })
+      : item.detail
+        ? h("span", { class: "block truncate text-xs text-muted-foreground", title: item.detail }, item.detail)
+        : null;
+
+  const avatarNode =
+    props.kind === "avatar"
+      ? h(
+          Avatar,
+          { class: "size-7 shrink-0 rounded" },
+          {
+            default: () => [
+              item.image ? h(AvatarImage, { src: item.image, class: "object-cover" }) : null,
+              h(AvatarFallback, { class: "rounded" }, { default: () => h(Image, { class: "size-4 text-muted-foreground", "aria-hidden": "true" }) }),
+            ],
+          }
+        )
+      : null;
+
+  return h("div", { class: "flex min-w-0 items-center gap-2 pl-2" }, [avatarNode, h("div", { class: "min-w-0 flex-1" }, [titleNode, detailNode])]);
 }
 
-async function load(target: number) {
+const columns = computed<VrcxColumn<HistoryItem>[]>(() => [
+  {
+    id: "at",
+    accessorKey: "at",
+    size: 170,
+    minSize: 130,
+    meta: { tdClass: "align-top", label: () => t("table.friendLog.date") },
+    header: ({ column }) => sortButton(column, t("table.friendLog.date")),
+    cell: ({ row }) =>
+      h("time", { class: "block whitespace-normal wrap-anywhere pl-2 tabular-nums", datetime: row.original.at, title: row.original.date }, row.original.date),
+  },
+  {
+    id: "title",
+    accessorKey: "title",
+    size: 280,
+    minSize: 180,
+    meta: { stretch: true, label: () => columnLabel.value },
+    header: ({ column }) => sortButton(column, columnLabel.value),
+    cell: ({ row }) => renderContentCell(row.original),
+  },
+]);
+
+const table = useVrcxVueTable({
+  persistKey: `retainedHistory:${props.kind}`,
+  get data() {
+    return filteredItems.value;
+  },
+  columns,
+  getRowId: (entry) => String(entry.id),
+  initialSorting: [{ id: "at", desc: true }],
+  initialPagination: { pageIndex: 0, pageSize: PAGE_SIZE },
+  tableOptions: { autoResetPageIndex: false },
+});
+
+watch(search, () => {
+  table.pagination.value = { ...table.pagination.value, pageIndex: 0 };
+});
+
+function read(beforeId: number | null) {
+  if (props.kind === "favorite") return retainedEvents.getFavoriteHistory(BATCH_SIZE, beforeId);
+  if (!props.userId) return Promise.resolve([]);
+  if (props.kind === "profile") return retainedEvents.getProfileHistory(props.userId, BATCH_SIZE, beforeId);
+  if (props.kind === "platform") return retainedEvents.getFriendPlatformHistory(props.userId, BATCH_SIZE, beforeId);
+  return retainedEvents.getPlayerAvatarHistory(props.userId, BATCH_SIZE, beforeId);
+}
+
+async function load(beforeId: number | null = null) {
+  const isAppending = beforeId !== null;
+  if (isAppending && (isLoading.value || isLoadingMore.value || !hasMore.value)) {
+    return;
+  }
   const current = ++revision;
-  requestedPage.value = target;
-  isLoading.value = true;
+  if (isAppending) {
+    isLoadingMore.value = true;
+  } else {
+    isLoading.value = true;
+    isLoadingMore.value = false;
+  }
   hasError.value = false;
   try {
-    const result = await read(cursors[target] ?? null);
+    const page = await read(beforeId);
     if (current !== revision) return;
-    rows.value = result.slice(0, pageSize);
-    page.value = target;
-    hasNext.value = result.length > pageSize;
-    const last = rows.value.at(-1);
-    if (last) cursors.splice(target + 1, cursors.length, last.id);
-  } catch {
-    if (current === revision) hasError.value = true;
+    if (isAppending) {
+      const seen = new Set(rows.value.map((row) => row.id));
+      const fresh = page.filter((row) => !seen.has(row.id));
+      rows.value = [...rows.value, ...fresh];
+      hasMore.value = page.length === BATCH_SIZE && fresh.length > 0;
+    } else {
+      rows.value = page;
+      hasMore.value = page.length === BATCH_SIZE;
+    }
+  } catch (error) {
+    if (current === revision) {
+      hasError.value = true;
+      logError(error);
+    }
   } finally {
-    if (current === revision) isLoading.value = false;
+    if (current === revision) {
+      isLoading.value = false;
+      isLoadingMore.value = false;
+    }
   }
 }
+
+function reload() {
+  void load().catch(logError);
+}
+
+function loadMore() {
+  const beforeId = oldestId.value;
+  if (beforeId === null) {
+    return;
+  }
+  void load(beforeId).catch(logError);
+}
+
 watch(
   () => [props.kind, props.userId],
   () => {
     rows.value = [];
-    page.value = 0;
-    hasNext.value = false;
-    cursors.splice(1);
-    void load(0).catch(console.error);
+    search.value = "";
+    hasMore.value = false;
+    table.pagination.value = { ...table.pagination.value, pageIndex: 0 };
+    void load().catch(logError);
   },
   { immediate: true }
 );

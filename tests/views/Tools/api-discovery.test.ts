@@ -1,6 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { defineComponent, h, KeepAlive } from "vue";
+import { defineComponent, h, KeepAlive, ref } from "vue";
 import { i18n } from "@/plugins/i18n";
 import { groupCalendarRequest } from "@/api/group-request-calendar";
 import { jamRequest } from "@/api/jam";
@@ -23,6 +23,9 @@ vi.mock("@/coordinators/world-coordinator", () => ({ showWorldDialog: mocks.show
 vi.mock("@/coordinators/group-dialog-coordinator", () => ({ showGroupDialog: vi.fn() }));
 vi.mock("@/coordinators/date-coordinator", () => ({ formatDateFilter: (date: string) => date }));
 vi.mock("@/stores/user", () => ({ useUserStore: () => ({}) }));
+vi.mock("@/stores/settings/appearance", () => ({
+  useAppearanceSettingsStore: () => ({ isDataTableStriped: ref(false), tablePageSizes: [12, 25, 50], tablePageSize: 12 }),
+}));
 vi.mock("@/stores/gallery", () => ({ useGalleryStore: () => ({ showFullscreenImageDialog: vi.fn() }) }));
 vi.mock("@/stores/vrcx-messages", () => ({ logError: vi.fn() }));
 vi.mock("@/plugins/router", () => ({ router: {}, initRouter: vi.fn() }));
@@ -42,6 +45,7 @@ const jam = {
 const JamsHost = defineComponent({ render: () => h(KeepAlive, null, { default: () => h(Jams) }) });
 
 beforeEach(() => {
+  localStorage.clear();
   queryClient.clear();
   vi.resetAllMocks();
 });
@@ -75,9 +79,14 @@ test("pages through submissions and opens their existing dialogs without hydrati
     .findAll("button")
     .find((button) => button.text() === "Next")
     ?.trigger("click");
+  await flushPromises();
   expect(wrapper.findAll("tbody tr")).toHaveLength(1);
   await wrapper.get('button[title="avtr_entry"]').trigger("click");
   expect(mocks.showAvatar).toHaveBeenCalledExactlyOnceWith("avtr_entry");
+  await wrapper.get("input").setValue("avtr_entry");
+  await flushPromises();
+  expect(wrapper.findAll("tbody tr")).toHaveLength(1);
+  expect(wrapper.find('button[title="avtr_entry"]').exists()).toBe(true);
   wrapper.unmount();
 
   const reopened = mount(JamsHost, { global });
@@ -86,6 +95,58 @@ test("pages through submissions and opens their existing dialogs without hydrati
   await flushPromises();
   expect(mocks.request).toHaveBeenCalledTimes(2);
   reopened.unmount();
+});
+
+test("handles nullish jam and submission fields when searching and distinguishes nodata from nomatch", async () => {
+  mocks.request.mockResolvedValueOnce([]).mockResolvedValueOnce([
+    {
+      id: "jam_nullish",
+      title: null,
+      state: "submissions_open",
+      stateChangeDates: {},
+    },
+    {
+      id: "jam_named",
+      title: "Spring Jam",
+      state: "closed",
+      stateChangeDates: { closed: "2026-11-20" },
+    },
+  ]);
+  mocks.request.mockResolvedValueOnce([
+    { id: "sub_nullish", contentId: null, description: null, created_at: "2026-11-19" },
+    { id: "sub_valid", contentId: "wrld_spring", description: "Garden World", created_at: "2026-11-19" },
+  ]);
+
+  const emptyWrapper = mount(JamsHost, { global });
+  await flushPromises();
+  expect(emptyWrapper.text()).toContain("No data");
+  emptyWrapper.unmount();
+
+  queryClient.clear();
+  const wrapper = mount(JamsHost, { global });
+  await flushPromises();
+  await wrapper.get("input").setValue("spring");
+  await flushPromises();
+  expect(wrapper.findAll("tbody tr")).toHaveLength(1);
+  expect(wrapper.text()).toContain("Spring Jam");
+
+  await wrapper.get("input").setValue("missing jam");
+  await flushPromises();
+  expect(wrapper.text()).toContain("No matching records");
+
+  await wrapper.get("input").setValue("spring");
+  await flushPromises();
+  await wrapper.get('tbody button[title="Spring Jam"]').trigger("click");
+  await flushPromises();
+  await wrapper.get("input").setValue("garden");
+  await flushPromises();
+  expect(wrapper.findAll("tbody tr")).toHaveLength(1);
+  expect(wrapper.text()).toContain("Garden World");
+
+  await wrapper.get("input").setValue("missing submission");
+  await flushPromises();
+  expect(wrapper.text()).toContain("No matching records");
+  wrapper.unmount();
 });
 
 test("switches discovery scopes, pages with the returned cursor, and reuses read pages", async () => {

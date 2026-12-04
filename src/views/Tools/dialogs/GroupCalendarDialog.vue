@@ -1,9 +1,9 @@
 <template>
   <Dialog :open="visible" @update:open="(open) => (open ? null : closeDialog())">
     <DialogContent
-      class="x-dialog sm:max-w-[50vw] h-[70vh] overflow-hidden"
+      class="x-dialog grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] sm:max-w-[min(54rem,calc(100vw-2rem))] h-[min(78vh,680px)] max-h-[calc(100dvh-2rem)] overflow-hidden"
       :class="{
-        'discovery-dialog grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] [@media(max-height:480px)]:h-[calc(100dvh-1rem)] [@media(max-height:480px)]:max-h-[calc(100dvh-1rem)] [@media(max-height:480px)]:gap-2 [@media(max-height:480px)]:p-3':
+        'discovery-dialog [@media(max-height:480px)]:h-[calc(100dvh-1rem)] [@media(max-height:480px)]:max-h-[calc(100dvh-1rem)] [@media(max-height:480px)]:gap-2 [@media(max-height:480px)]:p-3':
           isDiscovering,
       }"
       @open-auto-focus.prevent="dialogHeading?.focus({ preventScroll: true })"
@@ -16,21 +16,39 @@
             </h2>
           </DialogTitle>
         </div>
-        <div v-if="!isDiscovering" class="featured-switch">
-          <span class="featured-switch-text">{{ t("dialog.group_calendar.featured_events") }}</span>
-          <Switch v-model="showFeaturedEvents" class="mr-2" @update:model-value="toggleFeaturedEvents" />
-          <Button size="sm" variant="outline" class="view-toggle-btn mr-2" @click="toggleViewMode">
-            {{ viewMode === "timeline" ? t("dialog.group_calendar.list_view") : t("dialog.group_calendar.calendar_view") }}
-          </Button>
-          <Button size="sm" variant="outline" class="view-toggle-btn" :aria-pressed="false" @click="toggleDiscovery">
-            {{ t("dialog.group_calendar.discover") }}
-          </Button>
+        <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            size="sm"
+            :model-value="calendarMode"
+            data-testid="calendar-mode-toggle"
+            @update:model-value="selectCalendarMode"
+          >
+            <ToggleGroupItem value="my_groups">{{ t("view.tools.group.my_groups") }}</ToggleGroupItem>
+            <ToggleGroupItem value="discover">{{ t("dialog.group_calendar.discover") }}</ToggleGroupItem>
+          </ToggleGroup>
+          <div v-if="!isDiscovering" class="flex flex-wrap items-center gap-2">
+            <label class="inline-flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground">
+              <span>{{ t("dialog.group_calendar.featured_events") }}</span>
+              <Switch v-model="showFeaturedEvents" @update:model-value="toggleFeaturedEvents" />
+            </label>
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              size="sm"
+              :model-value="viewMode"
+              data-testid="calendar-view-toggle"
+              @update:model-value="selectViewMode"
+            >
+              <ToggleGroupItem value="timeline">{{ t("dialog.group_calendar.calendar_view") }}</ToggleGroupItem>
+              <ToggleGroupItem value="grid">{{ t("dialog.group_calendar.list_view") }}</ToggleGroupItem>
+            </ToggleGroup>
+          </div>
         </div>
       </DialogHeader>
       <div class="top-content" :class="{ 'discovery-content': isDiscovering }">
-        <GroupCalendarDiscovery v-if="visible && isDiscovering">
-          <Button size="sm" variant="outline" :aria-pressed="true" @click="toggleDiscovery">{{ t("dialog.group_calendar.discover") }}</Button>
-        </GroupCalendarDiscovery>
+        <GroupCalendarDiscovery v-if="visible && isDiscovering" />
         <div v-else-if="viewMode === 'timeline'" key="timeline" class="timeline-view">
           <div class="timeline-container">
             <div v-if="groupedTimelineEvents.length" class="timeline-list">
@@ -108,9 +126,10 @@ import DialogHeader from "@/components/ui/dialog/DialogHeader.vue";
 import DialogTitle from "@/components/ui/dialog/DialogTitle.vue";
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { storeToRefs } from "pinia";
-import Button from "@/components/ui/button/Button.vue";
 import { ChevronDown } from "lucide-vue-next";
 import InputGroupSearch from "@/components/ui/input-group/InputGroupSearch.vue";
+import ToggleGroup from "@/components/ui/toggle-group/ToggleGroup.vue";
+import ToggleGroupItem from "@/components/ui/toggle-group/ToggleGroupItem.vue";
 import { useI18n } from "vue-i18n";
 
 import dayjs from "dayjs";
@@ -181,10 +200,18 @@ onMounted(() => {
     .catch(logError);
 });
 
-async function toggleDiscovery() {
-  isDiscovering.value = !isDiscovering.value;
-  await nextTick();
-  dialogHeading.value?.focus({ preventScroll: true });
+const calendarMode = computed<"my_groups" | "discover">(() => (isDiscovering.value ? "discover" : "my_groups"));
+
+function selectCalendarMode(value: unknown) {
+  if (value !== "my_groups" && value !== "discover") return;
+  const isNextDiscovering = value === "discover";
+  if (isNextDiscovering === isDiscovering.value) return;
+  isDiscovering.value = isNextDiscovering;
+  void nextTick()
+    .then(() => {
+      dialogHeading.value?.focus({ preventScroll: true });
+    })
+    .catch(logError);
 }
 
 function toggleFeaturedEvents() {
@@ -354,8 +381,9 @@ function isEventFollowing(eventId: string) {
   return followingCalendar.value.some((item) => item.id === eventId);
 }
 
-function toggleViewMode() {
-  viewMode.value = viewMode.value === "timeline" ? "grid" : "timeline";
+function selectViewMode(value: unknown) {
+  if ((value !== "timeline" && value !== "grid") || value === viewMode.value) return;
+  viewMode.value = value;
 }
 
 function toggleGroup(groupId: string) {
@@ -372,8 +400,11 @@ function closeDialog() {
 
 <style scoped>
 .top-content {
-  height: 640px;
   position: relative;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
   overflow: hidden;
 }
 
@@ -383,33 +414,62 @@ function closeDialog() {
   min-height: 0;
 }
 
-.timeline-container {
-  min-width: 200px;
-  padding-left: 4px;
-  padding-right: 16px;
-  margin-left: 8px;
-  margin-right: 8px;
-  overflow: auto;
-  height: 50vh;
-}
-
 .timeline-view {
   display: flex;
-  align-items: center;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 12px;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
 
-  .timeline-container {
-    flex: 1;
-  }
+.timeline-container {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  padding: 0 8px 0 4px;
+  overflow: hidden auto;
+  height: 100%;
+}
+
+.calendar-container {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+}
+
+.calendar-container :deep(.group-calendar-month) {
+  padding: 0 4px;
+  justify-content: center;
+}
+
+.calendar-container :deep([data-slot="calendar-cell-trigger"]) {
+  width: clamp(2rem, 4.5vw, 3rem);
+  height: clamp(2rem, 4.5vw, 3rem);
+}
+
+.timeline-view :deep(.event-card) {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .timeline-list {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  min-width: 0;
 }
 
 .timeline-group {
-  padding: 0 20px 8px 8px;
+  padding: 0 12px 8px 4px;
+  min-width: 0;
 }
 
 .timeline-timestamp {
@@ -429,6 +489,8 @@ function closeDialog() {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
+  max-width: 100%;
   overflow: visible;
 }
 
@@ -439,30 +501,12 @@ function closeDialog() {
   width: 100%;
 }
 
-.dialog-title-container .view-toggle-btn {
-  font-size: 0.75rem;
-  padding: 8px 12px;
-}
-
-.featured-switch {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  margin-top: 8px;
-  flex-wrap: wrap;
-  row-gap: 8px;
-
-  .featured-switch-text {
-    font-size: 0.8125rem;
-    margin-right: 6px;
-  }
-}
-
 .grid-view {
   position: absolute;
   inset: 0;
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 
 .search-container {
@@ -472,22 +516,24 @@ function closeDialog() {
 }
 
 .search-input {
-  width: 300px;
+  width: min(300px, 100%);
 }
 
 .groups-grid {
   flex: 1;
-  overflow-y: auto;
+  overflow: hidden auto;
   padding: 16px 20px;
 }
 
 .groups-container {
   overflow: visible;
+  min-width: 0;
 }
 
 .group-row {
   margin-bottom: 18px;
   overflow: visible;
+  min-width: 0;
 }
 
 .group-header {
@@ -518,11 +564,29 @@ function closeDialog() {
   overflow: visible;
 }
 
+.events-row :deep(.event-card.grid-card) {
+  flex: 0 1 280px;
+  max-width: min(280px, 100%);
+  min-width: 0;
+}
+
 .no-events {
   display: flex;
   justify-content: center;
   align-items: center;
   height: 200px;
   font-size: 1rem;
+}
+
+@media (width <= 680px) {
+  .timeline-view {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .timeline-container {
+    height: auto;
+    overflow-y: visible;
+  }
 }
 </style>

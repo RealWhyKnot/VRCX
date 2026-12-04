@@ -1,9 +1,7 @@
 import { ArrowUpDown } from "lucide-vue-next";
 
 import Button from "../../components/ui/button/Button.vue";
-import Tooltip from "../../components/ui/tooltip/Tooltip.vue";
-import TooltipContent from "../../components/ui/tooltip/TooltipContent.vue";
-import TooltipTrigger from "../../components/ui/tooltip/TooltipTrigger.vue";
+import TooltipWrapper from "../../components/ui/tooltip/TooltipWrapper.vue";
 import { formatDateFilter } from "../../coordinators/date-coordinator";
 
 type SortableColumn = {
@@ -13,9 +11,9 @@ type SortableColumn = {
 
 function sortButton(column: SortableColumn, label: string) {
   return (
-    <Button variant="ghost" class="has-[>svg]:px-2" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}>
+    <Button variant="ghost" size="sm" class="gap-1 has-[>svg]:pl-2 has-[>svg]:pr-1.5" onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}>
       {label}
-      <ArrowUpDown class="ml-1 h-4 w-4" />
+      <ArrowUpDown class="size-3.5" />
     </Button>
   );
 }
@@ -25,29 +23,26 @@ function dateCell(value: string, emptyLabel: string) {
     return <span class="pl-2 text-muted-foreground">{emptyLabel}</span>;
   }
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span class="pl-2">{formatDateFilter(value, "short")}</span>
-      </TooltipTrigger>
-      <TooltipContent side="right">
-        <span>{formatDateFilter(value, "long")}</span>
-      </TooltipContent>
-    </Tooltip>
+    <TooltipWrapper side="right" content={formatDateFilter(value, "long")}>
+      <span class="pl-2 tabular-nums">{formatDateFilter(value, "short")}</span>
+    </TooltipWrapper>
   );
 }
 
-function countCell(count: number, detail: string) {
-  const value = <span class="pl-2 tabular-nums">{count.toLocaleString()}</span>;
+function countCell(count: number, detail: string, secondary = "") {
+  const value = (
+    <span class="inline-flex max-w-full min-w-0 items-baseline gap-1 pl-2 tabular-nums">
+      <span class="shrink-0">{count.toLocaleString()}</span>
+      {secondary ? <span class="truncate text-xs text-muted-foreground">· {secondary}</span> : null}
+    </span>
+  );
   if (!detail) {
     return value;
   }
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>{value}</TooltipTrigger>
-      <TooltipContent side="right">
-        <span>{detail}</span>
-      </TooltipContent>
-    </Tooltip>
+    <TooltipWrapper side="right" content={detail}>
+      {value}
+    </TooltipWrapper>
   );
 }
 

@@ -34,6 +34,8 @@ vi.mock("@/stores/user", () => ({
 }));
 vi.mock("@/coordinators/date-coordinator", () => ({ formatDateFilter: (value: string) => value }));
 const locationActions = vi.hoisted(() => ({ show: vi.fn(), worldName: vi.fn(), groupName: vi.fn() }));
+const avatarActions = vi.hoisted(() => ({ show: vi.fn() }));
+vi.mock("@/coordinators/avatar-coordinator", () => ({ showAvatarDialog: avatarActions.show }));
 vi.mock("@/coordinators/world-coordinator", () => ({ showWorldDialog: locationActions.show }));
 vi.mock("@/shared/utils/world", () => ({ getWorldName: locationActions.worldName }));
 vi.mock("@/shared/utils/group", () => ({ getGroupName: locationActions.groupName }));
@@ -42,35 +44,43 @@ vi.mock("@/stores/instance", () => ({ useInstanceStore: () => ({ cachedInstances
 vi.mock("@/stores/search", () => ({ useSearchStore: () => ({}) }));
 vi.mock("@/stores/invite", () => ({ useInviteStore: () => ({}) }));
 vi.mock("@/stores/settings/appearance", () => ({
-  useAppearanceSettingsStore: () => ({ showInstanceIdInLocation: ref(true), isAgeGatedInstancesVisible: ref(true) }),
+  useAppearanceSettingsStore: () => ({ showInstanceIdInLocation: ref(true), isAgeGatedInstancesVisible: ref(true), isDataTableStriped: ref(false) }),
 }));
 const at = "2025-04-06T10:00:00Z";
 const global = { plugins: [i18n], stubs: { TooltipWrapper: { template: "<div><slot /></div>" } } };
 const row = (id: number, detail: string, data: unknown): HistoryRow => ({ id, detail, subject: "usr_a", data, createdAt: at });
 beforeEach(() => {
   vi.resetAllMocks();
+  localStorage.clear();
   queryClient.clear();
   const { getLatestBadgeById, ...lists } = db;
   for (const read of Object.values(lists)) read.mockResolvedValue([]);
   getLatestBadgeById.mockResolvedValue(null);
 });
 
-test("pages through avatar observations without skipping the lookahead row", async () => {
+test("pages, filters, and opens avatar dialog from avatar observations", async () => {
   const name = "W".repeat(1500);
-  db.getPlayerAvatarHistory
-    .mockResolvedValueOnce(
-      Array.from({ length: 26 }, (_, i) => row(100 - i, "avatar", { avatarName: name, location: "wrld_one:12", thumbnailImageUrl: "thumb" }))
-    )
-    .mockResolvedValueOnce([row(75, "Last", {})]);
+  db.getPlayerAvatarHistory.mockResolvedValueOnce([
+    ...Array.from({ length: 25 }, (_, i) =>
+      row(100 - i, "avatar", { avatarId: i === 0 ? "avtr_1" : undefined, avatarName: name, location: "wrld_one:12", thumbnailImageUrl: "thumb" })
+    ),
+    row(75, "Last", {}),
+  ]);
   const wrapper = mount(UserDialogHistoryTab, { props: { userId: "usr_a", isActive: true, isFriend: false }, global });
   await flushPromises();
   expect(wrapper.get('button[value="charts"]').attributes("data-state")).toBe("on");
   expect(db.getPlayerAvatarHistory).not.toHaveBeenCalled();
   await wrapper.get('button[value="avatar"]').trigger("click");
   await flushPromises();
-  expect(db.getPlayerAvatarHistory).toHaveBeenCalledWith("usr_a", 26, null);
+  expect(db.getPlayerAvatarHistory).toHaveBeenCalledWith("usr_a", 500, null);
+  expect(wrapper.get('[data-testid="retained-history-table"]').classes()).toEqual(expect.arrayContaining(["rounded-xl", "bg-(--profile-card)", "p-2"]));
+  expect(wrapper.get('[data-testid="retained-history-count"]').text()).toContain("26");
   expect(wrapper.findAll("tbody tr")).toHaveLength(25);
   expect(wrapper.getComponent(AvatarImage).props("src")).toBe("thumb");
+  const avatarLink = wrapper.get('[data-testid="retained-avatar-link"]');
+  expect(avatarLink.classes()).toEqual(expect.arrayContaining(["truncate", "font-medium", "hover:underline", "cursor-pointer"]));
+  await avatarLink.trigger("click");
+  expect(avatarActions.show).toHaveBeenCalledWith("avtr_1");
   expect(wrapper.get('[title="' + name + '"]').classes()).toContain("truncate");
   expect(wrapper.text()).toContain("Sky Garden");
   expect(wrapper.get(".text-muted-foreground[title]").attributes("title")).toContain("wrld_one:12");
@@ -79,10 +89,13 @@ test("pages through avatar observations without skipping the lookahead row", asy
   await wrapper.get(".x-location").trigger("click");
   expect(locationActions.show).toHaveBeenCalledWith("wrld_one:12");
   expect(wrapper.text()).not.toContain("Platform");
-  await wrapper.get("button:last-child:not([data-slot=toggle-group-item])").trigger("click");
+  await wrapper.get('[data-slot="pagination-next"]').trigger("click");
   await flushPromises();
-  expect(db.getPlayerAvatarHistory).toHaveBeenLastCalledWith("usr_a", 26, 76);
   expect(wrapper.text()).toContain("Last");
+  await wrapper.get('[data-testid="retained-history-search"]').setValue("Last");
+  await flushPromises();
+  expect(wrapper.get('[data-testid="retained-history-count"]').text()).toContain("1");
+  expect(wrapper.findAll("tbody tr")).toHaveLength(1);
   expect(db.getProfileHistory).not.toHaveBeenCalled();
 });
 
@@ -138,11 +151,11 @@ test("drops a late result after the user changes and retries a failed read", asy
   finish?.([row(1, "Wrong person", {})]);
   await flushPromises();
   expect(wrapper.text()).not.toContain("Wrong person");
-  expect(wrapper.get("[role=alert]").text()).toContain("Couldn't load this list.");
+  expect(wrapper.get("[role=alert]").text()).toContain("Failed to load");
   await wrapper.get("[role=alert] button").trigger("click");
   await flushPromises();
   expect(wrapper.text()).toContain("No data");
-  expect(db.getPlayerAvatarHistory).toHaveBeenLastCalledWith("usr_b", 26, null);
+  expect(db.getPlayerAvatarHistory).toHaveBeenLastCalledWith("usr_b", 500, null);
 });
 
 test("opens local and remote favorite changes from the favorites menu", async () => {
@@ -247,7 +260,7 @@ test("remembers the Activity selection on return and resets it for a different u
   expect(wrapper.findComponent(RetainedHistoryTable).exists()).toBe(false);
   await wrapper.setProps({ isActive: true });
   expect(wrapper.get('button[value="profile"]').attributes("data-state")).toBe("on");
-  expect(db.getProfileHistory).toHaveBeenLastCalledWith("usr_a", 26, null);
+  expect(db.getProfileHistory).toHaveBeenLastCalledWith("usr_a", 500, null);
   await wrapper.setProps({ userId: "usr_b" });
   expect(wrapper.get("[data-chart]").isVisible()).toBe(true);
   expect(db.getProfileHistory).toHaveBeenCalledTimes(2);
@@ -280,5 +293,31 @@ test("keeps all five Activity choices and the full timestamp with an oversized p
   expect(time.attributes("datetime")).toBe(at);
   expect(time.classes()).toContain("whitespace-normal");
   expect(wrapper.get("tbody td:nth-child(2) .truncate").attributes("title")).toBe(platform);
+  wrapper.unmount();
+});
+
+test("loads older batches via beforeId when a full batch is returned and deduplicates appended rows", async () => {
+  const firstBatch = Array.from({ length: 500 }, (_, i) => row(1000 - i, "avatar", { avatarName: `Avatar ${1000 - i}` }));
+  const secondBatch = [row(501, "avatar", { avatarName: "Avatar 501" }), row(500, "avatar", { avatarName: "Older Avatar" })];
+  db.getPlayerAvatarHistory.mockResolvedValueOnce(firstBatch).mockResolvedValueOnce(secondBatch);
+
+  const wrapper = mount(RetainedHistoryTable, { props: { kind: "avatar", userId: "usr_a" }, global });
+  await flushPromises();
+
+  expect(db.getPlayerAvatarHistory).toHaveBeenCalledWith("usr_a", 500, null);
+  expect(wrapper.get('[data-testid="retained-history-refresh"]').attributes("aria-label")).toBe("Refresh");
+  expect(wrapper.get('[data-testid="retained-history-count"]').text()).toContain("500");
+  const loadMoreButton = wrapper.get('[data-testid="retained-history-load-more"]');
+  expect(loadMoreButton.text()).toContain("Load more");
+
+  await loadMoreButton.trigger("click");
+  await flushPromises();
+
+  expect(db.getPlayerAvatarHistory).toHaveBeenLastCalledWith("usr_a", 500, 501);
+  expect(wrapper.get('[data-testid="retained-history-count"]').text()).toContain("501");
+  expect(wrapper.find('[data-testid="retained-history-load-more"]').exists()).toBe(false);
+  await wrapper.get('[data-testid="retained-history-search"]').setValue("Older Avatar");
+  await flushPromises();
+  expect(wrapper.text()).toContain("Older Avatar");
   wrapper.unmount();
 });

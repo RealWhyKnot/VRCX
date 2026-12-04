@@ -22,9 +22,10 @@ const mocks = vi.hoisted(() => ({
   getSpottedPeople: vi.fn<(selfId: string) => Promise<SpottedPerson[]>>(),
   showUserDialog: vi.fn<(userId: unknown) => void>(),
   showGroupDialog: vi.fn<(groupId: unknown) => void>(),
-  openInstanceLog: vi.fn<(filters: Record<string, string>) => void>(),
+  showWorldDialog: vi.fn<(worldId: string) => void>(),
+  openInstanceLog: vi.fn<(filters: unknown) => void>(),
   getVoteKickEvents: vi.fn<() => Promise<VoteKickEvent[]>>(),
-  lookupUser: vi.fn<(ref: { displayName?: string }) => Promise<void>>(),
+  lookupUser: vi.fn<(ref: { displayName?: string | undefined }) => Promise<void>>(),
   toastError: vi.fn<(message: string) => void>(),
   logError: vi.fn<(err: unknown) => void>(),
 }));
@@ -37,6 +38,7 @@ vi.mock("../../../src/shared/utils/base/format", () => ({ timeToText: (ms: numbe
 vi.mock("../../../src/coordinators/user-coordinator", () => ({ showUserDialog: mocks.showUserDialog, lookupUser: mocks.lookupUser }));
 vi.mock("../../../src/coordinators/group-dialog-coordinator", () => ({ showGroupDialog: mocks.showGroupDialog }));
 vi.mock("../../../src/coordinators/instance-log-coordinator", () => ({ openInstanceLog: mocks.openInstanceLog }));
+vi.mock("../../../src/coordinators/world-coordinator", () => ({ showWorldDialog: mocks.showWorldDialog }));
 vi.mock("../../../src/services/database", () => ({
   database: {
     getRepeatEncounters: mocks.getRepeatEncounters,
@@ -186,10 +188,22 @@ describe("PeoplePatterns.vue", () => {
   test("lists vote kicks newest first with their result and looks a name up on click", async () => {
     mocks.lookupUser.mockResolvedValue();
     mocks.getVoteKickEvents.mockResolvedValue([
-      { at: "2026-11-01T10:00:00.000Z", text: "A vote kick has been initiated against Rude, do you agree?", worldName: "Black Cat" },
+      {
+        at: "2026-11-01T10:00:00.000Z",
+        text: "A vote kick has been initiated against Rude, do you agree?",
+        worldName: "Black Cat",
+      },
       { at: "2026-11-01T10:00:40.000Z", text: "Vote to kick Rude succeeded", worldName: "Black Cat" },
-      { at: "2026-11-03T10:00:00.000Z", text: "A vote kick has been initiated against Loud, do you agree?", worldName: "" },
-      { at: "2026-11-05T10:00:00.000Z", text: "You have been kicked from the instance", worldName: "Pub" },
+      {
+        at: "2026-11-03T10:00:00.000Z",
+        text: "A vote kick has been initiated against Loud, do you agree?",
+        worldName: "",
+      },
+      {
+        at: "2026-11-05T10:00:00.000Z",
+        text: "You have been kicked from the instance",
+        worldName: "Pub",
+      },
     ]);
     const wrapper = await open();
     await showTab(wrapper, "votekicks");
@@ -200,8 +214,14 @@ describe("PeoplePatterns.vue", () => {
     ]);
     expect(names(wrapper)).toEqual(["Loud", "Rude"]);
     expect(wrapper.text()).toContain("view.tools.people_patterns.unknown_world");
+    expect(wrapper.text()).toContain("Black Cat");
+    expect(wrapper.text()).toContain("Pub");
+    expect(wrapper.find('[data-testid="world-name"]').exists()).toBe(false);
+    await wrapper.findAll('[data-testid="person-name"]')[0]?.trigger("click");
+    expect(mocks.lookupUser).toHaveBeenCalledWith({ displayName: "Loud" });
     await wrapper.findAll('[data-testid="person-name"]')[1]?.trigger("click");
     expect(mocks.lookupUser).toHaveBeenCalledWith({ displayName: "Rude" });
+    expect(mocks.showWorldDialog).not.toHaveBeenCalled();
     wrapper.unmount();
   });
 
@@ -242,7 +262,7 @@ describe("PeoplePatterns.vue", () => {
     wrapper.unmount();
   });
 
-  test("lists top instance hosts, opens user or group dialogs, and jumps to instance log", async () => {
+  test("lists top instance hosts, opens user, group, or world dialogs, and jumps to sightings", async () => {
     const wrapper = await open();
     await showTab(wrapper, "hosts");
     expect(mocks.getTopInstanceHosts).toHaveBeenCalledTimes(1);
@@ -255,27 +275,34 @@ describe("PeoplePatterns.vue", () => {
     await wrapper.findAll('[data-testid="person-name"]')[1]?.trigger("click");
     expect(mocks.showGroupDialog).toHaveBeenCalledWith("grp_club");
 
+    await wrapper.findAll('[data-testid="world-name"]')[0]?.trigger("click");
+    expect(mocks.showWorldDialog).toHaveBeenCalledWith("wrld_cat");
+
     await wrapper.findAll('[data-testid="host-instance-log"]')[1]?.trigger("click");
-    expect(mocks.openInstanceLog).toHaveBeenCalledWith({ creator: "grp_club" });
+    expect(mocks.openInstanceLog).toHaveBeenCalledWith({ creator: "grp_club", creatorName: "Night Owls" });
 
     await wrapper.get("input").setValue("owls");
     expect(names(wrapper)).toEqual(["Night Owls"]);
     wrapper.unmount();
   });
 
-  test("lists spotted people from sightings, opens user dialog, and jumps to instance log", async () => {
+  test("lists spotted people from sightings, opens user or world dialogs, and jumps to sightings", async () => {
     const wrapper = await open();
     await showTab(wrapper, "spotted");
     expect(mocks.getSpottedPeople).toHaveBeenCalledWith("usr_me");
     expect(names(wrapper)).toEqual(["Spotty"]);
-    expect(wrapper.find('[data-testid="spotted-friend"]').exists()).toBe(true);
+    const friendIcon = wrapper.get('[data-testid="spotted-friend"]');
+    expect(friendIcon.attributes("aria-label")).toBe("view.tools.people_patterns.friend");
     expect(wrapper.text()).toContain("Sunset Bar");
 
     await wrapper.get('[data-testid="person-name"]').trigger("click");
     expect(mocks.showUserDialog).toHaveBeenCalledWith("usr_spot");
 
+    await wrapper.get('[data-testid="world-name"]').trigger("click");
+    expect(mocks.showWorldDialog).toHaveBeenCalledWith("wrld_bar");
+
     await wrapper.get('[data-testid="spotted-instance-log"]').trigger("click");
-    expect(mocks.openInstanceLog).toHaveBeenCalledWith({ participant: "usr_spot" });
+    expect(mocks.openInstanceLog).toHaveBeenCalledWith({ participant: "usr_spot", participantName: "Spotty" });
 
     await wrapper.get("input").setValue("sunset");
     expect(names(wrapper)).toEqual(["Spotty"]);

@@ -3,7 +3,10 @@
     <TooltipWrapper v-for="face in faces" :key="face.key" side="top" :content="label(face)" content-class="max-w-60 break-words">
       <button
         type="button"
-        :class="['size-6 shrink-0 cursor-pointer overflow-hidden rounded-full border bg-muted p-0', face.isFriend ? 'border-green-500' : 'border-border']"
+        :class="[
+          'size-6 shrink-0 cursor-pointer overflow-hidden rounded-full border bg-muted p-0',
+          face.isFriend ? 'border-(--status-friend)' : 'border-border',
+        ]"
         :aria-label="label(face)"
         :data-testid="face.kind === 'known' ? 'face-known' : 'face-unknown'"
         @click="emit('pick', face)"
@@ -13,7 +16,7 @@
         <img v-if="face.iconUrl" :src="face.iconUrl" alt="" loading="lazy" class="size-full object-cover" />
       </button>
     </TooltipWrapper>
-    <span v-if="hiddenCount > 0" class="min-w-0 truncate pl-3 text-[11px] text-muted-foreground" data-testid="faces-hidden">+{{ hiddenCount }}</span>
+    <span v-if="hiddenCount > 0" class="min-w-0 truncate pl-3 text-xs text-muted-foreground" data-testid="faces-hidden">+{{ hiddenCount }}</span>
   </div>
 </template>
 

@@ -166,4 +166,22 @@ describe("UserDialogInstancesTab", () => {
     expect(worlds(wrapper)).toEqual(["Miami Beach", "Black Cat", "Rooftop"]);
     wrapper.unmount();
   });
+
+  test("keeps column min-width under 700px and separates kind metadata from world title", async () => {
+    const wrapper = open();
+    await flushPromises();
+    const minWidth = Number(
+      wrapper
+        .get("table")
+        .attributes("style")
+        ?.match(/min-width:\s*(\d+)px/)?.[1] ?? "0"
+    );
+    expect(Number.isFinite(minWidth)).toBe(true);
+    expect(minWidth).toBeGreaterThan(0);
+    expect(minWidth).toBeLessThanOrEqual(700);
+    const kind = wrapper.findAll('[data-testid="instances-kind"]')[0];
+    expect(kind?.text()).toContain("dialog.user.where_seen.sighted");
+    expect(kind?.text()).toContain('{"count":3}');
+    wrapper.unmount();
+  });
 });

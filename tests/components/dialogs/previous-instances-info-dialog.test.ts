@@ -133,4 +133,24 @@ describe("PreviousInstancesInfoDialog.vue", () => {
     expect(wrapper.find(".animate-spin").exists()).toBe(false);
     wrapper.unmount();
   });
+
+  test("shares one compact toolbar across table and chart views without inline maxHeight style", async () => {
+    mocks.getSightingPeopleFromInstance.mockResolvedValue([]);
+    mocks.getPlayerDetailFromInstance.mockResolvedValue([]);
+    const wrapper = mountDialog();
+    await nextTick();
+    await flushPromises();
+
+    expect(wrapper.findAll('[data-testid="previous-instances-info-toolbar"]')).toHaveLength(1);
+    expect(wrapper.get('[data-slot="toggle-group"]').attributes("data-size")).toBe("sm");
+    expect(wrapper.find('[data-testid="previous-instances-info-search"]').exists()).toBe(true);
+    expect(wrapper.html()).not.toContain("max-height: 100%");
+
+    await wrapper.get('button[value="chart"]').trigger("click");
+    await flushPromises();
+
+    expect(wrapper.findAll('[data-testid="previous-instances-info-toolbar"]')).toHaveLength(1);
+    expect(wrapper.find('[data-testid="previous-instances-info-search"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
 });

@@ -1,11 +1,11 @@
 <template>
-  <div class="py-0.5">
+  <div class="min-w-0 max-w-full overflow-x-hidden py-0.5">
     <template v-if="event.type === 'JoinGroup'">
       <Collapsible v-model:open="isExpanded">
         <CollapsibleTrigger as-child>
           <button
             type="button"
-            class="flex items-center gap-1.5 px-2 py-0.5 rounded w-full text-left text-[0.8125rem] min-h-7 hover:bg-muted/50 border-none bg-transparent text-muted-foreground cursor-pointer"
+            class="flex min-w-0 max-w-full items-center gap-1.5 overflow-hidden px-2 py-0.5 rounded w-full text-left text-[0.8125rem] min-h-7 hover:bg-muted/50 border-none bg-transparent text-muted-foreground cursor-pointer"
           >
             <span class="shrink-0 min-w-22 text-muted-foreground text-[0.75rem] tabular-nums">
               {{ formatTime(event.created_at) }}
@@ -15,7 +15,7 @@
                 {{ t("view.game_log.filters.OnPlayerJoined") }}
               </Badge>
             </div>
-            <span class="flex-1 font-medium">
+            <span class="min-w-0 flex-1 truncate font-medium">
               {{ t("view.game_log.sessions.players_joined", { count: event.count }) }}
             </span>
             <ChevronRight class="size-3.5 shrink-0 text-muted-foreground transition-transform duration-150" :class="{ 'rotate-90': isExpanded }" />
@@ -39,7 +39,7 @@
         <CollapsibleTrigger as-child>
           <button
             type="button"
-            class="flex items-center gap-1.5 px-2 py-0.5 rounded w-full text-left text-[0.8125rem] min-h-7 hover:bg-muted/50 border-none bg-transparent text-muted-foreground cursor-pointer"
+            class="flex min-w-0 max-w-full items-center gap-1.5 overflow-hidden px-2 py-0.5 rounded w-full text-left text-[0.8125rem] min-h-7 hover:bg-muted/50 border-none bg-transparent text-muted-foreground cursor-pointer"
           >
             <span class="shrink-0 min-w-22 text-muted-foreground text-[0.75rem] tabular-nums">
               {{ formatTime(event.created_at) }}
@@ -49,7 +49,7 @@
                 {{ t("view.game_log.filters.OnPlayerLeft") }}
               </Badge>
             </div>
-            <span class="flex-1 font-medium">
+            <span class="min-w-0 flex-1 truncate font-medium">
               {{ t("view.game_log.sessions.players_left", { count: event.count }) }}
             </span>
             <ChevronRight class="size-3.5 shrink-0 text-muted-foreground transition-transform duration-150" :class="{ 'rotate-90': isExpanded }" />
@@ -73,7 +73,7 @@
     </template>
 
     <template v-else-if="event.type === 'OnPlayerJoined'">
-      <div class="flex items-center gap-1.5 px-2 py-0.5 rounded text-[0.8125rem] min-h-7 hover:bg-muted/50">
+      <div class="flex min-w-0 max-w-full items-center gap-1.5 overflow-hidden px-2 py-0.5 rounded text-[0.8125rem] min-h-7 hover:bg-muted/50">
         <span class="shrink-0 min-w-22 text-muted-foreground text-[0.75rem] tabular-nums">
           {{ formatTime(event.created_at) }}
         </span>
@@ -90,7 +90,9 @@
     </template>
 
     <template v-else-if="event.type === 'OnPlayerLeft'">
-      <div class="flex items-center gap-1.5 px-2 py-0.5 rounded text-[0.8125rem] min-h-7 hover:bg-muted/50 text-muted-foreground">
+      <div
+        class="flex min-w-0 max-w-full items-center gap-1.5 overflow-hidden px-2 py-0.5 rounded text-[0.8125rem] min-h-7 hover:bg-muted/50 text-muted-foreground"
+      >
         <span class="shrink-0 min-w-22 text-muted-foreground text-[0.75rem] tabular-nums">
           {{ formatTime(event.created_at) }}
         </span>
@@ -109,7 +111,9 @@
     <template v-else-if="event.type === 'VideoPlay'">
       <ContextMenu>
         <ContextMenuTrigger as-child>
-          <div class="flex items-center gap-1.5 px-2 py-0.5 rounded text-[0.8125rem] min-h-7 hover:bg-muted/50 cursor-default">
+          <div
+            class="flex min-w-0 max-w-full items-center gap-1.5 overflow-hidden px-2 py-0.5 rounded text-[0.8125rem] min-h-7 hover:bg-muted/50 cursor-default"
+          >
             <span class="shrink-0 min-w-22 text-muted-foreground text-[0.75rem] tabular-nums">
               {{ formatTime(event.created_at) }}
             </span>
@@ -128,7 +132,7 @@
                 {{ t("view.game_log.sessions.play_count", { count: event.playCount ?? 0 }) }}
               </Badge>
             </span>
-            <span v-if="event.displayName" class="shrink-0 text-muted-foreground text-[0.75rem]">
+            <span v-if="event.displayName" class="max-w-40 shrink-0 truncate text-muted-foreground text-[0.75rem]">
               {{ event.displayName }}
             </span>
           </div>

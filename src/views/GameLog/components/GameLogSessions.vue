@@ -1,7 +1,7 @@
 <template>
-  <div class="flex h-full flex-col overflow-hidden">
-    <div class="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-0 pb-4">
-      <div class="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto whitespace-nowrap">
+  <div class="flex h-full w-full max-w-full min-w-0 flex-col overflow-hidden">
+    <div class="flex min-w-0 max-w-full shrink-0 flex-wrap items-center gap-2 border-b border-border px-0 pb-2">
+      <div class="flex min-w-0 max-w-full shrink-0 flex-wrap items-center gap-2">
         <slot name="leading" />
 
         <TooltipWrapper side="bottom" :content="t('view.feed.favorites_only_tooltip')">
@@ -52,30 +52,30 @@
             </div>
           </PopoverContent>
         </Popover>
-
-        <ToggleGroup
-          type="multiple"
-          variant="outline"
-          size="sm"
-          :model-value="sessionsEventFilterSelection"
-          class="shrink-0 justify-start"
-          @update:model-value="gameLogStore.handleSessionsEventFilterChange"
-        >
-          <ToggleGroupItem value="All">
-            {{ t("view.search.avatar.all") }}
-          </ToggleGroupItem>
-          <ToggleGroupItem v-for="type in sessionsEventFilterTypes" :key="type" :value="type">
-            {{ t(`view.game_log.filters.${type}`) }}
-          </ToggleGroupItem>
-        </ToggleGroup>
       </div>
 
-      <div class="flex shrink-0 flex-wrap items-center gap-2">
+      <ToggleGroup
+        type="multiple"
+        variant="outline"
+        size="sm"
+        :model-value="sessionsEventFilterSelection"
+        class="min-w-0 max-w-full flex-wrap justify-start"
+        @update:model-value="gameLogStore.handleSessionsEventFilterChange"
+      >
+        <ToggleGroupItem value="All">
+          {{ t("view.search.avatar.all") }}
+        </ToggleGroupItem>
+        <ToggleGroupItem v-for="type in sessionsEventFilterTypes" :key="type" :value="type">
+          {{ t(`view.game_log.filters.${type}`) }}
+        </ToggleGroupItem>
+      </ToggleGroup>
+
+      <div class="flex min-w-0 max-w-full flex-wrap items-center gap-2">
         <InputGroupField
-          :model-value="sessionsCreator"
+          :model-value="entityCreatorDisplay"
           :maxlength="100"
           size="sm"
-          class="w-[150px] min-w-0"
+          class="w-32 max-w-full min-w-0"
           :placeholder="t('view.game_log.creator_placeholder')"
           clearable
           data-testid="sessions-filter-creator"
@@ -83,10 +83,10 @@
           @keyup.enter="entityDebounce.commitNow"
         />
         <InputGroupField
-          :model-value="sessionsParticipant"
+          :model-value="entityParticipantDisplay"
           :maxlength="100"
           size="sm"
-          class="w-[150px] min-w-0"
+          class="w-32 max-w-full min-w-0"
           :placeholder="t('view.game_log.participant_placeholder')"
           clearable
           data-testid="sessions-filter-participant"
@@ -97,19 +97,21 @@
           <X class="size-4" />
           {{ t("view.game_log.clear_filters") }}
         </Button>
-        <InputGroupField
-          :model-value="sessionsSearch"
-          class="w-60 min-w-0 shrink-0"
-          :placeholder="t('view.game_log.search_placeholder')"
-          clearable
-          @update:model-value="handleSessionsSearchInput"
-          @keyup.enter="gameLogStore.setSessionsSearch(sessionsSearch)"
-          @change="gameLogStore.setSessionsSearch(sessionsSearch)"
-        />
       </div>
+
+      <InputGroupField
+        :model-value="sessionsSearch"
+        size="sm"
+        class="min-w-32 max-w-full flex-1"
+        :placeholder="t('view.game_log.search_placeholder')"
+        clearable
+        @update:model-value="handleSessionsSearchInput"
+        @keyup.enter="gameLogStore.setSessionsSearch(sessionsSearch)"
+        @change="gameLogStore.setSessionsSearch(sessionsSearch)"
+      />
     </div>
 
-    <div ref="scrollContainerRef" class="flex-1 overflow-y-auto">
+    <div ref="scrollContainerRef" class="sessions-scroll min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
       <div v-if="showInitialSkeleton" class="flex flex-col gap-4 p-4">
         <div v-for="i in 3" :key="i" class="space-y-2">
           <Skeleton class="h-5 w-48" />
@@ -194,6 +196,8 @@ const {
   sessionsDateFrom,
   sessionsDateTo,
   sessionsEventFilterSelection,
+  entityCreatorDisplay,
+  entityParticipantDisplay,
 } = storeToRefs(gameLogStore);
 const { weekStartsOn } = storeToRefs(appearanceSettingsStore);
 const sessionsEventFilterTypes = gameLogStore.sessionsEventFilterTypes;
@@ -276,25 +280,19 @@ const entityDebounce = useEntityFilterInputs(() => {
 
 function handleSessionsCreatorInput(value: unknown) {
   const text = typeof value === "string" ? value : "";
-  sessionsCreator.value = text;
+  gameLogStore.setEntityFilterInput("creator", text);
   entityDebounce.schedule(text);
 }
 
 function handleSessionsParticipantInput(value: unknown) {
   const text = typeof value === "string" ? value : "";
-  sessionsParticipant.value = text;
+  gameLogStore.setEntityFilterInput("participant", text);
   entityDebounce.schedule(text);
 }
 
 function handleClearEntityFilters() {
   entityDebounce.cancel();
-  if (typeof gameLogStore.clearSessionsEntityFilters === "function") {
-    void gameLogStore.clearSessionsEntityFilters().catch(logFailure("Failed to clear game log sessions filters:"));
-    return;
-  }
-  sessionsCreator.value = "";
-  sessionsParticipant.value = "";
-  void gameLogStore.loadSessionsSegments().catch(logFailure("Failed to filter game log sessions:"));
+  void gameLogStore.clearSessionsEntityFilters().catch(logFailure("Failed to clear game log sessions filters:"));
 }
 
 function loadMoreSegments() {

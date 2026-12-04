@@ -5,6 +5,7 @@ import { wsState } from "@/services/websocket";
 const GRAPH_POINTS = 60;
 const WS_CANVAS_WIDTH = 48;
 const WS_CANVAS_HEIGHT = 12;
+const SPARKLINE_FALLBACK_COLOR = "oklch(86.4% 0.012 264.5deg)";
 
 export function useStatusBarSparkline(wsCanvasRef: Ref<HTMLCanvasElement | null>) {
   const msgHistory = ref<number[]>(new Array<number>(GRAPH_POINTS).fill(0));
@@ -43,7 +44,7 @@ export function useStatusBarSparkline(wsCanvasRef: Ref<HTMLCanvasElement | null>
     const h = WS_CANVAS_HEIGHT;
     const data = msgHistory.value;
 
-    const fg = resolveCssColor("--foreground", "#cfd3dc");
+    const fg = resolveCssColor("--foreground") || resolveCssColor("--sparkline-fallback") || resolveCssColor("--muted-foreground") || SPARKLINE_FALLBACK_COLOR;
     ctx.clearRect(0, 0, w, h);
 
     const max = Math.max(...data, 1);
@@ -66,9 +67,9 @@ export function useStatusBarSparkline(wsCanvasRef: Ref<HTMLCanvasElement | null>
     ctx.globalAlpha = 1;
   }
 
-  function resolveCssColor(variableName: string, fallback: string) {
+  function resolveCssColor(variableName: string) {
     const value = getComputedStyle(document.documentElement).getPropertyValue(variableName).trim();
-    if (!value) return fallback;
+    if (!value) return "";
     if (value.startsWith("#") || value.startsWith("rgb") || value.startsWith("hsl") || value.startsWith("oklch")) {
       return value;
     }

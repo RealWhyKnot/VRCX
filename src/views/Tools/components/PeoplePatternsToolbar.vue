@@ -1,12 +1,21 @@
 <template>
-  <div class="flex min-w-0 flex-col" data-testid="people-toolbar">
-    <TabsUnderline :model-value="view" :items="tabs" @update:model-value="pick">
-      <template v-for="entry in PEOPLE_VIEWS" :key="entry" #[`label-${entry}`]>
-        <span :data-testid="`people-tab-${entry}`">{{ t(`view.tools.people_patterns.tab_${entry}`) }}</span>
-      </template>
-    </TabsUnderline>
-    <div class="mb-2 flex min-w-0 items-center justify-end gap-2">
-      <InputGroupField v-model="search" :maxlength="100" :placeholder="t('view.tools.people_patterns.search_placeholder')" class="w-[220px] min-w-0" />
+  <div class="flex min-w-0 flex-wrap items-center justify-between gap-2" data-testid="people-toolbar">
+    <div class="min-w-0 flex-1 basis-72">
+      <TabsUnderline :model-value="view" :items="tabs" class="[&_[role=tabpanel]]:hidden" @update:model-value="pick">
+        <template v-for="entry in PEOPLE_VIEWS" :key="entry" #[`label-${entry}`]>
+          <span :data-testid="`people-tab-${entry}`">{{ t(`view.tools.people_patterns.tab_${entry}`) }}</span>
+        </template>
+      </TabsUnderline>
+    </div>
+    <div class="ml-auto flex shrink-0 items-center gap-2">
+      <InputGroupField
+        v-model="search"
+        size="sm"
+        clearable
+        :maxlength="100"
+        :placeholder="t('view.tools.people_patterns.search_placeholder')"
+        class="w-48 min-w-0"
+      />
       <TooltipWrapper side="bottom" :content="t('view.tools.people_patterns.refresh')">
         <Button
           class="shrink-0 rounded-full"

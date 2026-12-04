@@ -19,6 +19,7 @@ export type DiscoveredInstance = {
   displayName: string;
   description: string;
   worldName: string;
+  worldAuthorId: string;
   worldAuthorName: string;
   worldImageUrl: string;
   userCount: number;
@@ -158,6 +159,7 @@ export function toDiscoveredInstance(json: unknown): DiscoveredInstance | undefi
   }
   const capacity = count(json, "capacity") || count(world, "capacity");
   const userCount = count(json, "userCount") || count(json, "n_users");
+  const rawAuthorId = text(world, "authorId");
   return {
     location,
     worldId,
@@ -166,6 +168,7 @@ export function toDiscoveredInstance(json: unknown): DiscoveredInstance | undefi
     displayName: text(json, "displayName"),
     description: text(json, "description"),
     worldName: text(world, "name") || worldId,
+    worldAuthorId: rawAuthorId.startsWith("usr_") ? rawAuthorId : "",
     worldAuthorName: text(world, "authorName"),
     worldImageUrl: text(world, "thumbnailImageUrl") || text(world, "imageUrl"),
     userCount,
@@ -203,11 +206,7 @@ export function parseDiscovery(json: unknown): DiscoveredInstance[] {
   return instances;
 }
 
-export function filterDiscovered(
-  instances: DiscoveredInstance[],
-  search: string,
-  peopleAt: (instance: DiscoveredInstance) => readonly string[] = () => []
-): DiscoveredInstance[] {
+export function filterDiscovered<T extends DiscoveredInstance>(instances: T[], search: string, peopleAt: (instance: T) => readonly string[] = () => []): T[] {
   const needle = search.trim().toLowerCase();
   if (!needle) {
     return instances;

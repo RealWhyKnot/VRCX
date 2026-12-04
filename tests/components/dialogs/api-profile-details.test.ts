@@ -66,9 +66,11 @@ test("loads the next event per open group and caches a group with no event", asy
   const wrapper = mount(GroupNextEvent, { props: { groupId: "grp_first" }, global });
   await flushPromises();
   expect(wrapper.text()).toContain("Next dance");
+  expect(wrapper.emitted("change")?.at(-1)).toEqual(["event"]);
   await wrapper.setProps({ groupId: "grp_empty" });
   await flushPromises();
   expect(wrapper.text()).toBe("");
+  expect(wrapper.emitted("change")?.at(-1)).toEqual([null]);
   expect(mocks.request).toHaveBeenLastCalledWith("calendar/grp_empty/next", { method: "GET", isNotFoundEmpty: true });
   await wrapper.setProps({ groupId: "grp_first" });
   await flushPromises();
