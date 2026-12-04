@@ -1,9 +1,59 @@
+import { execFileSync } from "node:child_process";
 import { globSync, readFileSync } from "node:fs";
 import path from "node:path";
 import stylelint from "stylelint";
 
 const root = import.meta.dirname;
-const references = globSync("**/*.css", { cwd: root, exclude: (file) => file.includes("node_modules") });
+
+const gitIgnored = () => {
+  let listing;
+  try {
+    listing = execFileSync("git", ["ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z"], {
+      cwd: root,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      maxBuffer: 64 * 1024 * 1024,
+      windowsHide: true,
+    });
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") return [];
+    if (error instanceof Error && "status" in error && error.status === 128) return [];
+    throw error;
+  }
+  return listing
+    .split("\0")
+    .filter(Boolean)
+    .map((file) => {
+      const escaped = file.replaceAll(/^!|[*?[\]{}()+@]/g, "[$&]");
+      return file.endsWith("/") ? `${escaped}**` : escaped;
+    });
+};
+
+const ignored = [
+  "**/node_modules/**",
+  "**/dist/**",
+  "**/build/**",
+  "**/out/**",
+  "**/coverage/**",
+  "**/.vite/**",
+  "**/.svelte-kit/**",
+  "**/.astro/**",
+  "**/vendor/**",
+  "**/third_party/**",
+  "**/.yarn/**",
+  "src/VRCX-Shared/Overlay/OpenVR/openvr_api.cs",
+  "src/VRCX-Shared/libs/Blake2Sharp.dll",
+  "src/VRCX-Shared/libs/librsync.net.dll",
+  "src/VRCX-Shared/libs/openvr_api.dll",
+  "Installer/Plugins/x86-unicode/ApplicationID.dll",
+  "Installer/Plugins/x86-unicode/INetC.dll",
+  "Installer/Plugins/x86-unicode/ShellExecAsUser.dll",
+  "Installer/Plugins/x86-unicode/nsProcess.dll",
+  "src-electron/libs/linux/libopenvr_api.so",
+  ...gitIgnored(),
+];
+
+const references = globSync("**/*.css", { cwd: root, exclude: ignored });
 const isCalm = references.some((file) => /prefers-reduced-motion\s*:\s*reduce/.test(readFileSync(path.join(root, file), "utf8")));
 
 const {
@@ -41,29 +91,6 @@ const states = [
   "visible",
 ];
 const className = new RegExp(`^(?!(is|has)-)(?!(${states.join("|")})$)[a-z][a-z0-9]*(-[a-z0-9]+)*$`);
-
-const ignored = [
-  "**/node_modules/**",
-  "**/dist/**",
-  "**/build/**",
-  "**/out/**",
-  "**/coverage/**",
-  "**/.vite/**",
-  "**/.svelte-kit/**",
-  "**/.astro/**",
-  "**/vendor/**",
-  "**/third_party/**",
-  "**/.yarn/**",
-  "src/VRCX-Shared/Overlay/OpenVR/openvr_api.cs",
-  "src/VRCX-Shared/libs/Blake2Sharp.dll",
-  "src/VRCX-Shared/libs/librsync.net.dll",
-  "src/VRCX-Shared/libs/openvr_api.dll",
-  "Installer/Plugins/x86-unicode/ApplicationID.dll",
-  "Installer/Plugins/x86-unicode/INetC.dll",
-  "Installer/Plugins/x86-unicode/ShellExecAsUser.dll",
-  "Installer/Plugins/x86-unicode/nsProcess.dll",
-  "src-electron/libs/linux/libopenvr_api.so",
-];
 
 const within = (node, name, params) => {
   for (let parent = node.parent; parent; parent = parent.parent) {
@@ -160,6 +187,9 @@ export default {
   extends: ["stylelint-config-standard"],
   plugins: ["stylelint-high-performance-animation", comments, fileName, important, inlineStyle, motion, tokens],
   ignoreDisables: true,
+  reportNeedlessDisables: true,
+  reportInvalidScopeDisables: true,
+  reportDescriptionlessDisables: true,
   ignoreFiles: ignored,
   referenceFiles: references,
   overrides: [
