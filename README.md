@@ -14,7 +14,7 @@ My personal fork of VRCX, built for my own setup. Changes land as I need them an
 
 ## Install
 
-Download `VRCX_<version>_Setup_x64.exe` or the portable zip from [Releases](https://github.com/RealWhyKnot/VRCX/releases).
+Download `VRCX_<version>_Setup_x64.exe` or the portable zip from [Releases](https://github.com/RealWhyKnot/VRCX/releases). Prebuilt macOS releases aren't published because GitHub's hosted macOS runners don't have enough capacity. If you're on macOS, [build from source](CONTRIBUTING.md#building-on-macos).
 
 ## Building
 
