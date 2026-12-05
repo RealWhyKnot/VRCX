@@ -3416,10 +3416,10 @@
       "description": "Limit the number of entries the VRCX logs from the database to the UI. A large number may impact RAM usage and performance",
       "table_max_entries": "Table Max Entries",
       "table_max_entries_error": "Enter a number between {min} and {max}.",
-      "table_max_entries_hint": "Valid range: {min} – {max}.",
+      "table_max_entries_hint": "Valid range: {min} \u2013 {max}.",
       "search_limit_returns": "Search Limit Returns",
       "search_limit_returns_error": "Enter a number between {min} and {max}.",
-      "search_limit_returns_hint": "Valid range: {min} – {max}.",
+      "search_limit_returns_hint": "Valid range: {min} \u2013 {max}.",
       "search_limit_returns_warning": "Too large values can freeze the app.",
       "cancel": "Cancel",
       "save": "Save"

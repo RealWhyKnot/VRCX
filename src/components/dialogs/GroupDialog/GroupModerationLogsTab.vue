@@ -180,7 +180,7 @@ const selectedRangeText = computed(() => {
     return t("dialog.group_member_moderation.date_range_none");
   }
   const format = (date: DateValue | undefined) => (date ? formatDateFilter(date.toDate(getLocalTimeZone()).getTime(), "date") : "…");
-  return `${format(start)} – ${format(end)}`;
+  return `${format(start)} \u2013 ${format(end)}`;
 });
 
 function applyDateFilter() {

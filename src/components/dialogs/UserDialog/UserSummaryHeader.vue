@@ -352,7 +352,7 @@
         />
       </template>
       <template v-else>
-        <div class="text-xs text-muted-foreground">—</div>
+        <div class="text-xs text-muted-foreground">&mdash;</div>
       </template>
     </div>
   </div>
@@ -393,7 +393,7 @@
         </Avatar>
       </div>
     </div>
-    <div v-else class="text-xs text-muted-foreground">—</div>
+    <div v-else class="text-xs text-muted-foreground">&mdash;</div>
 
     <div class="mt-2">
       <img

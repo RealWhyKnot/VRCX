@@ -59,13 +59,13 @@
             {{ row.dateFormatted }}
           </td>
           <td class="text-sm px-3 py-2 border-b whitespace-nowrap overflow-hidden text-ellipsis">
-            {{ row.world || "—" }}
+            {{ row.world || "\u2014" }}
           </td>
           <td v-if="hasMatchColumn" class="text-sm px-3 py-2 border-b whitespace-nowrap overflow-hidden text-ellipsis text-primary">
-            {{ row.match || "—" }}
+            {{ row.match || "\u2014" }}
           </td>
           <td class="text-sm px-3 py-2 border-b whitespace-nowrap overflow-hidden text-ellipsis text-muted-foreground">
-            {{ row.author || "—" }}
+            {{ row.author || "\u2014" }}
           </td>
           <td class="text-sm px-3 py-2 border-b whitespace-nowrap overflow-hidden text-ellipsis">
             <span class="inline-flex items-center gap-1">

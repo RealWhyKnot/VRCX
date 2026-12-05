@@ -505,7 +505,7 @@ function formatMarketplacePrice(avatar: Json<AvatarModel>) {
   if (highestPrice == null || highestPrice === lowestPrice) {
     return `${commaNumber(lowestPrice)}V`;
   }
-  return `${commaNumber(lowestPrice)}V – ${commaNumber(highestPrice)}V`;
+  return `${commaNumber(lowestPrice)}V \u2013 ${commaNumber(highestPrice)}V`;
 }
 
 function handleClearSearch() {

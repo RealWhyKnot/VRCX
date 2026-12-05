@@ -307,6 +307,6 @@ function jamState(state: string) {
 }
 
 function dateLabel(date: string | null | undefined) {
-  return date ? formatDateFilter(date, "short") : "—";
+  return date ? formatDateFilter(date, "short") : "\u2014";
 }
 </script>

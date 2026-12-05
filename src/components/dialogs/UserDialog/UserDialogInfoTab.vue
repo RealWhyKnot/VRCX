@@ -159,7 +159,7 @@
             </div>
           </div>
           <pre class="text-xs font-[inherit] whitespace-pre-wrap max-h-[210px] overflow-y-auto">{{
-            bioCache.translated || replaceBioSymbols(userDialog.publicProfileRef?.bio) || "—"
+            bioCache.translated || replaceBioSymbols(userDialog.publicProfileRef?.bio) || "\u2014"
           }}</pre>
           <div v-if="userDialog.publicProfileRef?.bioLinks && userDialog.publicProfileRef?.bioLinks.length" class="flex flex-wrap items-center gap-1.5 mt-2">
             <TooltipWrapper v-for="(link, index) in userDialog.publicProfileRef?.bioLinks" :key="index">
@@ -184,7 +184,7 @@
             </Button>
           </div>
           <pre v-if="userDialog.note" class="text-xs font-[inherit] whitespace-pre-wrap max-h-[210px] overflow-y-auto">{{ userDialog.note }}</pre>
-          <pre v-else class="text-xs font-[inherit] text-muted-foreground">—</pre>
+          <pre v-else class="text-xs font-[inherit] text-muted-foreground">&mdash;</pre>
         </div>
 
         <div v-if="!hideUserMemos" class="rounded-xl bg-(--profile-card) p-3 cursor-pointer" @click="isEditNoteAndMemoDialogVisible = true">
@@ -200,7 +200,7 @@
             </Button>
           </div>
           <pre v-if="userDialog.memo" class="text-xs font-[inherit] whitespace-pre-wrap max-h-[210px] overflow-y-auto">{{ userDialog.memo }}</pre>
-          <pre v-else class="text-xs font-[inherit] text-muted-foreground">—</pre>
+          <pre v-else class="text-xs font-[inherit] text-muted-foreground">&mdash;</pre>
         </div>
       </div>
 
@@ -275,7 +275,7 @@
                   @click="showPreviousInstancesListDialog(userDialog.ref)"
                 >
                   <span class="text-muted-foreground shrink-0">{{ t("dialog.user.info.join_count") }}</span>
-                  <span class="text-right text-muted-foreground">{{ userDialog.joinCount || "—" }}</span>
+                  <span class="text-right text-muted-foreground">{{ userDialog.joinCount || "\u2014" }}</span>
                 </div>
               </TooltipWrapper>
             </template>

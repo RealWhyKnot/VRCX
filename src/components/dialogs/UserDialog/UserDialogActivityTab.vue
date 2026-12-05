@@ -84,7 +84,7 @@
                 <SelectItem v-for="hour in 24" :key="hour - 1" :value="String(hour - 1)"> {{ String(hour - 1).padStart(2, "0") }}:00 </SelectItem>
               </SelectContent>
             </Select>
-            <span class="text-xs text-muted-foreground">–</span>
+            <span class="text-xs text-muted-foreground">&ndash;</span>
             <Select v-model="excludeEndHour" @update:model-value="onExcludeRangeChange">
               <SelectTrigger size="sm" class="w-[78px] h-6 text-sm px-2" @click.stop>
                 <SelectValue />

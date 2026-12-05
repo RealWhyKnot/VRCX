@@ -167,7 +167,7 @@ describe("useUserDialogCommands", () => {
     deps = createMockDeps();
   });
 
-  describe("userDialogCommand — direct commands", () => {
+  describe("userDialogCommand \u2014 direct commands", () => {
     it("should not execute when dialog is not visible", () => {
       userDialog.value.visible = false;
       const { userDialogCommand } = useUserDialogCommands(userDialog, deps);
@@ -241,14 +241,14 @@ describe("useUserDialogCommands", () => {
     });
   });
 
-  describe("userDialogCommand — string callback commands", () => {
+  describe("userDialogCommand \u2014 string callback commands", () => {
     it("should not throw when callback is not registered", () => {
       const { userDialogCommand } = useUserDialogCommands(userDialog, deps);
       expect(() => userDialogCommand("Edit Bio")).not.toThrow();
     });
   });
 
-  describe("userDialogCommand — confirmed commands", () => {
+  describe("userDialogCommand \u2014 confirmed commands", () => {
     it("Delete Favorite: should confirm then delete", async () => {
       const { userDialogCommand } = useUserDialogCommands(userDialog, deps);
       userDialogCommand("Delete Favorite");

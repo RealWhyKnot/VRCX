@@ -2643,7 +2643,7 @@
       "export_bans": "Tiltások exportálása",
       "import_bans": "Tiltások importálása",
       "import_bans_description": "Illessze be alább a CSV-t vagy a felhasználói azonosítókat. A userId oszlop automatikusan felismerhető a CSV fejlécekből, vagy az összes usr_ azonosító kinyerhető.",
-      "import_bans_warning": "Ne importáljon egyszerre túl sokat. Ez egy érzékeny művelet, amelyet a platform aktívan felügyel – használja saját felelősségére!",
+      "import_bans_warning": "Ne importáljon egyszerre túl sokat. Ez egy érzékeny művelet, amelyet a platform aktívan felügyel \u2013 használja saját felelősségére!",
       "import_bans_placeholder": "Illessze be ide a CSV-t vagy a felhasználói azonosítókat (soronként egyet)\nusr_xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
       "import_bans_start": "Importálás és tiltás",
       "import_bans_clear_errors": "Hibák törlése"
@@ -3029,10 +3029,10 @@
       "description": "Korlátozza az adatbázisból a felületre betöltött bejegyzések számát. A nagyobb szám befolyásolhatja a RAM használatot és a teljesítményt.",
       "table_max_entries": "Maximális táblázatméret",
       "table_max_entries_error": "Adj meg egy számot {min} és {max} között.",
-      "table_max_entries_hint": "Érvényes tartomány: {min} – {max}.",
+      "table_max_entries_hint": "Érvényes tartomány: {min} \u2013 {max}.",
       "search_limit_returns": "Keresési találatok korlátja",
       "search_limit_returns_error": "Adj meg egy számot {min} és {max} között.",
-      "search_limit_returns_hint": "Érvényes tartomány: {min} – {max}.",
+      "search_limit_returns_hint": "Érvényes tartomány: {min} \u2013 {max}.",
       "search_limit_returns_warning": "A túl nagy érték lefagyaszthatja az alkalmazást.",
       "cancel": "Mégse",
       "save": "Mentés"

@@ -2633,10 +2633,10 @@
       "cancel": "ยกเลิก",
       "save": "บันทึก",
       "table_max_entries_error": "กรุณากรอกตัวเลขระหว่าง {min} และ {max}",
-      "table_max_entries_hint": "ช่วงที่ถูกต้อง: {min} – {max}",
+      "table_max_entries_hint": "ช่วงที่ถูกต้อง: {min} \u2013 {max}",
       "search_limit_returns": "จำกัดจำนวนผลลัพธ์การค้นหา",
       "search_limit_returns_error": "กรุณากรอกตัวเลขระหว่าง {min} และ {max}",
-      "search_limit_returns_hint": "ช่วงที่ถูกต้อง: {min} – {max}",
+      "search_limit_returns_hint": "ช่วงที่ถูกต้อง: {min} \u2013 {max}",
       "search_limit_returns_warning": "การตั้งค่าค่าที่สูงเกินไปอาจทำให้โปรแกรมค้างได้"
     },
     "backup_name": {

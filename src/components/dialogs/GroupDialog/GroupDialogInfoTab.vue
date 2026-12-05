@@ -59,7 +59,7 @@
       <div class="text-[10px] font-bold uppercase tracking-wide text-muted-foreground mb-2 pb-2 border-b border-border">
         {{ t("dialog.group.info.header") }}
       </div>
-      <pre class="text-xs font-[inherit] whitespace-pre-wrap max-h-[210px] overflow-y-auto">{{ groupDialog.ref.description || "—" }}</pre>
+      <pre class="text-xs font-[inherit] whitespace-pre-wrap max-h-[210px] overflow-y-auto">{{ groupDialog.ref.description || "\u2014" }}</pre>
     </div>
 
     <div class="rounded-xl bg-(--profile-card) p-3">
@@ -135,7 +135,7 @@
           </TooltipWrapper>
         </div>
       </div>
-      <pre v-else class="text-xs font-[inherit] text-muted-foreground">—</pre>
+      <pre v-else class="text-xs font-[inherit] text-muted-foreground">&mdash;</pre>
     </div>
 
     <GroupNextEvent v-if="groupDialog.visible && groupDialog.id" :group-id="groupDialog.id" @change="nextEventId = $event" />
@@ -171,14 +171,14 @@
           @update-following-calendar-data="updateFollowingCalendarData"
         />
       </div>
-      <span v-else class="text-xs text-muted-foreground">—</span>
+      <span v-else class="text-xs text-muted-foreground">&mdash;</span>
     </div>
 
     <div class="rounded-xl bg-(--profile-card) p-3">
       <div class="text-[10px] font-bold uppercase tracking-wide text-muted-foreground mb-2 pb-2 border-b border-border">
         {{ t("dialog.group.info.rules") }}
       </div>
-      <pre class="text-xs font-[inherit] whitespace-pre-wrap max-h-[210px] overflow-y-auto">{{ groupDialog.ref.rules || "—" }}</pre>
+      <pre class="text-xs font-[inherit] whitespace-pre-wrap max-h-[210px] overflow-y-auto">{{ groupDialog.ref.rules || "\u2014" }}</pre>
     </div>
   </div>
 </template>

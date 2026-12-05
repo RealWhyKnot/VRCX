@@ -18,7 +18,7 @@
                 >
                   <div class="flex items-center" @click="toggleGroupSidebarCollapse(item.row.groupId)">
                     <ChevronDown class="transition-transform duration-200 ease-in-out" :class="{ '-rotate-90': item.row.isCollapsed }" />
-                    <span class="ml-1.5"> {{ item.row.label }} – {{ item.row.count }} </span>
+                    <span class="ml-1.5"> {{ item.row.label }} &ndash; {{ item.row.count }} </span>
                   </div>
                 </div>
               </template>

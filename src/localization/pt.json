@@ -2703,10 +2703,10 @@
       "description": "Limitar o número de entradas que o VRCX carrega do banco de dados para a interface. Um número grande pode impactar o uso de RAM e o desempenho",
       "table_max_entries": "Máximo de Entradas da Tabela",
       "table_max_entries_error": "Insira um número entre {min} e {max}.",
-      "table_max_entries_hint": "Intervalo válido: {min} – {max}.",
+      "table_max_entries_hint": "Intervalo válido: {min} \u2013 {max}.",
       "search_limit_returns": "Limite de Retornos de Pesquisa",
       "search_limit_returns_error": "Insira um número entre {min} e {max}.",
-      "search_limit_returns_hint": "Intervalo válido: {min} – {max}.",
+      "search_limit_returns_hint": "Intervalo válido: {min} \u2013 {max}.",
       "search_limit_returns_warning": "Valores muito grandes podem congelar o aplicativo.",
       "cancel": "Cancelar",
       "save": "Salvar"

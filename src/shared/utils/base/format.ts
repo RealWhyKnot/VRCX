@@ -71,7 +71,7 @@ function timeToText(sec: number | string, isNeedSeconds = false): string {
 
 function timeAgo(datetime: number | string | null | undefined): string {
   if (!datetime) {
-    return "—";
+    return "\u2014";
   }
   let n: number;
   if (typeof datetime === "number") {
@@ -87,7 +87,7 @@ function timeAgo(datetime: number | string | null | undefined): string {
     n = -n;
   }
   if (n === 0) {
-    return "—";
+    return "\u2014";
   }
   if (n >= 31536000) {
     const years = Math.floor(n / 31536000);

@@ -15,7 +15,7 @@ export async function loadSearchResultsMetadata(filePaths: string[], query: stri
       const extraData = readScreenshotMetadata(extra);
 
       let dateTime = 0;
-      let dateFormatted = "—";
+      let dateFormatted = "\u2014";
       if (metadata.timestamp) {
         dateTime = Date.parse(metadata.timestamp);
       } else if (extraData.creationDate) {

@@ -27,7 +27,7 @@
       >
     </template>
   </div>
-  <span v-else class="text-xs text-muted-foreground">{{ tags.length ? "—" : t("dialog.retained_history.cleared") }}</span>
+  <span v-else class="text-xs text-muted-foreground">{{ tags.length ? "\u2014" : t("dialog.retained_history.cleared") }}</span>
 </template>
 
 <script setup lang="ts">
