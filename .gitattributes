@@ -1,9 +1,5 @@
 * text=auto eol=lf
 
-.githooks/* text eol=lf
-.github/lint/check-shell text eol=lf
-.github/lint/pre-push-lane text eol=lf
-
 .github/workflows/*.yml text eol=lf
 
 *.ps1 text eol=crlf

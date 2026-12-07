@@ -1,6 +1,22 @@
 {
   "include": ["src/**/*", "src-electron/**/*", "build-scripts/**/*", "*.config.js", "tests/**/*"],
   "compilerOptions": {
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitReturns": true,
+    "noImplicitOverride": true,
+    "allowUnreachableCode": false,
+    "noUncheckedSideEffectImports": true,
+    "verbatimModuleSyntax": true,
+    "erasableSyntaxOnly": true,
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "skipLibCheck": true,
     "module": "preserve",
     "esModuleInterop": true,
     "resolveJsonModule": true,
@@ -16,6 +32,5 @@
     "target": "ESNext",
     "jsx": "preserve",
     "forceConsistentCasingInFileNames": true
-  },
-  "extends": "./.github/lint/tsconfig.base.json"
+  }
 }
