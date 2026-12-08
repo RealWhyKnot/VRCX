@@ -16,7 +16,6 @@ npm run typecheck
 npm run lint
 npm run lint:css
 npm run format:check
-npm test
 npm run prod
 ```
 
@@ -31,8 +30,6 @@ dotnet restore VRCX.slnx -p:Platform=x64 --locked-mode
 dotnet format VRCX.slnx --verify-no-changes --no-restore
 dotnet build VRCX.slnx -c Release -p:Platform=x64
 ```
-
-There are no .NET test projects. The tests are the Vitest suites under `tests`.
 
 ### Building on macOS
 
@@ -60,7 +57,7 @@ If you have PowerShell 7.6 or newer installed, `CSC_IDENTITY_AUTO_DISCOVERY=fals
 
 ## Checks and guidelines
 
-Before you open a PR, run `npm run lint`, `npm run typecheck`, `npm test` and the C# build above.
+Before you open a PR, run `npm run lint`, `npm run typecheck`, `npm run test:pages` and the C# build above.
 
 Commit subjects must start with a type: `feat`, `fix`, `chore`, `ci`, `docs`, `refactor`, `revert`, `test`, `perf`, `diag` or `style`, such as `fix: stop the sidebar crash`. A subject can carry one build version in parentheses, never more. Commit messages can't contain `#123` style references or the name of the original project's organization.
 

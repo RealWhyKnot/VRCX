@@ -1,5 +1,5 @@
 {
-  "include": ["src/**/*", "src-electron/**/*", "build-scripts/**/*", "*.config.js", "tests/**/*"],
+  "include": ["src/**/*", "src-electron/**/*", "build-scripts/**/*", "*.config.js"],
   "compilerOptions": {
     "strict": true,
     "noUnusedLocals": true,
