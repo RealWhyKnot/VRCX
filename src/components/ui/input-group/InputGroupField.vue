@@ -67,6 +67,7 @@ const inputType = computed(() => {
 const inputClass = computed(() => {
   const type = inputType.value ?? "";
   return cn(
+    props.size === "sm" && "h-full",
     props.inputClass,
     ["date", "datetime-local", "month", "number", "time", "week"].includes(type) && "dark:[color-scheme:dark]",
     ["date", "datetime-local", "month", "time", "week"].includes(type) && "[&::-webkit-calendar-picker-indicator]:cursor-pointer"

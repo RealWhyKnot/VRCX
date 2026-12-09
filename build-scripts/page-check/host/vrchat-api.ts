@@ -1,4 +1,4 @@
-import { image, type Dataset, type Json, type JsonObject } from "./fixtures.ts";
+import { image, type Dataset, type Json, type JsonObject, type Named } from "./fixtures.ts";
 
 type ApiReply = { status: number; body: Json };
 type ApiRoute = { method: string; pattern: RegExp; reply: (match: RegExpExecArray, query: URLSearchParams) => Json | ApiReply };
@@ -102,6 +102,63 @@ function instanceFor(location: string, data: Dataset): JsonObject {
   };
 }
 
+const INSTANCE_CATEGORIES: JsonObject[] = [
+  { id: "cat_hangout", name: "Hangout", iconUrl: "", order: 1, deleted: false },
+  { id: "cat_games", name: "Games", iconUrl: "", order: 2, deleted: false },
+  { id: "cat_music", name: "Music", iconUrl: "", order: 3, deleted: false },
+];
+const INSTANCE_VIBES: JsonObject[] = [
+  { id: "vibe_chill", title: "Chill", deleted: false },
+  { id: "vibe_social", title: "Social", deleted: false },
+  { id: "vibe_party", title: "Party", deleted: false },
+  { id: "vibe_quiet", title: "Quiet", deleted: false },
+];
+const DISCOVER_REGIONS = ["us", "use", "eu", "jp"];
+const DISCOVER_COUNT = 24;
+
+function discoveredInstance(world: Named, index: number, data: Dataset): JsonObject {
+  const host = data.friends[index % Math.max(data.friends.length, 1)];
+  const capacity = typeof world["capacity"] === "number" ? world["capacity"] : 32;
+  const userCount = (index * 7) % (capacity + 1);
+  const region = DISCOVER_REGIONS[index % DISCOVER_REGIONS.length] ?? "us";
+  const instanceId = `${String(10000 + index)}~region(${region})`;
+  const category = INSTANCE_CATEGORIES[index % INSTANCE_CATEGORIES.length];
+  const vibe = INSTANCE_VIBES[index % INSTANCE_VIBES.length];
+  return {
+    worldId: world.id,
+    instanceId,
+    location: `${world.id}:${instanceId}`,
+    shortName: "",
+    displayName: index % 3 === 0 && host ? `${host.displayName} hangout` : "",
+    description: typeof world["description"] === "string" ? world["description"] : "",
+    world: {
+      id: world.id,
+      name: world.name,
+      authorId: world["authorId"] ?? "",
+      authorName: world["authorName"] ?? "",
+      thumbnailImageUrl: world["thumbnailImageUrl"] ?? "",
+      capacity,
+    },
+    userCount,
+    capacity,
+    queueSize: userCount >= capacity ? 3 : 0,
+    full: userCount >= capacity,
+    region,
+    type: "public",
+    ownerId: host?.id ?? "",
+    ownerName: host?.displayName ?? "",
+    categoryId: category?.["id"] ?? "",
+    vibeIds: vibe ? [vibe["id"] ?? ""] : [],
+    userIcons: data.friends.slice(index, index + (index % 5)).map((friend) => image("user-icon", friend.id)),
+    friendIcons: [],
+  };
+}
+
+function discoveredInstances(data: Dataset, query: URLSearchParams): JsonObject[] {
+  const all = data.worlds.slice(0, DISCOVER_COUNT).map((world, index) => discoveredInstance(world, index, data));
+  return page(all, query, 50);
+}
+
 function createApiRoutes(data: Dataset): ApiRoute[] {
   const userById = new Map(data.friends.map((friend) => [friend.id, friend]));
   const worldById = new Map(data.worlds.map((world) => [world.id, world]));
@@ -185,6 +242,10 @@ function createApiRoutes(data: Dataset): ApiRoute[] {
       reply: (match) => groupById.get(match[1] ?? "") ?? { status: 404, body: { error: { message: "Group not found", status_code: 404 } } },
     },
     { method: "GET", pattern: /^instances\/(wrld_.+)$/u, reply: (match) => instanceFor(decodeURIComponent(match[1] ?? ""), data) },
+    { method: "GET", pattern: /^instanceCategories$/u, reply: () => INSTANCE_CATEGORIES },
+    { method: "GET", pattern: /^instanceVibes$/u, reply: () => INSTANCE_VIBES },
+    { method: "GET", pattern: /^instances\/discover$/u, reply: (_match, query) => ({ instances: discoveredInstances(data, query) }) },
+    { method: "GET", pattern: /^instances\/active$/u, reply: (_match, query) => discoveredInstances(data, query).slice(0, 6) },
     { method: "GET", pattern: /^users\/(usr_[0-9a-f-]+)\/instances\/groups$/u, reply: () => ({ instances: [], fetchedAt: new Date().toISOString() }) },
     { method: "PUT", pattern: new RegExp(`^users/${currentUserId}$`, "u"), reply: () => data.currentUser },
     { method: "GET", pattern: /^profile\/(usr_[0-9a-f-]+)$/u, reply: (match) => publicProfile(userById.get(match[1] ?? "") ?? syntheticUser(match[1] ?? "")) },
@@ -197,7 +258,7 @@ function createApiRoutes(data: Dataset): ApiRoute[] {
     {
       method: "GET",
       pattern:
-        /^(files|jams|userNotes|auth\/permissions|avatars\/favorites|worlds\/favorites|instanceCategories|instanceVibes|instances\/discover|instances\/active|economy\/purchases|economy\/store\/shelves|cosmetics\/index\/\w+)$/u,
+        /^(files|jams|userNotes|auth\/permissions|avatars\/favorites|worlds\/favorites|economy\/purchases|economy\/store\/shelves|cosmetics\/index\/\w+)$/u,
       reply: () => [],
     },
     {

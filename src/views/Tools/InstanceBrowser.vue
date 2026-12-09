@@ -1,7 +1,7 @@
 <template>
   <div class="x-container flex flex-col overflow-hidden">
-    <LogTableToolbar>
-      <template #leading>
+    <div class="mb-2 flex min-w-0 flex-col gap-2">
+      <div class="flex min-w-0 items-center gap-2">
         <ToggleGroup
           type="single"
           variant="outline"
@@ -15,115 +15,18 @@
             {{ t(`view.tools.instance_browser.source_${entry}`) }}
           </ToggleGroupItem>
         </ToggleGroup>
-      </template>
-
-      <template #filters>
-        <template v-if="source === 'discover'">
-          <Select :model-value="filters.mode" @update:model-value="(value) => setChoice('mode', value)">
-            <SelectTrigger size="sm" class="w-32 shrink-0"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectItem v-for="mode in DISCOVER_MODES" :key="mode" :value="mode">{{ t(`view.tools.instance_browser.mode_${mode}`) }}</SelectItem>
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-          <Select :model-value="filters.region || ANY" @update:model-value="(value) => setChoice('region', value)">
-            <SelectTrigger size="sm" class="w-32 shrink-0"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectItem :value="ANY">{{ t("view.tools.instance_browser.any_region") }}</SelectItem>
-                <SelectItem v-for="region in DISCOVER_REGIONS" :key="region" :value="region">
-                  <span :class="['flags', region]" />
-                  {{ regionName(region, t) }}
-                </SelectItem>
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-          <Select :model-value="filters.platform || ANY" @update:model-value="(value) => setChoice('platform', value)">
-            <SelectTrigger size="sm" class="w-32 shrink-0"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectItem :value="ANY">{{ t("view.tools.instance_browser.any_platform") }}</SelectItem>
-                <SelectItem v-for="platform in DISCOVER_PLATFORMS" :key="platform" :value="platform">
-                  {{ t(`view.tools.instance_browser.platform_${platform}`) }}
-                </SelectItem>
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-          <Select :model-value="filters.categoryId || ANY" @update:model-value="(value) => setChoice('categoryId', value)">
-            <SelectTrigger size="sm" class="w-36 shrink-0">
-              <SelectValue>
-                <span class="truncate">{{ categoryName(filters.categoryId) || t("view.tools.instance_browser.any_category") }}</span>
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectItem :value="ANY">{{ t("view.tools.instance_browser.any_category") }}</SelectItem>
-                <SelectItem v-for="category in instanceCategories" :key="category.id" :value="category.id">{{ category.name }}</SelectItem>
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-          <Select multiple :model-value="filters.vibeIds" @update:model-value="setVibes">
-            <SelectTrigger size="sm" class="w-36 shrink-0">
-              <SelectValue>
-                <span class="truncate">{{ vibeNames(filters.vibeIds) || t("view.tools.instance_browser.any_vibe") }}</span>
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectItem v-for="vibe in instanceVibes" :key="vibe.id" :value="vibe.id">{{ vibe.title }}</SelectItem>
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-          <InputGroupField
-            :model-value="filters.minOccupants || ''"
-            type="number"
-            size="sm"
-            clearable
-            :min="0"
-            class="w-32 min-w-0 shrink-0"
-            :maxlength="3"
-            :placeholder="t('view.tools.instance_browser.min_people')"
-            data-testid="filter-min-occupants"
-            @update:model-value="setMinOccupants"
-            @change="setMinOccupants"
-          />
-          <Toggle
-            variant="outline"
-            size="sm"
-            class="shrink-0 px-2.5"
-            :model-value="filters.isGroupHosted"
-            data-testid="filter-group-hosted"
-            @update:model-value="setGroupHosted"
-          >
-            {{ t("view.tools.instance_browser.group_hosted") }}
-          </Toggle>
-          <Toggle
-            variant="outline"
-            size="sm"
-            class="shrink-0 px-2.5"
-            :model-value="filters.isTrendingOnly"
-            data-testid="filter-trending-only"
-            @update:model-value="setTrendingOnly"
-          >
-            {{ t("view.tools.instance_browser.trending_only") }}
-          </Toggle>
-        </template>
-        <Button v-if="hasActiveFilters" variant="ghost" size="sm" class="shrink-0" data-testid="clear-filters" @click="resetFilters">
-          <X class="size-4" />
-          {{ t("common.actions.clear") }}
-        </Button>
-      </template>
-
-      <template #search>
-        <div class="ml-auto flex min-w-0 items-center gap-1">
+        <div class="ml-auto flex min-w-0 items-center gap-1.5">
+          <Button v-if="hasActiveFilters" variant="ghost" size="sm" class="shrink-0" data-testid="clear-filters" @click="resetFilters">
+            <X />
+            {{ t("common.actions.clear") }}
+          </Button>
           <InputGroupField
             v-model="searchText"
             size="sm"
             clearable
             :maxlength="100"
             :placeholder="t('view.tools.instance_browser.search_placeholder')"
-            class="w-48 min-w-0"
+            class="w-48 min-w-0 sm:w-56"
           />
           <TooltipWrapper side="bottom" :content="t('view.tools.instance_browser.refresh')">
             <Button
@@ -140,8 +43,112 @@
             </Button>
           </TooltipWrapper>
         </div>
-      </template>
-    </LogTableToolbar>
+      </div>
+
+      <div v-if="source === 'discover'" class="flex min-w-0 flex-wrap items-center gap-1.5">
+        <Select :model-value="filters.mode" @update:model-value="(value) => setChoice('mode', value)">
+          <SelectTrigger size="sm" class="min-w-24 shrink-0"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              <SelectItem v-for="mode in DISCOVER_MODES" :key="mode" :value="mode">{{ t(`view.tools.instance_browser.mode_${mode}`) }}</SelectItem>
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+        <Select :model-value="filters.region || ANY" @update:model-value="(value) => setChoice('region', value)">
+          <SelectTrigger size="sm" class="max-w-40 min-w-24 shrink-0" data-testid="filter-region">
+            <SelectValue>
+              <span v-if="filters.region" :class="['flags', filters.region, 'shrink-0']" />
+              <span class="truncate">{{ filters.region ? regionName(filters.region, t) : t("view.tools.instance_browser.any_region") }}</span>
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              <SelectItem :value="ANY">{{ t("view.tools.instance_browser.any_region") }}</SelectItem>
+              <SelectItem v-for="region in DISCOVER_REGIONS" :key="region" :value="region">
+                <span :class="['flags', region]" />
+                {{ regionName(region, t) }}
+              </SelectItem>
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+        <Select :model-value="filters.platform || ANY" @update:model-value="(value) => setChoice('platform', value)">
+          <SelectTrigger size="sm" class="max-w-40 min-w-24 shrink-0"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              <SelectItem :value="ANY">{{ t("view.tools.instance_browser.any_platform") }}</SelectItem>
+              <SelectItem v-for="platform in DISCOVER_PLATFORMS" :key="platform" :value="platform">
+                {{ t(`view.tools.instance_browser.platform_${platform}`) }}
+              </SelectItem>
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+        <Select :model-value="filters.categoryId || ANY" @update:model-value="(value) => setChoice('categoryId', value)">
+          <SelectTrigger size="sm" class="max-w-40 min-w-24 shrink-0">
+            <SelectValue>
+              <span class="truncate">{{ categoryName(filters.categoryId) || t("view.tools.instance_browser.any_category") }}</span>
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              <SelectItem :value="ANY">{{ t("view.tools.instance_browser.any_category") }}</SelectItem>
+              <SelectItem v-for="category in instanceCategories" :key="category.id" :value="category.id">{{ category.name }}</SelectItem>
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+        <Select multiple :model-value="filters.vibeIds" @update:model-value="setVibes">
+          <SelectTrigger size="sm" class="max-w-48 min-w-24 shrink-0" data-testid="filter-vibes">
+            <SelectValue>
+              <span class="truncate">{{ vibeNames(filters.vibeIds) || t("view.tools.instance_browser.any_vibe") }}</span>
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              <SelectItem
+                v-for="vibe in instanceVibes"
+                :key="vibe.id"
+                :value="vibe.id"
+                :disabled="isVibeLocked(vibe.id)"
+                :data-testid="`filter-vibe-${vibe.id}`"
+              >
+                {{ vibe.title }}
+              </SelectItem>
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+        <InputGroupField
+          :model-value="filters.minOccupants || ''"
+          type="number"
+          size="sm"
+          clearable
+          :min="0"
+          :max="DISCOVER_MAX_OCCUPANTS"
+          class="w-28 min-w-0 shrink-0"
+          :placeholder="t('view.tools.instance_browser.min_people')"
+          data-testid="filter-min-occupants"
+          @update:model-value="setMinOccupants"
+        />
+        <Toggle
+          variant="outline"
+          size="sm"
+          class="shrink-0 px-2.5"
+          :model-value="filters.isGroupHosted"
+          data-testid="filter-group-hosted"
+          @update:model-value="setGroupHosted"
+        >
+          {{ t("view.tools.instance_browser.group_hosted") }}
+        </Toggle>
+        <Toggle
+          variant="outline"
+          size="sm"
+          class="shrink-0 px-2.5"
+          :model-value="filters.isTrendingOnly"
+          data-testid="filter-trending-only"
+          @update:model-value="setTrendingOnly"
+        >
+          {{ t("view.tools.instance_browser.trending_only") }}
+        </Toggle>
+      </div>
+    </div>
 
     <div class="min-h-0 flex-1 overflow-y-auto">
       <div v-if="isLoading && !visibleInstances.length" class="flex h-full items-center justify-center">
@@ -151,8 +158,8 @@
         <ItemGroup class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,240px),1fr))] gap-3">
           <ContextMenu v-for="instance in visibleInstances" :key="instance.location">
             <ContextMenuTrigger as-child>
-              <Item variant="outline" size="sm" class="flex-col items-stretch overflow-hidden p-3" data-testid="instance-card">
-                <ItemHeader class="relative shrink-0">
+              <Item variant="outline" size="sm" class="flex-col flex-nowrap items-stretch overflow-hidden p-3" data-testid="instance-card">
+                <ItemHeader class="relative w-full shrink-0 basis-auto">
                   <img
                     v-if="instance.worldImageUrl"
                     :src="instance.worldImageUrl"
@@ -175,7 +182,7 @@
                     {{ occupancyText(instance) }}
                   </span>
                 </ItemHeader>
-                <ItemContent class="min-w-0 flex-1">
+                <ItemContent class="w-full min-w-0 flex-1">
                   <TooltipWrapper side="top" :content="instance.description || instance.worldName" content-class="max-w-80 break-words">
                     <ItemTitle class="block w-full cursor-pointer truncate hover:underline" data-testid="world-title" @click="openWorld(instance)">
                       {{ instance.worldName }}
@@ -251,7 +258,7 @@
                       </Button>
                     </TooltipWrapper>
                   </div>
-                  <div class="mt-auto flex gap-2 pt-1">
+                  <div class="mt-auto flex gap-1.5 pt-1">
                     <Button size="sm" variant="outline" class="min-w-0 flex-1" data-testid="launch" @click="launch(instance)">
                       <LogIn />
                       <span class="truncate">{{ t("view.tools.instance_browser.launch") }}</span>
@@ -318,7 +325,6 @@ import ContextMenuItem from "@/components/ui/context-menu/ContextMenuItem.vue";
 import ContextMenuSeparator from "@/components/ui/context-menu/ContextMenuSeparator.vue";
 import ContextMenuTrigger from "@/components/ui/context-menu/ContextMenuTrigger.vue";
 import DataTableEmpty from "@/components/ui/data-table/DataTableEmpty.vue";
-import LogTableToolbar from "@/components/ui/data-table/LogTableToolbar.vue";
 import InputGroupField from "@/components/ui/input-group/InputGroupField.vue";
 import Item from "@/components/ui/item/Item.vue";
 import ItemContent from "@/components/ui/item/ItemContent.vue";
@@ -346,7 +352,14 @@ import { showUserDialog } from "@/coordinators/user-coordinator";
 import { showWorldDialog } from "@/coordinators/world-coordinator";
 import { accessTypeLocaleKeyMap } from "@/shared/constants/access-type";
 import { copyToClipboard } from "@/shared/utils/app-actions";
-import { DISCOVER_MODES, DISCOVER_PLATFORMS, DISCOVER_REGIONS, type DiscoveredInstance } from "@/shared/utils/instance-discovery";
+import {
+  DISCOVER_MAX_OCCUPANTS,
+  DISCOVER_MAX_VIBES,
+  DISCOVER_MODES,
+  DISCOVER_PLATFORMS,
+  DISCOVER_REGIONS,
+  type DiscoveredInstance,
+} from "@/shared/utils/instance-discovery";
 import { peopleNamesAt, type InstanceFace } from "@/shared/utils/instance-faces";
 import { parseLocation, translateAccessType } from "@/shared/utils/location-parser";
 import { regionName } from "@/shared/utils/region";
@@ -388,6 +401,7 @@ const {
   hasMore,
   refresh,
   loadMore,
+  setSource,
   setVibes,
   setMinOccupants,
   resetFilters,
@@ -411,7 +425,7 @@ onActivated(() => {
 function pickSource(value: unknown) {
   const picked = SOURCES.find((entry) => entry === value);
   if (picked) {
-    source.value = picked;
+    void setSource(picked).catch(logError);
   }
 }
 
@@ -438,6 +452,10 @@ function setGroupHosted(isGroupHosted: boolean) {
 
 function setTrendingOnly(isTrendingOnly: boolean) {
   filters.value.isTrendingOnly = isTrendingOnly;
+}
+
+function isVibeLocked(vibeId: string): boolean {
+  return filters.value.vibeIds.length >= DISCOVER_MAX_VIBES && !filters.value.vibeIds.includes(vibeId);
 }
 
 function categoryName(categoryId: string): string {

@@ -28,14 +28,9 @@ export function useInstanceBrowser(peopleAt?: (instance: DiscoveredInstance) => 
   const hasMore = ref(false);
   let latest = 0;
   let nextOffset = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
 
-  const hasActiveFilters = computed(() => {
-    if (searchText.value.trim().length > 0) {
-      return true;
-    }
-    if (source.value !== "discover") {
-      return false;
-    }
+  const hasDiscoverFilters = computed(() => {
     const current = filters.value;
     return Boolean(
       current.region ||
@@ -48,6 +43,8 @@ export function useInstanceBrowser(peopleAt?: (instance: DiscoveredInstance) => 
     );
   });
 
+  const hasActiveFilters = computed(() => searchText.value.trim().length > 0 || (source.value === "discover" && hasDiscoverFilters.value));
+
   const visibleInstances = computed<DiscoveredInstance[]>(() => filterDiscovered(instances.value, searchText.value, peopleAt));
 
   async function fetchPage(offset: number): Promise<DiscoveredInstance[]> {
@@ -59,6 +56,7 @@ export function useInstanceBrowser(peopleAt?: (instance: DiscoveredInstance) => 
   }
 
   async function load(offset: number): Promise<void> {
+    clearTimeout(timer);
     latest += 1;
     const ticket = latest;
     isLoading.value = true;
@@ -98,10 +96,18 @@ export function useInstanceBrowser(peopleAt?: (instance: DiscoveredInstance) => 
     return load(nextOffset);
   }
 
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  function setSource(next: InstanceBrowserSource): Promise<void> {
+    if (next === source.value) {
+      return Promise.resolve();
+    }
+    source.value = next;
+    instances.value = [];
+    hasMore.value = false;
+    return refresh();
+  }
 
   watch(
-    [filters, source],
+    filters,
     () => {
       clearTimeout(timer);
       timer = setTimeout(() => {
@@ -125,7 +131,9 @@ export function useInstanceBrowser(peopleAt?: (instance: DiscoveredInstance) => 
   }
 
   function resetFilters(): void {
-    filters.value = createDiscoverFilters();
+    if (source.value === "discover" && hasDiscoverFilters.value) {
+      filters.value = createDiscoverFilters();
+    }
     searchText.value = "";
   }
 
@@ -141,6 +149,7 @@ export function useInstanceBrowser(peopleAt?: (instance: DiscoveredInstance) => 
     hasMore,
     refresh,
     loadMore,
+    setSource,
     setVibes,
     setMinOccupants,
     resetFilters,

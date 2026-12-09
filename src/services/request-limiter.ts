@@ -36,12 +36,16 @@ export function requestGroup(endpoint: string, method: string): string {
   if (path.endsWith("/see")) {
     return "seen";
   }
-  const first = path.split("/").find((part) => part !== "") ?? "root";
+  const parts = path.split("/").filter((part) => part !== "");
+  const first = parts[0] ?? "root";
   if (path.includes("auth/user/friends")) {
     return method === "GET" ? "read:friends" : "write:friends";
   }
   if (first === "auth" || first === "config") {
     return method === "GET" ? "login" : "login-write";
+  }
+  if (method === "GET" && first === "instances" && (parts[1] === "discover" || parts[1] === "active")) {
+    return "read:instances-browse";
   }
   return method === "GET" ? `read:${first}` : `write:${first}`;
 }
