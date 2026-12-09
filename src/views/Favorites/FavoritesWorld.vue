@@ -224,6 +224,7 @@ const worldCardScaling = useFavoritesCardScaling({
   spacingMin: 0.5,
   spacingMax: 1.5,
   spacingStep: 0.05,
+  baseWidth: 280,
   basePaddingY: 8,
   basePaddingX: 10,
   baseContentGap: 10,

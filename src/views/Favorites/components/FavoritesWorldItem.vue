@@ -11,44 +11,46 @@
           </Avatar>
         </ItemMedia>
         <ItemContent class="min-w-0">
-          <ItemTitle class="truncate max-w-full">
-            {{ displayName }}
-            <AlertTriangle v-if="showUnavailable" :title="t('view.favorite.unavailable_tooltip')" class="h-4 w-4" />
-            <Lock v-if="isPrivateWorld" :title="t('view.favorite.private')" class="h-4 w-4" />
+          <ItemTitle class="w-full items-start">
+            <span class="min-w-0 line-clamp-2 whitespace-normal break-words leading-snug" :title="displayName">{{ displayName }}</span>
+            <AlertTriangle v-if="showUnavailable" :title="t('view.favorite.unavailable_tooltip')" class="mt-px size-4 shrink-0" />
+            <Lock v-if="isPrivateWorld" :title="t('view.favorite.private')" class="mt-px size-4 shrink-0" />
           </ItemTitle>
-          <ItemDescription class="truncate line-clamp-1 text-xs">
+          <ItemDescription class="truncate line-clamp-1 text-xs" :title="authorText">
             {{ authorText }}
           </ItemDescription>
         </ItemContent>
         <ItemActions v-if="editMode && !isLocalFavorite" @click.stop>
           <Checkbox v-model="isSelected" />
         </ItemActions>
-        <DropdownMenu v-else-if="!editMode">
-          <DropdownMenuTrigger as-child>
-            <Button size="icon-sm" variant="ghost" class="rounded-full" :aria-label="t('nav_tooltip.manage')" @click.stop>
-              <MoreHorizontal class="h-4 w-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <WorldActionMenuItems
-              variant="dropdown"
-              :can-open-instance-in-game="canOpenInstanceInGame"
-              @view-details="handleViewDetails"
-              @new-instance="handleNewInstance"
-              @self-invite="handleSelfInvite"
-            >
-              <template #append>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem @click="showFavoriteDialog('world', favorite.id)">
-                  {{ t("view.favorite.edit_favorite_tooltip") }}
-                </DropdownMenuItem>
-                <DropdownMenuItem variant="destructive" @click="handleDeleteFavorite">
-                  {{ deleteMenuLabel }}
-                </DropdownMenuItem>
-              </template>
-            </WorldActionMenuItems>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <ItemActions v-else-if="!editMode">
+          <DropdownMenu>
+            <DropdownMenuTrigger as-child>
+              <Button size="icon-sm" variant="ghost" class="rounded-full" :aria-label="t('nav_tooltip.manage')" @click.stop>
+                <MoreHorizontal class="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <WorldActionMenuItems
+                variant="dropdown"
+                :can-open-instance-in-game="canOpenInstanceInGame"
+                @view-details="handleViewDetails"
+                @new-instance="handleNewInstance"
+                @self-invite="handleSelfInvite"
+              >
+                <template #append>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem @click="showFavoriteDialog('world', favorite.id)">
+                    {{ t("view.favorite.edit_favorite_tooltip") }}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem variant="destructive" @click="handleDeleteFavorite">
+                    {{ deleteMenuLabel }}
+                  </DropdownMenuItem>
+                </template>
+              </WorldActionMenuItems>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </ItemActions>
       </Item>
     </ContextMenuTrigger>
     <ContextMenuContent>
@@ -163,7 +165,7 @@ const isSelected = computed({
 
 const localFavRef = computed(() => (props.isLocalFavorite ? props.favorite : props.favorite.ref));
 
-const displayName = computed(() => [localFavRef.value?.name, props.favorite.name, props.favorite.id].find((name) => !!name));
+const displayName = computed(() => [localFavRef.value?.name, props.favorite.name].find((name): name is string => !!name) ?? props.favorite.id);
 
 const showUnavailable = computed(() => !props.isLocalFavorite && props.favorite.deleted);
 
@@ -195,8 +197,8 @@ const deleteMenuLabel = computed(() => (props.isLocalFavorite ? t("view.favorite
 const itemStyle = computed(() => ({
   padding: "var(--favorites-card-padding-y, 8px) var(--favorites-card-padding-x, 10px)",
   gap: "var(--favorites-card-content-gap, 10px)",
-  minWidth: "var(--favorites-card-min-width, 220px)",
-  maxWidth: "var(--favorites-card-target-width, 220px)",
+  minWidth: "min(var(--favorites-card-min-width, 220px), 100%)",
+  maxWidth: "min(var(--favorites-card-target-width, 220px), 100%)",
   width: "100%",
   fontSize: "calc(0.875rem * var(--favorites-card-scale, 1))",
 }));
