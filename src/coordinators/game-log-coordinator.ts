@@ -327,6 +327,9 @@ export async function addGameLogEntry(gameLog: GameLogEvent, location: string): 
         break;
       }
       let avatarUserId = resolvedUserId;
+      if (!avatarUserId && userStore.currentUser.id && gameLog.displayName === userStore.currentUser.displayName) {
+        avatarUserId = userStore.currentUser.id;
+      }
       if (!avatarUserId && photonStore.photonLoggingEnabled) {
         for (const player of photonStore.photonLobby.values()) {
           if (player?.displayName === gameLog.displayName && player.id) {
@@ -338,7 +341,7 @@ export async function addGameLogEntry(gameLog: GameLogEvent, location: string): 
           }
         }
       }
-      if (avatarUserId !== userStore.currentUser.id && gameLog.avatarName) {
+      if (gameLog.avatarName) {
         database.queueRetainedEvent({
           kind: "avatar",
           subject: avatarUserId || `display:${gameLog.displayName}`,

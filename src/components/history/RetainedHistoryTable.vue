@@ -86,7 +86,7 @@ import Location from "@/components/Location.vue";
 import { showAvatarDialog } from "@/coordinators/avatar-coordinator";
 import { formatDateFilter } from "@/coordinators/date-coordinator";
 import { useVrcxVueTable, type VrcxColumn } from "@/lib/table/use-vrcx-vue-table";
-import { retainedEvents, type HistoryRow } from "@/services/database/retained-events";
+import { retainedEvents, type HistoryCursor, type HistoryRow } from "@/services/database/retained-events";
 import { MAX_FILTER_LENGTH } from "@/shared/utils/instance-sightings";
 import { logError } from "@/stores/vrcx-messages";
 import { sortButton } from "@/views/Tools/table-cells.tsx";
@@ -98,6 +98,8 @@ type HistoryItem = {
   at: string;
   date: string;
   title: string;
+  titleTooltip: string;
+  isUnknownTitle: boolean;
   detail: string;
   avatarId: string;
   location: string;
@@ -114,10 +116,12 @@ const props = withDefaults(
   defineProps<{
     kind: "avatar" | "profile" | "platform" | "favorite";
     userId?: string | undefined;
+    displayName?: string | undefined;
     autoHeight?: boolean;
   }>(),
   {
     userId: undefined,
+    displayName: undefined,
     autoHeight: false,
   }
 );
@@ -129,17 +133,8 @@ const isLoading = ref(false);
 const isLoadingMore = ref(false);
 const hasMore = ref(false);
 const hasError = ref(false);
+const cursor = shallowRef<HistoryCursor | null>(null);
 let revision = 0;
-
-const oldestId = computed(() => {
-  let min: number | null = null;
-  for (const row of rows.value) {
-    if (min === null || row.id < min) {
-      min = row.id;
-    }
-  }
-  return min;
-});
 
 const columnLabel = computed(() =>
   t(
@@ -152,6 +147,8 @@ const columnLabel = computed(() =>
 const items = computed<HistoryItem[]>(() =>
   rows.value.map((row) => {
     let title = row.detail;
+    let titleTooltip = "";
+    let isUnknownTitle = false;
     let detail = "";
     let avatarId = "";
     let image = "";
@@ -159,8 +156,15 @@ const items = computed<HistoryItem[]>(() =>
     let tags: string[] | undefined;
     switch (props.kind) {
       case "avatar": {
-        title = historyText(row.data, "avatarName") || row.detail;
         avatarId = historyText(row.data, "avatarId");
+        const resolvedName = historyText(row.data, "avatarName") || row.detail;
+        if (resolvedName) {
+          title = resolvedName;
+        } else {
+          title = t("dialog.retained_history.unknown_avatar");
+          titleTooltip = avatarId || title;
+          isUnknownTitle = true;
+        }
         image = historyText(row.data, "thumbnailImageUrl") || historyText(row.data, "imageUrl");
         location = historyText(row.data, "location");
         break;
@@ -198,6 +202,8 @@ const items = computed<HistoryItem[]>(() =>
       at: row.createdAt,
       date: formatDateFilter(row.createdAt, "long"),
       title,
+      titleTooltip: titleTooltip || title,
+      isUnknownTitle,
       detail,
       avatarId,
       location,
@@ -224,15 +230,17 @@ function renderContentCell(item: HistoryItem) {
           "button",
           {
             type: "button",
-            class:
+            class: [
               "block min-w-0 max-w-full cursor-pointer truncate rounded-sm text-left font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring",
-            title: item.title,
+              item.isUnknownTitle ? "text-muted-foreground" : "",
+            ],
+            title: item.titleTooltip,
             "data-testid": "retained-avatar-link",
             onClick: () => showAvatarDialog(item.avatarId),
           },
           item.title
         )
-      : h("span", { class: "block truncate", title: item.title }, item.title);
+      : h("span", { class: ["block truncate", item.isUnknownTitle ? "text-muted-foreground" : ""], title: item.titleTooltip }, item.title);
 
   const detailNode = item.location
     ? h("div", { class: "min-w-0 text-xs text-muted-foreground", title: item.location }, [
@@ -306,16 +314,17 @@ watch(search, () => {
   table.pagination.value = { ...table.pagination.value, pageIndex: 0 };
 });
 
-function read(beforeId: number | null) {
+function read(before: HistoryCursor | null) {
+  const beforeId = before?.id ?? null;
   if (props.kind === "favorite") return retainedEvents.getFavoriteHistory(BATCH_SIZE, beforeId);
   if (!props.userId) return Promise.resolve([]);
   if (props.kind === "profile") return retainedEvents.getProfileHistory(props.userId, BATCH_SIZE, beforeId);
   if (props.kind === "platform") return retainedEvents.getFriendPlatformHistory(props.userId, BATCH_SIZE, beforeId);
-  return retainedEvents.getPlayerAvatarHistory(props.userId, BATCH_SIZE, beforeId);
+  return retainedEvents.getPlayerAvatarHistory(props.userId, BATCH_SIZE, before, props.displayName);
 }
 
-async function load(beforeId: number | null = null) {
-  const isAppending = beforeId !== null;
+async function load(before: HistoryCursor | null = null) {
+  const isAppending = before !== null;
   if (isAppending && (isLoading.value || isLoadingMore.value || !hasMore.value)) {
     return;
   }
@@ -328,8 +337,10 @@ async function load(beforeId: number | null = null) {
   }
   hasError.value = false;
   try {
-    const page = await read(beforeId);
+    const page = await read(before);
     if (current !== revision) return;
+    const last = page.at(-1);
+    if (last || !isAppending) cursor.value = last ? { id: last.id, createdAt: last.createdAt } : null;
     if (isAppending) {
       const seen = new Set(rows.value.map((row) => row.id));
       const fresh = page.filter((row) => !seen.has(row.id));
@@ -357,17 +368,17 @@ function reload() {
 }
 
 function loadMore() {
-  const beforeId = oldestId.value;
-  if (beforeId === null) {
+  if (cursor.value === null) {
     return;
   }
-  void load(beforeId).catch(logError);
+  void load(cursor.value).catch(logError);
 }
 
 watch(
-  () => [props.kind, props.userId],
+  () => [props.kind, props.userId, props.displayName],
   () => {
     rows.value = [];
+    cursor.value = null;
     search.value = "";
     hasMore.value = false;
     table.pagination.value = { ...table.pagination.value, pageIndex: 0 };

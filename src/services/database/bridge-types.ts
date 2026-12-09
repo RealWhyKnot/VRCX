@@ -16,7 +16,7 @@ type CoreBridge = {
 type RetainedEventBridge = {
   AppendRetainedEvents(userId: string, payload: string): Promise<void>;
   PruneRetainedEvents(): Promise<void>;
-  GetPlayerAvatarHistory(userId: string, beforeId: number | null, limit: number): Promise<string>;
+  GetPlayerAvatarHistory(userId: string, displayName: string | null, beforeCreatedAt: string | null, beforeId: number | null, limit: number): Promise<string>;
   GetFriendPlatformHistory(userId: string, beforeId: number | null, limit: number): Promise<string>;
   GetRetainedProfileBaselines(userId: string, subjects: string): Promise<string>;
   GetProfileHistory(userId: string, beforeId: number | null, limit: number): Promise<string>;

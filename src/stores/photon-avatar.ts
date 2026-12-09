@@ -33,7 +33,7 @@ export function createPhotonAvatar(deps: CreatePhotonAvatarDeps) {
       return;
     }
     const oldAvatarId = photonLobbyAvatars.value.get(user.id);
-    if (avatar.id && oldAvatarId !== avatar.id && photonId !== photonLobbyCurrentUser.value) {
+    if (avatar.id && oldAvatarId !== avatar.id) {
       database.queueRetainedEvent({
         kind: "avatar",
         subject: user.id,

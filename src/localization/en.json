@@ -3179,6 +3179,7 @@
       "profile": "Profile",
       "favorites": "Favorite History",
       "cleared": "Cleared",
+      "unknown_avatar": "Unknown avatar",
       "added": "Added {name}",
       "removed": "Removed {name}"
     }

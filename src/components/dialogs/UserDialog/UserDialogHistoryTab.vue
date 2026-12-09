@@ -22,16 +22,18 @@
       class="rounded-xl bg-(--profile-card) p-2"
       :kind="kind"
       :user-id="userId"
+      :display-name="displayName"
     />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import ToggleGroup from "@/components/ui/toggle-group/ToggleGroup.vue";
 import ToggleGroupItem from "@/components/ui/toggle-group/ToggleGroupItem.vue";
 import RetainedHistoryTable from "@/components/history/RetainedHistoryTable.vue";
+import { useUserStore } from "@/stores/user";
 import UserDialogInstancesTab from "./UserDialogInstancesTab.vue";
 import { isWhereSeenPending } from "./composables/use-where-seen";
 
@@ -39,7 +41,12 @@ type HistoryView = "charts" | "instances" | "avatar" | "profile" | "platform";
 
 const props = defineProps<{ userId: string; isFriend: boolean; isActive: boolean }>();
 const { t } = useI18n();
+const userStore = useUserStore();
 const kind = ref<HistoryView>("charts");
+const displayName = computed(() => {
+  if (props.userId === userStore.currentUser.id) return userStore.currentUser.displayName;
+  return userStore.userDialog.id === props.userId ? userStore.userDialog.ref.displayName : undefined;
+});
 watch(
   () => props.userId,
   () => {

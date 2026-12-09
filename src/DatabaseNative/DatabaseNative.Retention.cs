@@ -48,9 +48,9 @@ internal static partial class DatabaseNative
               {"kind":"avatar","subject":"usr_other","createdAt":"2026-11-20T01:01:00.000Z","data":{"displayName":"Observer","avatarName":"First","location":"instance","source":"photon","avatarId":"avtr_second"}}
             ]
             """);
-        using var history = JsonDocument.Parse(api.GetPlayerAvatarHistory("usr_other", beforeId: null, limit: 1));
-        long id = history.RootElement[0][0].GetInt64();
-        using var older = JsonDocument.Parse(api.GetPlayerAvatarHistory("usr_other", id, limit: 50));
+        using var history = JsonDocument.Parse(api.GetPlayerAvatarHistory("usr_other", displayName: null, beforeCreatedAt: null, beforeId: null, limit: 1));
+        JsonElement newest = history.RootElement[0];
+        using var older = JsonDocument.Parse(api.GetPlayerAvatarHistory("usr_other", displayName: null, newest[3].GetString(), newest[0].GetInt64(), limit: 50));
         Ensure(older.RootElement.GetArrayLength() == 1, "Avatar observations did not merge and page correctly");
         string? olderData = older.RootElement[0][4].GetString();
         Ensure(olderData is not null && olderData.Contains("avtr_first", StringComparison.Ordinal) &&
@@ -63,8 +63,40 @@ internal static partial class DatabaseNative
               {"kind":"avatar","subject":"usr_switcher","createdAt":"2026-11-20T01:00:02.000Z","data":{"displayName":"Switcher","avatarName":"First","location":"instance","source":"photon","avatarId":"avtr_first"}}
             ]
             """);
-        using var switches = JsonDocument.Parse(api.GetPlayerAvatarHistory("usr_switcher", beforeId: null, limit: 50));
+        using var switches = JsonDocument.Parse(api.GetPlayerAvatarHistory("usr_switcher", displayName: null, beforeCreatedAt: null, beforeId: null, limit: 50));
         Ensure(switches.RootElement.GetArrayLength() == 3, "A real avatar change was merged past an intervening change");
+        CheckMergedAvatarHistory(api);
+    }
+
+    private static void CheckMergedAvatarHistory(DatabaseApi api)
+    {
+        api.AddAvatarToCache("avtr_own", FirstTime, Account, "Me", FirstTime, description: null, "own.png", "Own Avatar", "private", "own-thumb.png", FirstTime, 1);
+        api.AddAvatarToHistory("avtr_own", "2026-11-21T01:00:00.000Z");
+        api.AddAvatarToHistory("avtr_uncached", "2026-11-21T02:00:00.000Z");
+        api.AppendRetainedEvents(Account, """
+            [
+              {"kind":"avatar","subject":"usr_review001","createdAt":"2026-11-21T01:00:10.000Z","data":{"displayName":"Reviewer","avatarName":"Own Avatar","location":"room","source":"game-log"}},
+              {"kind":"avatar","subject":"display:Reviewer","createdAt":"2026-11-21T03:00:00.000Z","data":{"displayName":"Reviewer","avatarName":"Orphan","location":"room","source":"game-log"}},
+              {"kind":"avatar","subject":"usr_feedfriend","createdAt":"2026-11-21T01:00:00.000Z","data":{"displayName":"Friend","avatarName":"Shared","location":"room","source":"game-log"}}
+            ]
+            """);
+        _ = api.AddFeedAvatar("2026-11-21T01:00:05.000Z", "usr_feedfriend", "Friend", "usr_author", "Shared", "shared.png", "shared-thumb.png", previousCurrentAvatarImageLink: null, previousCurrentAvatarThumbnailImageLink: null);
+        _ = api.AddFeedAvatar("2026-11-21T01:00:00.000Z", "usr_feedfriend", "Friend", "usr_author", "Feed Only", "feed.png", "feed-thumb.png", previousCurrentAvatarImageLink: null, previousCurrentAvatarThumbnailImageLink: null);
+
+        using var self = JsonDocument.Parse(api.GetPlayerAvatarHistory(Account, "Reviewer", beforeCreatedAt: null, beforeId: null, limit: 50));
+        string[] selfNames = [.. self.RootElement.EnumerateArray().Select(row => row[2].GetString() ?? string.Empty)];
+        Ensure(selfNames.SequenceEqual(["Orphan", "", "Own Avatar"], StringComparer.Ordinal), $"Own avatar history did not merge sources: {string.Join(',', selfNames)}");
+        using var ownData = JsonDocument.Parse(self.RootElement[2][4].GetString() ?? "{}");
+        Ensure(ownData.RootElement.GetProperty("avatarId").GetString() is "avtr_own" &&
+            ownData.RootElement.GetProperty("thumbnailImageUrl").GetString() is "own-thumb.png" &&
+            ownData.RootElement.GetProperty("source").GetString() is "game-log", "Own avatar observation was not enriched from avatar history");
+
+        using var friend = JsonDocument.Parse(api.GetPlayerAvatarHistory("usr_feedfriend", "Friend", beforeCreatedAt: null, beforeId: null, limit: 1));
+        JsonElement first = friend.RootElement[0];
+        using var rest = JsonDocument.Parse(api.GetPlayerAvatarHistory("usr_feedfriend", "Friend", first[3].GetString(), first[0].GetInt64(), limit: 50));
+        Ensure(friend.RootElement.GetArrayLength() == 1 && rest.RootElement.GetArrayLength() == 1, "Friend avatar history did not page across merged sources");
+        string[] friendNames = [first[2].GetString() ?? string.Empty, rest.RootElement[0][2].GetString() ?? string.Empty];
+        Ensure(friendNames.Order(StringComparer.Ordinal).SequenceEqual(["Feed Only", "Shared"], StringComparer.Ordinal), $"Friend avatar feed was duplicated or dropped: {string.Join(',', friendNames)}");
     }
 
     private static void CheckProfileAndPlatform(DatabaseApi api)

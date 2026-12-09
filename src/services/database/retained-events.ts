@@ -44,6 +44,7 @@ type RetainedEvent =
 
 type QueuedEvent = { account: string; event: RetainedEvent };
 type HistoryRow = { id: number; subject: string; detail: string; createdAt: string; data: unknown };
+type HistoryCursor = Pick<HistoryRow, "id" | "createdAt">;
 
 const avatarBatchSize = 4;
 const batchSize = 16;
@@ -363,8 +364,8 @@ const retainedEvents = {
   queueRetainedEvent,
   observeRetainedProfile,
 
-  getPlayerAvatarHistory(userId: string, limit = 50, beforeId: number | null = null) {
-    return readHistory(DatabaseApi.GetPlayerAvatarHistory(userId, beforeId, limit));
+  getPlayerAvatarHistory(userId: string, limit = 50, before: HistoryCursor | null = null, displayName = "") {
+    return readHistory(DatabaseApi.GetPlayerAvatarHistory(userId, displayName || null, before?.createdAt ?? null, before?.id ?? null, limit));
   },
 
   getFriendPlatformHistory(userId: string, limit = 50, beforeId: number | null = null) {
@@ -393,4 +394,4 @@ const retainedEvents = {
 };
 
 export { retainedEvents, scheduleRetainedPrune };
-export type { AvatarObservation, HistoryRow, RemoteFavoriteObservation };
+export type { AvatarObservation, HistoryCursor, HistoryRow, RemoteFavoriteObservation };

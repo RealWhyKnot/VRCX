@@ -213,7 +213,62 @@ sealed partial class DatabaseApi
         )
         """, ("@kind", kind), ("@keep", keep));
 
-    public string GetPlayerAvatarHistory(string userId, long? beforeId, long limit) => ReadRetained("avatar", userId, beforeId, limit);
+    public string GetPlayerAvatarHistory(string userId, string? displayName, string? beforeCreatedAt, long? beforeId, long limit)
+    {
+        bool isSelf = string.Equals(AccountPrefix(userId), _userPrefix, StringComparison.Ordinal);
+        string selfHistory = isSelf
+            ? $"""
+                SELECT history.rowid * 4 + 1, @subject, history.created_at, COALESCE(cache.name, ''), history.avatar_id,
+                    json_patch(json_object(), json_object('avatarName', cache.name, 'avatarId', history.avatar_id, 'authorId', cache.author_id,
+                        'releaseStatus', cache.release_status, 'imageUrl', cache.image_url, 'thumbnailImageUrl', cache.thumbnail_image_url, 'source', 'avatar-history'))
+                FROM {UserTable("avatar_history")} history
+                LEFT JOIN cache_avatar cache ON cache.id = history.avatar_id
+                WHERE history.created_at IS NOT NULL
+                """
+            : "SELECT NULL, NULL, NULL, NULL, NULL, NULL WHERE 0";
+        const string Match = """
+            ((other.name <> '' AND observed.name = other.name) OR (other.avatar_id IS NOT NULL AND observed.avatar_id = other.avatar_id))
+                AND abs(julianday(observed.at) - julianday(other.at)) * 86400 <= 60
+            """;
+        return Rows($"""
+            WITH observed (key, subject, at, name, avatar_id, data) AS (
+                SELECT id * 4, subject, created_at, COALESCE(NULLIF(json_extract(data, '$.avatarName'), ''), detail), json_extract(data, '$.avatarId'), data
+                FROM retained_event
+                WHERE account = @account AND kind = 'avatar' AND (subject = @subject OR subject = @displaySubject)
+            ),
+            history (key, subject, at, name, avatar_id, data) AS ({selfHistory}),
+            feed (key, subject, at, name, avatar_id, data) AS (
+                SELECT id * 4 + 2, user_id, created_at, COALESCE(avatar_name, ''), NULL,
+                    json_patch(json_object(), json_object('avatarName', avatar_name, 'displayName', display_name,
+                        'imageUrl', current_avatar_image_url, 'thumbnailImageUrl', current_avatar_thumbnail_image_url, 'source', 'feed'))
+                FROM {UserTable("feed_avatar")}
+                WHERE user_id = @subject AND created_at IS NOT NULL
+            ),
+            merged (key, subject, detail, at, data) AS (
+                SELECT observed.key, observed.subject, observed.name, observed.at, json_patch(COALESCE(
+                    (SELECT other.data FROM history other WHERE {Match} LIMIT 1),
+                    (SELECT other.data FROM feed other WHERE {Match} LIMIT 1),
+                    json_object()), observed.data)
+                FROM observed
+                UNION ALL
+                SELECT other.key, other.subject, other.name, other.at, other.data FROM history other
+                WHERE NOT EXISTS (SELECT 1 FROM observed WHERE {Match})
+                UNION ALL
+                SELECT other.key, other.subject, other.name, other.at, other.data FROM feed other
+                WHERE NOT EXISTS (SELECT 1 FROM observed WHERE {Match})
+            )
+            SELECT key, subject, detail, at, data FROM merged
+            WHERE @beforeAt IS NULL OR (at, key) < (@beforeAt, @beforeKey)
+            ORDER BY at DESC, key DESC
+            LIMIT @limit
+            """,
+            ("@account", _userPrefix),
+            ("@subject", userId),
+            ("@displaySubject", string.IsNullOrEmpty(displayName) ? null : $"display:{displayName}"),
+            ("@beforeAt", beforeCreatedAt),
+            ("@beforeKey", beforeId ?? long.MaxValue),
+            ("@limit", Math.Clamp(limit, 0, 500)));
+    }
 
     public string GetFriendPlatformHistory(string userId, long? beforeId, long limit) => Rows($"""
         SELECT id, user_id, type, created_at, json_object('platform', platform, 'state', lower(type))
