@@ -1563,8 +1563,14 @@
         "mutual_groups": "Mutual Groups",
         "open_in_discord": "Open in Discord",
         "discord": "Discord",
-        "account_standing_sanctions": "Active sanctions: {count}",
-        "account_standing_clear_days": "Days until issues clear: {count}"
+        "account_standing_active_sanctions": "Active sanctions",
+        "account_standing_days_to_clear": "Days until clear",
+        "account_standing_no_sanctions": "No active sanctions",
+        "account_standing_sanction": "Sanction",
+        "account_standing_issued": "Issued",
+        "account_standing_expires": "Expires",
+        "account_standing_loading": "Loading…",
+        "account_standing_load_failed": "Couldn't load standing"
       },
       "badges": {
         "assigned": "Assigned",

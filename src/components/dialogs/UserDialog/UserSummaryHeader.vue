@@ -113,17 +113,11 @@
             <Shield class="h-2.5 w-2.5" /> {{ userDialog.ref.$trustLevel }}
           </Badge>
         </TooltipWrapper>
-        <TooltipWrapper v-if="userDialog.id === currentUser.id && currentUser.accountStanding" side="top" :content="accountStandingTooltip">
-          <Badge
-            variant="outline"
-            class="h-5 px-1.5 text-xs leading-none capitalize"
-            :class="currentUser.accountStanding === 'good' ? 'text-green-500 border-green-500!' : 'text-red-500 border-red-500!'"
-          >
-            <ShieldCheck v-if="currentUser.accountStanding === 'good'" class="h-2.5 w-2.5" />
-            <ShieldAlert v-else class="h-2.5 w-2.5" />
-            {{ currentUser.accountStanding }}
-          </Badge>
-        </TooltipWrapper>
+        <AccountStandingPopover
+          v-if="userDialog.id === currentUser.id"
+          :active="userDialog.visible && userDialog.id === currentUser.id"
+          :fallback-standing="currentUser.accountStanding"
+        />
         <TooltipWrapper v-if="userDialog.ref.ageVerified && userDialog.ref.ageVerificationStatus" side="top" :content="t('dialog.user.tags.age_verified')">
           <Badge variant="outline" class="h-5 px-1.5 text-xs leading-none text-(--brand-blue) border-(--brand-blue)!">
             <template v-if="userDialog.ref.ageVerificationStatus === '18+'"> <IdCard class="h-2.5 w-2.5" /> 18+ </template>
@@ -418,8 +412,6 @@ import {
   Monitor,
   Network,
   Shield,
-  ShieldAlert,
-  ShieldCheck,
   Smartphone,
   Hand,
   UserPlus,
@@ -453,8 +445,8 @@ import IconFrame from "../../IconFrame.vue";
 import NameplateEffect from "../../NameplateEffect.vue";
 import ProfileEffect from "../../ProfileEffect.vue";
 
+import AccountStandingPopover from "./AccountStandingPopover.vue";
 import UserActionDropdown from "./UserActionDropdown.vue";
-import { useAccountStanding } from "./composables/use-account-standing";
 import { showGroupDialog } from "@/coordinators/group-dialog-coordinator";
 import { getAvatarName } from "@/coordinators/avatar-coordinator";
 
@@ -480,8 +472,6 @@ const { toggleSharedConnectionsOptOut, toggleDiscordFriendsOptOut, toggleAvatarC
 const { showFullscreenImageDialog } = useGalleryStore();
 const { userStatusClass } = useUserDisplay();
 const { showEditProfileDialog } = useUserStore();
-
-const { accountStandingTooltip } = useAccountStanding(() => userDialog.value.visible && userDialog.value.id === currentUser.value.id);
 
 const profileImageError = ref(false);
 const userIconError = ref(false);
