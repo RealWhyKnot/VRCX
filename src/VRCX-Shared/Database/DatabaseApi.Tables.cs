@@ -131,6 +131,8 @@ sealed partial class DatabaseApi
         _ = Run("CREATE INDEX IF NOT EXISTS idx_gamelog_location_world_created ON gamelog_location (world_id, created_at)");
         _ = Run("CREATE TABLE IF NOT EXISTS gamelog_join_leave (id INTEGER PRIMARY KEY, created_at TEXT, type TEXT, display_name TEXT, location TEXT, user_id TEXT, time INTEGER, UNIQUE(created_at, type, display_name))");
         _ = Run("CREATE INDEX IF NOT EXISTS idx_gamelog_jl_location ON gamelog_join_leave (location)");
+        _ = Run("CREATE INDEX IF NOT EXISTS idx_gamelog_jl_joined_location ON gamelog_join_leave (location, created_at, user_id, display_name) WHERE type = 'OnPlayerJoined'");
+        _ = Run("CREATE INDEX IF NOT EXISTS idx_gamelog_jl_left_location ON gamelog_join_leave (location, user_id, created_at) WHERE type = 'OnPlayerLeft'");
         _ = Run("CREATE INDEX IF NOT EXISTS idx_gamelog_jl_user_created ON gamelog_join_leave (user_id, created_at)");
         _ = Run("CREATE INDEX IF NOT EXISTS idx_gamelog_jl_display_created ON gamelog_join_leave (display_name, created_at)");
         _ = Run("CREATE TABLE IF NOT EXISTS gamelog_portal_spawn (id INTEGER PRIMARY KEY, created_at TEXT, display_name TEXT, location TEXT, user_id TEXT, instance_id TEXT, world_name TEXT, UNIQUE(created_at, display_name))");

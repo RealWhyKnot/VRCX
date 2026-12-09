@@ -147,7 +147,7 @@ const routes: RouteRecordRaw[] = [
         meta: { navKeys: ["tool-vrchat-store", "tools"] },
       },
       { path: "tools/instance-browser", redirect: (to) => ({ name: "instance-browser", query: to.query }) },
-      { path: "tools/instance-log", redirect: (to) => ({ name: "game-log", query: { ...to.query, view: "sightings" } }) },
+      { path: "tools/instance-log", redirect: (to) => ({ name: "instance-browser", query: { ...to.query, view: "sightings" } }) },
       { path: "tools/my-groups", redirect: (to) => ({ name: "my-groups", query: to.query }) },
       { path: "tools/people-patterns", redirect: (to) => ({ name: "people-patterns", query: to.query }) },
       {
@@ -173,6 +173,10 @@ export function initRouter(app: App): void {
 router.beforeEach((to) => {
   if (to.path === "/social") {
     return false;
+  }
+
+  if (to.name === "game-log" && to.query["view"] === "sightings") {
+    return { name: "instance-browser", query: to.query };
   }
 
   if (to.name === "login" && watchState.isLoggedIn) {

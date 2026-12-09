@@ -1,9 +1,10 @@
-import { storeToRefs } from "pinia";
 import { computed, onScopeDispose, reactive, ref, shallowRef, watch } from "vue";
 
 import { database } from "../../../services/database";
 import { MAX_FILTER_LENGTH, hasSightingFilters, readSightingFilters, type SightingFilters, type SightingRow } from "../../../shared/utils/instance-sightings";
-import { useGameLogStore } from "../../../stores/gameLog";
+import { createGameLogEntityFilters } from "../../../stores/gameLog/entity-filters";
+import { useGroupStore } from "../../../stores/group";
+import { useUserStore } from "../../../stores/user";
 
 const SEARCH_DELAY_MS = 300;
 
@@ -23,26 +24,25 @@ function filterKey(filters: SightingFilters): string {
   ]);
 }
 
-export function sightingsRouteQueryKey(query: Readonly<Record<string, unknown>>): string {
-  return JSON.stringify([readSightingFilters(query), readQueryText(query["creatorName"]), readQueryText(query["participantName"])]);
-}
-
-export function useInstanceLog(onError: (error: unknown) => void) {
-  const gameLogStore = useGameLogStore();
-  const { sessionsCreator, sessionsParticipant, entityCreatorDisplay, entityParticipantDisplay } = storeToRefs(gameLogStore);
+export function useInstanceSightings(onError: (error: unknown) => void) {
+  const entity = createGameLogEntityFilters({
+    cachedUsers: useUserStore().cachedUsers,
+    cachedGroups: useGroupStore().cachedGroups,
+  });
   const initial = readSightingFilters({});
   const filtersState: SightingFilters = reactive({
     query: initial.query,
-    creator: sessionsCreator,
-    participant: sessionsParticipant,
+    creator: entity.creator,
+    participant: entity.participant,
     source: initial.source,
     dateFrom: initial.dateFrom,
     dateTo: initial.dateTo,
   });
   const filters = ref<SightingFilters>(filtersState);
-  const creatorDisplay = computed(() => entityCreatorDisplay.value);
-  const participantDisplay = computed(() => entityParticipantDisplay.value);
+  const creatorDisplay = entity.entityCreatorDisplay;
+  const participantDisplay = entity.entityParticipantDisplay;
   const sightings = shallowRef<SightingRow[]>([]);
+  const loadedFilters = shallowRef<SightingFilters>({ ...initial });
   const isLoading = ref(false);
   const isFiltered = computed(() => hasSightingFilters(filters.value));
   let latest = 0;
@@ -63,6 +63,7 @@ export function useInstanceLog(onError: (error: unknown) => void) {
       const rows = await database.searchInstanceSightings(wanted);
       if (ticket === latest) {
         sightings.value = rows;
+        loadedFilters.value = wanted;
       }
     } finally {
       if (ticket === latest) {
@@ -90,15 +91,15 @@ export function useInstanceLog(onError: (error: unknown) => void) {
   });
 
   function setCreatorInput(text: string): void {
-    gameLogStore.setEntityFilterInput("creator", text);
+    entity.setEntityFilterInput("creator", text);
   }
 
   function setParticipantInput(text: string): void {
-    gameLogStore.setEntityFilterInput("participant", text);
+    entity.setEntityFilterInput("participant", text);
   }
 
   function setCreatorFilter(value: string, name?: string): void {
-    gameLogStore.applyEntityFilter("creator", value, name);
+    entity.applyEntityFilter("creator", value, name);
   }
 
   function applyQuery(query: Readonly<Record<string, unknown>>): void {
@@ -107,8 +108,8 @@ export function useInstanceLog(onError: (error: unknown) => void) {
     filtersState.source = next.source;
     filtersState.dateFrom = next.dateFrom;
     filtersState.dateTo = next.dateTo;
-    gameLogStore.applyEntityFilter("creator", next.creator, readQueryText(query["creatorName"]));
-    gameLogStore.applyEntityFilter("participant", next.participant, readQueryText(query["participantName"]));
+    entity.applyEntityFilter("creator", next.creator, readQueryText(query["creatorName"]));
+    entity.applyEntityFilter("participant", next.participant, readQueryText(query["participantName"]));
   }
 
   function clearFilters(): void {
@@ -117,7 +118,13 @@ export function useInstanceLog(onError: (error: unknown) => void) {
     filtersState.source = empty.source;
     filtersState.dateFrom = empty.dateFrom;
     filtersState.dateTo = empty.dateTo;
-    gameLogStore.clearEntityFilters();
+    entity.clearEntityFilters();
+  }
+
+  function clearPanelFilters(): void {
+    filtersState.dateFrom = "";
+    filtersState.dateTo = "";
+    entity.clearEntityFilters();
   }
 
   return {
@@ -125,11 +132,13 @@ export function useInstanceLog(onError: (error: unknown) => void) {
     creatorDisplay,
     participantDisplay,
     sightings,
+    loadedFilters,
     isLoading,
     isFiltered,
     load,
     applyQuery,
     clearFilters,
+    clearPanelFilters,
     setCreatorInput,
     setParticipantInput,
     setCreatorFilter,

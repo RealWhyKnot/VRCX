@@ -4,8 +4,18 @@ import { useKnownFaces } from "../composables/use-instance-faces";
 import { database } from "../services/database";
 import type { DiscoveredInstance } from "../shared/utils/instance-discovery";
 import { getGroupName } from "../shared/utils/group";
-import { buildSightingPeople, createSightingThrottle, type PictureOwnerKind, type Sighting, type SightingSource } from "../shared/utils/instance-sightings";
+import {
+  buildSightingPeople,
+  createSightingThrottle,
+  mergeSightingPeople,
+  type PictureOwnerKind,
+  type SightedPerson,
+  type Sighting,
+  type SightingSource,
+} from "../shared/utils/instance-sightings";
+import { useFriendStore } from "../stores/friend";
 import { useGroupStore } from "../stores/group";
+import { useLocationStore } from "../stores/location";
 import { useUserStore } from "../stores/user";
 import { logError } from "../stores/vrcx-messages";
 import { lookUpPictureOwner, pictureOwnerName } from "./picture-owner-coordinator";
@@ -19,6 +29,7 @@ type SightedInstance = {
   userCount: number;
   capacity: number;
   iconUrls: readonly string[];
+  players?: readonly SightedPerson[] | undefined;
 };
 
 const RESOLVE_DELAY_MS = 6 * 1000;
@@ -56,7 +67,10 @@ function toSighting(instance: SightedInstance, source: SightingSource): Sighting
     userCount: instance.userCount,
     capacity: instance.capacity,
     source,
-    people: buildSightingPeople(friendsByLocation.value.get(instance.location) ?? [], instance.iconUrls, faceIndex.value),
+    people: mergeSightingPeople(
+      buildSightingPeople(friendsByLocation.value.get(instance.location) ?? [], instance.iconUrls, faceIndex.value),
+      instance.players ?? []
+    ),
   };
 }
 
@@ -186,6 +200,22 @@ type AppliedInstance = {
   world: { name?: string | undefined };
 };
 
+function playersHere(location: string): SightedPerson[] {
+  const { lastLocation } = useLocationStore();
+  if (!location || lastLocation.location !== location) {
+    return [];
+  }
+  const selfId = useUserStore().currentUser.id;
+  const { friends } = useFriendStore();
+  const players: SightedPerson[] = [];
+  for (const player of lastLocation.playerList.values()) {
+    if (player.userId && player.userId !== selfId && player.displayName) {
+      players.push({ userId: player.userId, fileId: "", displayName: player.displayName, isFriend: friends.has(player.userId) });
+    }
+  }
+  return players.sort((left, right) => Number(right.isFriend) - Number(left.isFriend));
+}
+
 export function recordAppliedInstance(instance: AppliedInstance): void {
   recordSighting(
     {
@@ -197,6 +227,7 @@ export function recordAppliedInstance(instance: AppliedInstance): void {
       userCount: instance.userCount ?? instance.n_users ?? 0,
       capacity: instance.capacity ?? 0,
       iconUrls: instance.userIcons ?? [],
+      players: playersHere(instance.location),
     },
     "applied"
   );

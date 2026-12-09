@@ -15,7 +15,7 @@
 </template>
 
 <script setup lang="ts">
-import { Binoculars, Logs, Table2 } from "lucide-vue-next";
+import { Logs, Table2 } from "lucide-vue-next";
 import { useI18n } from "vue-i18n";
 
 import ToggleGroup from "@/components/ui/toggle-group/ToggleGroup.vue";
@@ -31,7 +31,6 @@ const { t } = useI18n();
 const views = [
   { mode: "sessions", icon: Logs, labelKey: "view.game_log.sessions.switch_to_sessions" },
   { mode: "table", icon: Table2, labelKey: "view.game_log.sessions.switch_to_table" },
-  { mode: "sightings", icon: Binoculars, labelKey: "view.game_log.sessions.switch_to_sightings" },
 ] as const;
 
 function select(value: unknown) {

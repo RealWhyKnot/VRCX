@@ -85,7 +85,6 @@ export const useGameLogStore = defineStore("GameLog", () => {
     creator: sharedCreator,
     participant: sharedParticipant,
     clearLabel: clearEntityLabel,
-    resetAppliedSightingsRoute,
     ...entityPublic
   } = createGameLogEntityFilters({
     cachedUsers: userStore.cachedUsers,
@@ -140,7 +139,6 @@ export const useGameLogStore = defineStore("GameLog", () => {
     () => {
       clearTableData();
       resetSessionsData();
-      resetAppliedSightingsRoute();
     },
     { flush: "sync" }
   );
@@ -154,13 +152,12 @@ export const useGameLogStore = defineStore("GameLog", () => {
       if (value.name === "game-log" || isDashboardPanel) {
         if (sessionsViewMode.value === "sessions") {
           await loadSessionsSegments();
-        } else if (sessionsViewMode.value === "table") {
+        } else {
           await gameLogTableLookup();
         }
       } else {
         clearTableData();
         resetSessionsData();
-        resetAppliedSightingsRoute();
       }
     },
     { immediate: true, deep: true }
@@ -512,11 +509,7 @@ export const useGameLogStore = defineStore("GameLog", () => {
       return;
     }
     clearTableData();
-    if (mode === "sessions") {
-      await loadSessionsSegments();
-    } else {
-      resetSessionsData();
-    }
+    await loadSessionsSegments();
   }
 
   return {
@@ -528,7 +521,6 @@ export const useGameLogStore = defineStore("GameLog", () => {
     lastResourceloadUrl,
     latestGameLogEntry,
     ...entityPublic,
-    resetAppliedSightingsRoute,
     ...sessionsPublic,
     sessionsEventFilterTypes: SESSIONS_EVENT_FILTER_TYPES,
     sessionsDateRangeMaxDays: SESSIONS_DATE_RANGE_MAX_DAYS,

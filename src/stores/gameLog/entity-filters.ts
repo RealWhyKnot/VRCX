@@ -37,7 +37,6 @@ export function createGameLogEntityFilters(deps: EntityFilterDeps) {
   const participant = ref("");
   const creatorLabel = ref("");
   const participantLabel = ref("");
-  let appliedSightingsRouteKey = "";
 
   const creatorDisplay = computed(() => (isEntityFilterId(creator.value.trim()) && creatorLabel.value ? creatorLabel.value : creator.value));
   const participantDisplay = computed(() =>
@@ -45,7 +44,6 @@ export function createGameLogEntityFilters(deps: EntityFilterDeps) {
   );
 
   function setInput(kind: EntityFilterKind, text: string) {
-    appliedSightingsRouteKey = "";
     if (kind === "creator") {
       creator.value = text;
       creatorLabel.value = "";
@@ -56,7 +54,6 @@ export function createGameLogEntityFilters(deps: EntityFilterDeps) {
   }
 
   function applyFilter(kind: EntityFilterKind, value: string, explicitName?: string) {
-    appliedSightingsRouteKey = "";
     const trimmed = value.trim();
     const resolved = resolveEntityFilterLabel(trimmed, explicitName, deps);
     if (kind === "creator") {
@@ -69,7 +66,6 @@ export function createGameLogEntityFilters(deps: EntityFilterDeps) {
   }
 
   function clearLabel(kind: EntityFilterKind) {
-    appliedSightingsRouteKey = "";
     if (kind === "creator") {
       creatorLabel.value = "";
       return;
@@ -78,30 +74,16 @@ export function createGameLogEntityFilters(deps: EntityFilterDeps) {
   }
 
   function clearAll() {
-    appliedSightingsRouteKey = "";
     creator.value = "";
     participant.value = "";
     creatorLabel.value = "";
     participantLabel.value = "";
   }
 
-  function isSightingsRouteApplied(key: string): boolean {
-    return key.length > 0 && appliedSightingsRouteKey === key;
-  }
-
-  function markSightingsRouteApplied(key: string) {
-    appliedSightingsRouteKey = key;
-  }
-
-  function resetAppliedSightingsRoute() {
-    appliedSightingsRouteKey = "";
-  }
-
   return {
     creator,
     participant,
     clearLabel,
-    resetAppliedSightingsRoute,
     entityCreatorLabel: creatorLabel,
     entityParticipantLabel: participantLabel,
     entityCreatorDisplay: creatorDisplay,
@@ -109,7 +91,5 @@ export function createGameLogEntityFilters(deps: EntityFilterDeps) {
     setEntityFilterInput: setInput,
     applyEntityFilter: applyFilter,
     clearEntityFilters: clearAll,
-    isSightingsRouteApplied,
-    markSightingsRouteApplied,
   };
 }

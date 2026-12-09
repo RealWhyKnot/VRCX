@@ -110,6 +110,22 @@ function buildSightingPeople(friendsHere: readonly KnownUser[], iconUrls: readon
   return people;
 }
 
+function mergeSightingPeople(people: readonly SightedPerson[], extra: readonly SightedPerson[]): SightedPerson[] {
+  const merged = [...people];
+  const seenUsers = new Set(people.map((person) => person.userId).filter(Boolean));
+  for (const person of extra) {
+    if (merged.length >= MAX_SIGHTING_PEOPLE) {
+      break;
+    }
+    if (!person.userId || seenUsers.has(person.userId)) {
+      continue;
+    }
+    seenUsers.add(person.userId);
+    merged.push(person);
+  }
+  return merged;
+}
+
 function sightingSignature(sighting: Sighting): string {
   return sighting.people
     .map((person) => person.userId || person.fileId)
@@ -281,6 +297,7 @@ export {
   createSightingThrottle,
   hasSightingFilters,
   isInstanceLocation,
+  mergeSightingPeople,
   normalizeSightingDateRange,
   readSightingFilters,
   sightingFilterQuery,

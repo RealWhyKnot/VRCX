@@ -8,12 +8,6 @@
       </GameLogSessions>
     </template>
 
-    <GameLogSightings v-else-if="sessionsViewMode === 'sightings'">
-      <template #leading>
-        <GameLogViewToggle :mode="sessionsViewMode" @change="handleViewModeChange" />
-      </template>
-    </GameLogSightings>
-
     <template v-else>
       <DataTableLayout
         class="w-full max-w-full min-w-0 overflow-hidden"
@@ -89,8 +83,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, watch } from "vue";
-import { useRoute } from "vue-router";
+import { computed } from "vue";
 import Button from "@/components/ui/button/Button.vue";
 import InputGroupField from "@/components/ui/input-group/InputGroupField.vue";
 import Select from "@/components/ui/select/Select.vue";
@@ -116,7 +109,6 @@ import { usePagedDataTable } from "../../composables/use-paged-data-table";
 import { createTableRowIds } from "../../shared/utils/row-keys";
 import { useEntityFilterInputs } from "./composables/use-entity-filter-inputs";
 import GameLogSessions from "./components/GameLogSessions.vue";
-import GameLogSightings from "./components/GameLogSightings.vue";
 import GameLogViewToggle from "./components/GameLogViewToggle.vue";
 import type { SessionsViewMode } from "../../stores/gameLog/types";
 
@@ -230,19 +222,7 @@ const { table, pageSizes, totalItems, handlePageSizeChange } = usePagedDataTable
   { isClampedToMaxTableSize: true }
 );
 
-const route = useRoute();
-
 function handleViewModeChange(mode: SessionsViewMode) {
   void setSessionsViewMode(mode).catch(logFailure("Failed to change sessions view mode:"));
 }
-
-watch(
-  () => (route.name === "game-log" ? route.query : undefined),
-  (query) => {
-    if (query?.["view"] === "sightings") {
-      handleViewModeChange("sightings");
-    }
-  },
-  { immediate: true }
-);
 </script>

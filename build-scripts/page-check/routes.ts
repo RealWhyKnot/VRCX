@@ -12,7 +12,7 @@ const REDIRECTS = new Map([
   ["/", "feed"],
   ["/charts", "charts-instance"],
   ["/tools/instance-browser", "instance-browser"],
-  ["/tools/instance-log", "game-log"],
+  ["/tools/instance-log", "instance-browser"],
   ["/tools/my-groups", "my-groups"],
   ["/tools/people-patterns", "people-patterns"],
 ]);

@@ -7,96 +7,90 @@
     :page-sizes="pageSizes"
     :total-items="sightings.length"
     :on-page-size-change="resize"
-    data-testid="gamelog-sightings"
+    data-testid="instance-sightings"
   >
     <template #toolbar>
-      <LogTableToolbar>
-        <template #leading>
+      <div class="flex min-w-0 flex-wrap items-center gap-2">
+        <div class="flex flex-none items-center gap-2">
           <slot name="leading" />
-          <Popover v-model:open="datePopoverOpen">
-            <PopoverTrigger as-child>
-              <Button
-                variant="outline"
-                size="sm"
-                class="h-8 shrink-0 gap-1.5"
-                :class="hasDateFilter && 'bg-accent text-accent-foreground'"
-                :aria-label="t('view.tools.group.calendar')"
-                data-testid="filter-date-range"
-              >
-                <CalendarRange class="size-4" />
-                <Badge v-if="hasDateFilter" variant="secondary" class="ml-0.5 h-4.5 min-w-4.5 rounded-full px-1 text-xs"> 1 </Badge>
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent class="w-auto" side="bottom" align="start">
-              <RangeCalendar
-                v-model="dateRange"
-                :locale="locale"
-                :max-value="todayDate"
-                :number-of-months="2"
-                :week-starts-on="weekStartsOn"
-                :is-date-unavailable="isDateUnavailable"
-              />
-              <div class="mt-3 flex justify-end gap-2">
-                <Button variant="outline" size="sm" data-testid="filter-date-clear" @click="handleClearDateRange">
+        </div>
+        <Select :model-value="filters.source || ALL" @update:model-value="pickSource">
+          <SelectTrigger size="sm" class="w-28 shrink-0" data-testid="filter-source"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              <SelectItem :value="ALL">{{ t("view.tools.instance_log.source_all") }}</SelectItem>
+              <SelectItem v-for="source in SIGHTING_SOURCES" :key="source" :value="source">{{ t(`view.tools.instance_log.source_${source}`) }}</SelectItem>
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+        <Popover>
+          <PopoverTrigger as-child>
+            <Button variant="outline" size="sm" class="h-8 shrink-0 gap-1.5" data-testid="filter-panel">
+              <ListFilter class="size-4" />
+              {{ t("view.tools.instance_log.filters") }}
+              <Badge v-if="panelFilterCount" variant="secondary" class="ml-0.5 h-4.5 min-w-4.5 rounded-full px-1 text-xs" data-testid="filter-count">
+                {{ panelFilterCount }}
+              </Badge>
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent class="w-auto p-3" side="bottom" align="end">
+            <div class="flex flex-col gap-3">
+              <div class="grid grid-cols-2 gap-2">
+                <Field>
+                  <FieldLabel>{{ t("view.tools.instance_log.host") }}</FieldLabel>
+                  <InputGroupField
+                    :model-value="creatorDisplay"
+                    :maxlength="MAX_FILTER_LENGTH"
+                    size="sm"
+                    clearable
+                    data-testid="filter-creator"
+                    @update:model-value="handleCreatorInput"
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel>{{ t("view.tools.instance_log.person") }}</FieldLabel>
+                  <InputGroupField
+                    :model-value="participantDisplay"
+                    :maxlength="MAX_FILTER_LENGTH"
+                    size="sm"
+                    clearable
+                    data-testid="filter-participant"
+                    @update:model-value="handleParticipantInput"
+                  />
+                </Field>
+              </div>
+              <Field>
+                <FieldLabel>{{ t("view.tools.instance_log.date") }}</FieldLabel>
+                <RangeCalendar
+                  :model-value="dateRange"
+                  :locale="locale"
+                  :max-value="todayDate"
+                  :week-starts-on="weekStartsOn"
+                  :is-date-unavailable="isDateUnavailable"
+                  @update:model-value="pickDateRange"
+                />
+              </Field>
+              <div class="flex justify-end">
+                <Button variant="outline" size="sm" :disabled="!panelFilterCount" data-testid="filter-clear" @click="handleClearPanel">
                   {{ t("common.actions.clear") }}
                 </Button>
-                <Button size="sm" data-testid="filter-date-apply" @click="handleApplyDateRange">
-                  {{ t("common.actions.confirm") }}
-                </Button>
               </div>
-            </PopoverContent>
-          </Popover>
-        </template>
-        <template #filters>
-          <InputGroupField
-            :model-value="creatorInputValue"
-            :maxlength="MAX_FILTER_LENGTH"
-            :placeholder="t('view.tools.instance_log.creator_placeholder')"
-            size="sm"
-            class="w-32 max-w-full min-w-0 shrink-0"
-            clearable
-            data-testid="filter-creator"
-            @update:model-value="handleCreatorInput"
-          />
-          <InputGroupField
-            :model-value="participantInputValue"
-            :maxlength="MAX_FILTER_LENGTH"
-            :placeholder="t('view.tools.instance_log.participant_placeholder')"
-            size="sm"
-            class="w-32 max-w-full min-w-0 shrink-0"
-            clearable
-            data-testid="filter-participant"
-            @update:model-value="handleParticipantInput"
-          />
-          <Select :model-value="filters.source || ALL" @update:model-value="pickSource">
-            <SelectTrigger size="sm" class="w-32 shrink-0" data-testid="filter-source"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectItem :value="ALL">{{ t("view.tools.instance_log.source_all") }}</SelectItem>
-                <SelectItem v-for="source in SIGHTING_SOURCES" :key="source" :value="source">{{ t(`view.tools.instance_log.source_${source}`) }}</SelectItem>
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-          <Button v-if="isFiltered" variant="ghost" size="sm" data-testid="filter-clear" @click="handleClearFilters">
-            <X class="size-4" />
-            {{ t("view.tools.instance_log.clear_filters") }}
-          </Button>
-        </template>
-        <template #search>
+            </div>
+          </PopoverContent>
+        </Popover>
+        <div class="ml-auto flex min-w-0 items-center gap-1.5">
           <InputGroupField
             v-model="filters.query"
             :maxlength="MAX_FILTER_LENGTH"
             :placeholder="t('view.tools.instance_log.search_placeholder')"
             size="sm"
-            class="min-w-32 max-w-full flex-1"
+            class="w-48 min-w-0 sm:w-56"
             clearable
             data-testid="filter-query"
           />
-        </template>
-        <template #actions>
           <TooltipWrapper side="bottom" :content="t('view.tools.instance_log.refresh')">
             <Button
-              class="rounded-full"
+              class="shrink-0 rounded-full"
               size="icon-sm"
               variant="ghost"
               :aria-label="t('view.tools.instance_log.refresh')"
@@ -108,8 +102,8 @@
               <RefreshCw v-else />
             </Button>
           </TooltipWrapper>
-        </template>
-      </LogTableToolbar>
+        </div>
+      </div>
     </template>
   </DataTableLayout>
 </template>
@@ -117,9 +111,9 @@
 <script setup lang="ts">
 import { fromDate, getLocalTimeZone, today } from "@internationalized/date";
 import dayjs from "dayjs";
-import { CalendarRange, RefreshCw, X } from "lucide-vue-next";
+import { ListFilter, RefreshCw } from "lucide-vue-next";
 import type { DateRange } from "reka-ui";
-import { computed, onActivated, onMounted, ref, shallowRef, unref, watch } from "vue";
+import { computed, onActivated, onMounted, shallowRef, watch } from "vue";
 import { toast } from "vue-sonner";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
@@ -127,7 +121,8 @@ import { useRoute, useRouter } from "vue-router";
 import Badge from "@/components/ui/badge/Badge.vue";
 import Button from "@/components/ui/button/Button.vue";
 import DataTableLayout from "@/components/ui/data-table/DataTableLayout.vue";
-import LogTableToolbar from "@/components/ui/data-table/LogTableToolbar.vue";
+import Field from "@/components/ui/field/Field.vue";
+import FieldLabel from "@/components/ui/field/FieldLabel.vue";
 import InputGroupField from "@/components/ui/input-group/InputGroupField.vue";
 import Popover from "@/components/ui/popover/Popover.vue";
 import PopoverContent from "@/components/ui/popover/PopoverContent.vue";
@@ -145,14 +140,13 @@ import { showGroupDialog } from "@/coordinators/group-dialog-coordinator";
 import { lookupUser, showUserDialog } from "@/coordinators/user-coordinator";
 import { useVrcxVueTable } from "@/lib/table/use-vrcx-vue-table";
 import { MAX_FILTER_LENGTH, SIGHTING_SOURCES, asSightingSource, hasSightingFilters, readSightingFilters } from "@/shared/utils/instance-sightings";
-import { useGameLogStore } from "@/stores/gameLog";
 import { useInstanceStore } from "@/stores/instance";
 import { useAppearanceSettingsStore } from "@/stores/settings/appearance";
 import { logError } from "@/stores/vrcx-messages";
-import { sightingsRouteQueryKey, useInstanceLog } from "../composables/use-instance-log";
+import { useInstanceSightings } from "../composables/use-instance-sightings";
 import { createSightingColumns, type CreatorFilterTarget } from "../sighting-columns.tsx";
 
-defineOptions({ name: "GameLogSightings" });
+defineOptions({ name: "InstanceSightings" });
 
 const ALL = "all";
 const DATE_ONLY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -161,7 +155,6 @@ const { t, locale } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const appearanceSettingsStore = useAppearanceSettingsStore();
-const gameLogStore = useGameLogStore();
 const instanceStore = useInstanceStore();
 
 function showLoadError(error: unknown) {
@@ -174,23 +167,22 @@ const {
   creatorDisplay,
   participantDisplay,
   sightings,
+  loadedFilters,
   isLoading,
-  isFiltered,
   load,
   applyQuery,
-  clearFilters,
+  clearPanelFilters,
   setCreatorInput,
   setParticipantInput,
   setCreatorFilter,
-} = useInstanceLog(showLoadError);
+} = useInstanceSightings(showLoadError);
 const pageSizes = computed(() => appearanceSettingsStore.tablePageSizes);
 const weekStartsOn = computed(() => appearanceSettingsStore.weekStartsOn);
-const hasDateFilter = computed(() => Boolean(filters.value.dateFrom || filters.value.dateTo));
-const creatorInputValue = computed(() => unref(creatorDisplay.value));
-const participantInputValue = computed(() => unref(participantDisplay.value));
+const panelFilterCount = computed(
+  () => [filters.value.dateFrom || filters.value.dateTo, filters.value.creator.trim(), filters.value.participant.trim()].filter(Boolean).length
+);
 
-const datePopoverOpen = ref(false);
-const dateRange = shallowRef<DateRange | null>(null);
+const dateRange = shallowRef<DateRange | undefined>(undefined);
 const calendarTimeZone = getLocalTimeZone();
 const todayDate = today(calendarTimeZone);
 
@@ -215,7 +207,7 @@ function toCalendarDate(value: string) {
 
 function syncDateRangeFromFilters() {
   if (!filters.value.dateFrom && !filters.value.dateTo) {
-    dateRange.value = null;
+    dateRange.value = undefined;
     return;
   }
   dateRange.value = {
@@ -232,31 +224,20 @@ function isDateUnavailable(dateValue: CalendarDateValue): boolean {
   }
 }
 
-function handleApplyDateRange() {
-  const range = dateRange.value;
-  const startValue = range?.start ?? range?.end;
-  const endValue = range?.end ?? range?.start;
-  if (!startValue || !endValue) {
+function pickDateRange(range: DateRange | undefined) {
+  dateRange.value = range;
+  const startValue = range?.start;
+  const endValue = range?.end;
+  if (!startValue && !endValue) {
     filters.value.dateFrom = "";
     filters.value.dateTo = "";
-    datePopoverOpen.value = false;
-    reload();
     return;
   }
-  const start = toNativeDate(startValue);
-  const end = toNativeDate(endValue);
-  filters.value.dateFrom = dayjs(start).startOf("day").toISOString();
-  filters.value.dateTo = dayjs(end).endOf("day").toISOString();
-  datePopoverOpen.value = false;
-  reload();
-}
-
-function handleClearDateRange() {
-  dateRange.value = null;
-  filters.value.dateFrom = "";
-  filters.value.dateTo = "";
-  datePopoverOpen.value = false;
-  reload();
+  if (!startValue || !endValue) {
+    return;
+  }
+  filters.value.dateFrom = dayjs(toNativeDate(startValue)).startOf("day").toISOString();
+  filters.value.dateTo = dayjs(toNativeDate(endValue)).endOf("day").toISOString();
 }
 
 function reload() {
@@ -264,20 +245,11 @@ function reload() {
 }
 
 function applyRouteFilters(): boolean {
-  if (route.name !== "game-log") {
-    return false;
-  }
-  if (!hasSightingFilters(readSightingFilters(route.query))) {
-    gameLogStore.resetAppliedSightingsRoute();
-    return false;
-  }
-  const routeKey = sightingsRouteQueryKey(route.query);
-  if (gameLogStore.isSightingsRouteApplied(routeKey)) {
+  if (route.name !== "instance-browser" || !hasSightingFilters(readSightingFilters(route.query))) {
     return false;
   }
   applyQuery(route.query);
-  gameLogStore.markSightingsRouteApplied(routeKey);
-  void router.replace({ name: "game-log" }).catch(logError);
+  void router.replace({ name: "instance-browser", query: { view: "sightings" } }).catch(logError);
   return true;
 }
 
@@ -293,9 +265,9 @@ function handleParticipantInput(value: unknown) {
   setParticipantInput(typeof value === "string" ? value : "");
 }
 
-function handleClearFilters() {
-  dateRange.value = null;
-  clearFilters();
+function handleClearPanel() {
+  dateRange.value = undefined;
+  clearPanelFilters();
 }
 
 function lookUpByName(displayName: string) {
@@ -307,7 +279,8 @@ function filterByCreator(creator: CreatorFilterTarget) {
 }
 
 const table = useVrcxVueTable({
-  persistKey: "peopleSeen",
+  persistKey: "instanceSightings",
+  persistSorting: false,
   get data() {
     return sightings.value;
   },
@@ -317,9 +290,10 @@ const table = useVrcxVueTable({
     onLookUp: lookUpByName,
     onFilterCreator: filterByCreator,
     onOpenInfo: (location) => instanceStore.showPreviousInstancesInfoDialog(location),
+    getMatch: () => ({ query: loadedFilters.value.query, person: loadedFilters.value.participant }),
   }),
   getRowId: (row) => row.id,
-  initialSorting: [{ id: "at", desc: true }],
+  initialSorting: [],
   initialPagination: { pageIndex: 0, pageSize: appearanceSettingsStore.tablePageSize },
   tableOptions: { autoResetPageIndex: false },
 });
@@ -342,6 +316,13 @@ watch(
     table.pagination.value = { ...table.pagination.value, pageIndex: 0 };
   },
   { deep: true }
+);
+
+watch(
+  () => loadedFilters.value.query,
+  () => {
+    table.sorting.value = [];
+  }
 );
 
 watch(

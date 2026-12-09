@@ -21,6 +21,7 @@ internal static partial class DatabaseNative
             CheckSightingPeople(api);
             CheckSightingPatterns(api);
             CheckGameLogEntityFilters(api);
+            CheckSightingJoins(api);
         }
         finally
         {
@@ -65,6 +66,28 @@ internal static partial class DatabaseNative
         EnsureIds(api, "3,2", "World search failed", query: "MIAMI");
         EnsureIds(api, "2", "General participant search failed", query: "otto");
         EnsureIds(api, string.Empty, "Search treated text as a pattern", query: "100%");
+    }
+
+    private static void CheckSightingJoins(DatabaseApi api)
+    {
+        api.AddInstanceSighting("2026-11-25T10:00:00.000Z", "wrld_f:6~private(usr_host)", "wrld_f", "Snow Lodge", "usr_host", "Hosty", 4, 16, "applied", [], [], [], []);
+        api.AddInstanceSighting("2026-11-26T10:00:00.000Z", "wrld_g:7", "wrld_g", "Silent Night", "", "", 3, 10, "discover", ["usr_ann"], ["file_a"], ["Ann"], ["0"]);
+        api.AddInstanceSighting("2026-11-25T10:02:00.000Z", "wrld_f:6~private(usr_host)", "wrld_f", "Snow Lodge", "usr_host", "Hosty", 4, 16, "discover", [], [], [], []);
+        _ = api.AddGamelogJoinLeave("2026-11-25T09:30:00.000Z", "OnPlayerJoined", "Departed", "wrld_f:6~private(usr_host)", "usr_left", 0);
+        _ = api.AddGamelogJoinLeave("2026-11-25T09:50:00.000Z", "OnPlayerLeft", "Departed", "wrld_f:6~private(usr_host)", "usr_left", 1_200_000);
+        _ = api.AddGamelogJoinLeave("2026-11-25T10:01:00.000Z", "OnPlayerJoined", "Selfie Q", "wrld_f:6~private(usr_host)", "usr_review001", 0);
+        _ = api.AddGamelogJoinLeave("2026-11-25T10:05:00.000Z", "OnPlayerJoined", "Lena", "wrld_f:6~private(usr_host)", "usr_lena", 0);
+        _ = api.AddGamelogJoinLeave("2026-11-25T11:05:00.000Z", "OnPlayerLeft", "Lena", "wrld_f:6~private(usr_host)", "usr_lena", 3_600_000);
+        _ = api.AddGamelogJoinLeave("2026-11-28T10:05:00.000Z", "OnPlayerJoined", "Latecomer", "wrld_f:6~private(usr_host)", "usr_late", 0);
+        EnsureIds(api, "4,5", "A person who joined was not ranked above a world name match", query: "len");
+        EnsureIds(api, "4", "Participant id search missed a joined player", participant: "usr_lena");
+        EnsureIds(api, "4", "Participant name search missed a joined player", participant: "lena");
+        EnsureIds(api, string.Empty, "Search matched a player who already left before the sighting", query: "departed");
+        EnsureIds(api, string.Empty, "Search matched a join from another day", query: "latecomer");
+        EnsureIds(api, string.Empty, "Search matched my own join", query: "selfie");
+        using var rows = JsonDocument.Parse(api.SearchInstanceSightings("len", string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, 50, 0));
+        JsonElement lodge = rows.RootElement[0];
+        Ensure(Same(lodge[8], "0\u001eusr_lena\u001eLena") && lodge[9].GetInt64() == 1, "Joined players were not listed once on their sighting");
     }
 
     private static void CheckWhereSeen(DatabaseApi api)
@@ -171,8 +194,11 @@ internal static partial class DatabaseNative
 
         using var search = JsonDocument.Parse(api.SearchInstanceSightings(string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, 200, 0));
         Ensure(search.RootElement.EnumerateArray().All(row => SplitList(row[8]).All(person => person.Split('\u001e').Length == 3)), "Sighting search returned a malformed person");
+        var searchWatch = Stopwatch.StartNew();
+        using var ranked = JsonDocument.Parse(api.SearchInstanceSightings("len", string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, 1000, 0));
+        searchWatch.Stop();
         Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
-            $"Passed real sightings: {peopleCount} people at a quiet location, {rows.GetArrayLength()} where-seen rows with {named} friend names in {watch.ElapsedMilliseconds} ms"));
+            $"Passed real sightings: {peopleCount} people at a quiet location, {rows.GetArrayLength()} where-seen rows with {named} friend names in {watch.ElapsedMilliseconds} ms, {ranked.RootElement.GetArrayLength()} ranked search rows in {searchWatch.ElapsedMilliseconds} ms"));
     }
 
     private static string[] SplitList(JsonElement value) =>

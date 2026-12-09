@@ -16,6 +16,10 @@ import { logError } from "../../../stores/vrcx-messages";
 
 export type InstanceBrowserSource = "discover" | "active";
 
+export const INSTANCE_BROWSER_VIEWS = ["discover", "active", "sightings"] as const;
+
+export type InstanceBrowserView = (typeof INSTANCE_BROWSER_VIEWS)[number];
+
 const REFRESH_DELAY_MS = 400;
 
 export function useInstanceBrowser(peopleAt?: (instance: DiscoveredInstance) => readonly string[]) {

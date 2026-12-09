@@ -1,4 +1,4 @@
-export const SESSIONS_VIEW_MODES = ["sessions", "table", "sightings"] as const;
+export const SESSIONS_VIEW_MODES = ["sessions", "table"] as const;
 
 export type SessionsViewMode = (typeof SESSIONS_VIEW_MODES)[number];
 
