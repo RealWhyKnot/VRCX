@@ -1,11 +1,12 @@
 <template>
   <DataTableLayout
-    class="w-full max-w-full min-w-0 overflow-hidden"
+    :class="['w-full max-w-full min-w-0 overflow-hidden', sightings.length === 0 && '[&_thead]:hidden']"
     :table="table.table"
     :loading="isLoading"
     auto-height
     :page-sizes="pageSizes"
     :total-items="sightings.length"
+    :show-pagination="sightings.length > 0"
     :on-page-size-change="resize"
     data-testid="instance-sightings"
   >
@@ -14,80 +15,85 @@
         <div class="flex flex-none items-center gap-2">
           <slot name="leading" />
         </div>
-        <Select :model-value="filters.source || ALL" @update:model-value="pickSource">
-          <SelectTrigger size="sm" class="w-28 shrink-0" data-testid="filter-source"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectGroup>
-              <SelectItem :value="ALL">{{ t("view.tools.instance_log.source_all") }}</SelectItem>
-              <SelectItem v-for="source in SIGHTING_SOURCES" :key="source" :value="source">{{ t(`view.tools.instance_log.source_${source}`) }}</SelectItem>
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-        <Popover>
-          <PopoverTrigger as-child>
-            <Button variant="outline" size="sm" class="h-8 shrink-0 gap-1.5" data-testid="filter-panel">
-              <ListFilter class="size-4" />
-              {{ t("view.tools.instance_log.filters") }}
-              <Badge v-if="panelFilterCount" variant="secondary" class="ml-0.5 h-4.5 min-w-4.5 rounded-full px-1 text-xs" data-testid="filter-count">
-                {{ panelFilterCount }}
-              </Badge>
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent class="w-auto p-3" side="bottom" align="end">
-            <div class="flex flex-col gap-3">
-              <div class="grid grid-cols-2 gap-2">
-                <Field>
-                  <FieldLabel>{{ t("view.tools.instance_log.host") }}</FieldLabel>
-                  <InputGroupField
-                    :model-value="creatorDisplay"
-                    :maxlength="MAX_FILTER_LENGTH"
-                    size="sm"
-                    clearable
-                    data-testid="filter-creator"
-                    @update:model-value="handleCreatorInput"
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel>{{ t("view.tools.instance_log.person") }}</FieldLabel>
-                  <InputGroupField
-                    :model-value="participantDisplay"
-                    :maxlength="MAX_FILTER_LENGTH"
-                    size="sm"
-                    clearable
-                    data-testid="filter-participant"
-                    @update:model-value="handleParticipantInput"
-                  />
-                </Field>
-              </div>
-              <Field>
-                <FieldLabel>{{ t("view.tools.instance_log.date") }}</FieldLabel>
-                <RangeCalendar
-                  :model-value="dateRange"
-                  :locale="locale"
-                  :max-value="todayDate"
-                  :week-starts-on="weekStartsOn"
-                  :is-date-unavailable="isDateUnavailable"
-                  @update:model-value="pickDateRange"
-                />
-              </Field>
-              <div class="flex justify-end">
-                <Button variant="outline" size="sm" :disabled="!panelFilterCount" data-testid="filter-clear" @click="handleClearPanel">
-                  {{ t("common.actions.clear") }}
-                </Button>
-              </div>
-            </div>
-          </PopoverContent>
-        </Popover>
-        <div class="ml-auto flex min-w-0 items-center gap-1.5">
+        <div class="ml-auto flex min-w-fit flex-1 flex-wrap items-center justify-end gap-1.5">
           <InputGroupField
             v-model="filters.query"
             :maxlength="MAX_FILTER_LENGTH"
             :placeholder="t('view.tools.instance_log.search_placeholder')"
             size="sm"
-            class="w-48 min-w-0 sm:w-56"
+            class="min-w-36 max-w-56 flex-1"
             clearable
             data-testid="filter-query"
           />
+          <Popover>
+            <PopoverTrigger as-child>
+              <Button variant="outline" size="sm" class="h-8 shrink-0 gap-1.5" data-testid="filter-panel">
+                <ListFilter class="size-4" />
+                {{ t("view.tools.instance_log.filters") }}
+                <Badge v-if="panelFilterCount" variant="secondary" class="ml-0.5 h-4.5 min-w-4.5 rounded-full px-1 text-xs" data-testid="filter-count">
+                  {{ panelFilterCount }}
+                </Badge>
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent class="w-auto border-border/80 p-3 shadow-xl" side="bottom" align="end">
+              <div class="flex flex-col gap-3">
+                <div class="grid grid-cols-2 gap-2">
+                  <Field>
+                    <FieldLabel>{{ t("view.tools.instance_log.host") }}</FieldLabel>
+                    <InputGroupField
+                      :model-value="creatorDisplay"
+                      :maxlength="MAX_FILTER_LENGTH"
+                      size="sm"
+                      clearable
+                      data-testid="filter-creator"
+                      @update:model-value="handleCreatorInput"
+                    />
+                  </Field>
+                  <Field>
+                    <FieldLabel>{{ t("view.tools.instance_log.person") }}</FieldLabel>
+                    <InputGroupField
+                      :model-value="participantDisplay"
+                      :maxlength="MAX_FILTER_LENGTH"
+                      size="sm"
+                      clearable
+                      data-testid="filter-participant"
+                      @update:model-value="handleParticipantInput"
+                    />
+                  </Field>
+                </div>
+                <Field>
+                  <FieldLabel>{{ t("view.tools.instance_log.source") }}</FieldLabel>
+                  <Select :model-value="filters.source || ALL" @update:model-value="pickSource">
+                    <SelectTrigger size="sm" class="w-full" data-testid="filter-source"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem :value="ALL">{{ t("view.tools.instance_log.source_all") }}</SelectItem>
+                        <SelectItem v-for="source in SIGHTING_SOURCES" :key="source" :value="source">{{
+                          t(`view.tools.instance_log.source_${source}`)
+                        }}</SelectItem>
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </Field>
+                <Field>
+                  <FieldLabel>{{ t("view.tools.instance_log.date") }}</FieldLabel>
+                  <RangeCalendar
+                    :model-value="dateRange"
+                    :locale="locale"
+                    :max-value="todayDate"
+                    :week-starts-on="weekStartsOn"
+                    :is-date-unavailable="isDateUnavailable"
+                    @update:model-value="pickDateRange"
+                  />
+                </Field>
+                <div class="flex justify-end">
+                  <Button variant="outline" size="sm" :disabled="!panelFilterCount" data-testid="filter-clear" @click="handleClearPanel">
+                    {{ t("common.actions.clear") }}
+                  </Button>
+                </div>
+              </div>
+            </PopoverContent>
+          </Popover>
           <TooltipWrapper side="bottom" :content="t('view.tools.instance_log.refresh')">
             <Button
               class="shrink-0 rounded-full"
@@ -105,13 +111,27 @@
         </div>
       </div>
     </template>
+    <template #empty>
+      <div v-if="!isLoading" class="flex flex-col items-center gap-3" data-testid="sightings-empty">
+        <DataTableEmpty v-if="isFiltered" type="nomatch" />
+        <Empty v-else>
+          <EmptyHeader>
+            <EmptyMedia variant="icon"><Inbox class="text-lg" /></EmptyMedia>
+            <EmptyDescription>{{ t("view.tools.instance_log.empty") }}</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+        <Button v-if="isFiltered" variant="outline" size="sm" data-testid="clear-all" @click="handleClearAll">
+          {{ t("view.tools.instance_log.clear_filters") }}
+        </Button>
+      </div>
+    </template>
   </DataTableLayout>
 </template>
 
 <script setup lang="ts">
 import { fromDate, getLocalTimeZone, today } from "@internationalized/date";
 import dayjs from "dayjs";
-import { ListFilter, RefreshCw } from "lucide-vue-next";
+import { Inbox, ListFilter, RefreshCw } from "lucide-vue-next";
 import type { DateRange } from "reka-ui";
 import { computed, onActivated, onMounted, shallowRef, watch } from "vue";
 import { toast } from "vue-sonner";
@@ -120,7 +140,12 @@ import { useRoute, useRouter } from "vue-router";
 
 import Badge from "@/components/ui/badge/Badge.vue";
 import Button from "@/components/ui/button/Button.vue";
+import DataTableEmpty from "@/components/ui/data-table/DataTableEmpty.vue";
 import DataTableLayout from "@/components/ui/data-table/DataTableLayout.vue";
+import Empty from "@/components/ui/empty/Empty.vue";
+import EmptyDescription from "@/components/ui/empty/EmptyDescription.vue";
+import EmptyHeader from "@/components/ui/empty/EmptyHeader.vue";
+import EmptyMedia from "@/components/ui/empty/EmptyMedia.vue";
 import Field from "@/components/ui/field/Field.vue";
 import FieldLabel from "@/components/ui/field/FieldLabel.vue";
 import InputGroupField from "@/components/ui/input-group/InputGroupField.vue";
@@ -169,8 +194,10 @@ const {
   sightings,
   loadedFilters,
   isLoading,
+  isFiltered,
   load,
   applyQuery,
+  clearFilters,
   clearPanelFilters,
   setCreatorInput,
   setParticipantInput,
@@ -179,7 +206,9 @@ const {
 const pageSizes = computed(() => appearanceSettingsStore.tablePageSizes);
 const weekStartsOn = computed(() => appearanceSettingsStore.weekStartsOn);
 const panelFilterCount = computed(
-  () => [filters.value.dateFrom || filters.value.dateTo, filters.value.creator.trim(), filters.value.participant.trim()].filter(Boolean).length
+  () =>
+    [filters.value.source, filters.value.dateFrom || filters.value.dateTo, filters.value.creator.trim(), filters.value.participant.trim()].filter(Boolean)
+      .length
 );
 
 const dateRange = shallowRef<DateRange | undefined>(undefined);
@@ -267,7 +296,13 @@ function handleParticipantInput(value: unknown) {
 
 function handleClearPanel() {
   dateRange.value = undefined;
+  filters.value.source = "";
   clearPanelFilters();
+}
+
+function handleClearAll() {
+  dateRange.value = undefined;
+  clearFilters();
 }
 
 function lookUpByName(displayName: string) {

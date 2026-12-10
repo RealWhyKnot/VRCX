@@ -8,141 +8,51 @@
       </InstanceSightings>
     </KeepAlive>
     <template v-if="!isSightings">
-      <div class="mb-2 flex min-w-0 flex-col gap-2">
-        <div class="flex min-w-0 items-center gap-2">
-          <InstanceBrowserViewToggle :model-value="view" @update:model-value="pickView" />
-          <div class="ml-auto flex min-w-0 items-center gap-1.5">
-            <Button v-if="hasActiveFilters" variant="ghost" size="sm" class="shrink-0" data-testid="clear-filters" @click="resetFilters">
-              <X />
-              {{ t("common.actions.clear") }}
-            </Button>
-            <InputGroupField
-              v-model="searchText"
-              size="sm"
-              clearable
-              :maxlength="100"
-              :placeholder="t('view.tools.instance_browser.search_placeholder')"
-              class="w-48 min-w-0 sm:w-56"
-            />
-            <TooltipWrapper side="bottom" :content="t('view.tools.instance_browser.refresh')">
-              <Button
-                class="shrink-0 rounded-full"
-                size="icon-sm"
-                variant="ghost"
-                :aria-label="t('view.tools.instance_browser.refresh')"
-                :disabled="isLoading"
-                data-testid="refresh"
-                @click="reload"
-              >
-                <Spinner v-if="isLoading" />
-                <RefreshCw v-else />
-              </Button>
-            </TooltipWrapper>
-          </div>
-        </div>
-
-        <div v-if="source === 'discover'" class="flex min-w-0 flex-wrap items-center gap-1.5">
-          <Select :model-value="filters.mode" @update:model-value="(value) => setChoice('mode', value)">
-            <SelectTrigger size="sm" class="min-w-24 shrink-0"><SelectValue /></SelectTrigger>
+      <div class="mb-2 flex min-w-0 flex-wrap items-center gap-2">
+        <InstanceBrowserViewToggle :model-value="view" @update:model-value="pickView" />
+        <div class="ml-auto flex min-w-fit flex-1 flex-wrap items-center justify-end gap-1.5">
+          <Select v-if="source === 'discover'" :model-value="filters.mode" @update:model-value="(value) => setChoice('mode', value)">
+            <SelectTrigger size="sm" class="shrink-0" data-testid="filter-mode"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectGroup>
                 <SelectItem v-for="mode in DISCOVER_MODES" :key="mode" :value="mode">{{ t(`view.tools.instance_browser.mode_${mode}`) }}</SelectItem>
               </SelectGroup>
             </SelectContent>
           </Select>
-          <Select :model-value="filters.region || ANY" @update:model-value="(value) => setChoice('region', value)">
-            <SelectTrigger size="sm" class="max-w-40 min-w-24 shrink-0" data-testid="filter-region">
-              <SelectValue>
-                <span v-if="filters.region" :class="['flags', filters.region, 'shrink-0']" />
-                <span class="truncate">{{ filters.region ? regionName(filters.region, t) : t("view.tools.instance_browser.any_region") }}</span>
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectItem :value="ANY">{{ t("view.tools.instance_browser.any_region") }}</SelectItem>
-                <SelectItem v-for="region in DISCOVER_REGIONS" :key="region" :value="region">
-                  <span :class="['flags', region]" />
-                  {{ regionName(region, t) }}
-                </SelectItem>
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-          <Select :model-value="filters.platform || ANY" @update:model-value="(value) => setChoice('platform', value)">
-            <SelectTrigger size="sm" class="max-w-40 min-w-24 shrink-0"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectItem :value="ANY">{{ t("view.tools.instance_browser.any_platform") }}</SelectItem>
-                <SelectItem v-for="platform in DISCOVER_PLATFORMS" :key="platform" :value="platform">
-                  {{ t(`view.tools.instance_browser.platform_${platform}`) }}
-                </SelectItem>
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-          <Select :model-value="filters.categoryId || ANY" @update:model-value="(value) => setChoice('categoryId', value)">
-            <SelectTrigger size="sm" class="max-w-40 min-w-24 shrink-0">
-              <SelectValue>
-                <span class="truncate">{{ categoryName(filters.categoryId) || t("view.tools.instance_browser.any_category") }}</span>
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectItem :value="ANY">{{ t("view.tools.instance_browser.any_category") }}</SelectItem>
-                <SelectItem v-for="category in instanceCategories" :key="category.id" :value="category.id">{{ category.name }}</SelectItem>
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-          <Select multiple :model-value="filters.vibeIds" @update:model-value="setVibes">
-            <SelectTrigger size="sm" class="max-w-48 min-w-24 shrink-0" data-testid="filter-vibes">
-              <SelectValue>
-                <span class="truncate">{{ vibeNames(filters.vibeIds) || t("view.tools.instance_browser.any_vibe") }}</span>
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectItem
-                  v-for="vibe in instanceVibes"
-                  :key="vibe.id"
-                  :value="vibe.id"
-                  :disabled="isVibeLocked(vibe.id)"
-                  :data-testid="`filter-vibe-${vibe.id}`"
-                >
-                  {{ vibe.title }}
-                </SelectItem>
-              </SelectGroup>
-            </SelectContent>
-          </Select>
           <InputGroupField
-            :model-value="filters.minOccupants || ''"
-            type="number"
+            v-model="searchText"
             size="sm"
             clearable
-            :min="0"
-            :max="DISCOVER_MAX_OCCUPANTS"
-            class="w-28 min-w-0 shrink-0"
-            :placeholder="t('view.tools.instance_browser.min_people')"
-            data-testid="filter-min-occupants"
-            @update:model-value="setMinOccupants"
+            :maxlength="100"
+            :placeholder="t('view.tools.instance_browser.search_placeholder')"
+            class="min-w-36 max-w-56 flex-1"
           />
-          <Toggle
-            variant="outline"
-            size="sm"
-            class="shrink-0 px-2.5"
-            :model-value="filters.isGroupHosted"
-            data-testid="filter-group-hosted"
-            @update:model-value="setGroupHosted"
-          >
-            {{ t("view.tools.instance_browser.group_hosted") }}
-          </Toggle>
-          <Toggle
-            variant="outline"
-            size="sm"
-            class="shrink-0 px-2.5"
-            :model-value="filters.isTrendingOnly"
-            data-testid="filter-trending-only"
-            @update:model-value="setTrendingOnly"
-          >
-            {{ t("view.tools.instance_browser.trending_only") }}
-          </Toggle>
+          <InstanceBrowserFilters
+            v-if="source === 'discover'"
+            :filters="filters"
+            :categories="instanceCategories"
+            :vibes="instanceVibes"
+            @choose="setChoice"
+            @vibes="setVibes"
+            @min-occupants="setMinOccupants"
+            @group-hosted="setGroupHosted"
+            @trending-only="setTrendingOnly"
+            @reset="resetPanel"
+          />
+          <TooltipWrapper side="bottom" :content="t('view.tools.instance_browser.refresh')">
+            <Button
+              class="shrink-0 rounded-full"
+              size="icon-sm"
+              variant="ghost"
+              :aria-label="t('view.tools.instance_browser.refresh')"
+              :disabled="isLoading"
+              data-testid="refresh"
+              @click="reload"
+            >
+              <Spinner v-if="isLoading" />
+              <RefreshCw v-else />
+            </Button>
+          </TooltipWrapper>
         </div>
       </div>
 
@@ -151,63 +61,57 @@
           <Spinner class="text-2xl" />
         </div>
         <template v-else-if="visibleInstances.length > 0">
-          <ItemGroup class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,240px),1fr))] gap-3">
+          <ItemGroup class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,200px),1fr))] gap-3">
             <ContextMenu v-for="instance in visibleInstances" :key="instance.location">
               <ContextMenuTrigger as-child>
-                <Item variant="outline" size="sm" class="flex-col flex-nowrap items-stretch overflow-hidden p-3" data-testid="instance-card">
+                <Item variant="outline" size="sm" class="flex-col flex-nowrap items-stretch gap-0 overflow-hidden p-0" data-testid="instance-card">
                   <ItemHeader class="relative w-full shrink-0 basis-auto">
-                    <img
-                      v-if="instance.worldImageUrl"
-                      :src="instance.worldImageUrl"
-                      :alt="instance.worldName"
-                      loading="lazy"
-                      class="aspect-video w-full cursor-pointer rounded-lg object-cover"
-                      @click="openWorld(instance)"
-                    />
-                    <div
-                      v-else
-                      class="flex aspect-video w-full cursor-pointer items-center justify-center rounded-lg bg-muted text-muted-foreground"
+                    <button
+                      type="button"
+                      class="block w-full cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                      :aria-label="instance.worldName"
+                      data-testid="world-thumbnail"
                       @click="openWorld(instance)"
                     >
-                      <Globe class="size-6" />
-                    </div>
+                      <img
+                        v-if="instance.worldImageUrl"
+                        :src="instance.worldImageUrl"
+                        alt=""
+                        loading="lazy"
+                        class="aspect-[2/1] w-full object-cover transition-opacity duration-150 hover:opacity-90"
+                      />
+                      <span v-else class="flex aspect-[2/1] w-full items-center justify-center bg-muted text-muted-foreground">
+                        <Globe class="size-6" />
+                      </span>
+                    </button>
                     <span
-                      class="absolute top-2 right-2 inline-flex items-center gap-1 rounded-md bg-background/80 px-1.5 py-0.5 text-xs font-medium text-foreground tabular-nums backdrop-blur-sm"
+                      class="pointer-events-none absolute top-2 right-2 inline-flex items-center gap-1 rounded-md bg-background/80 px-1.5 py-0.5 text-xs font-medium text-foreground tabular-nums backdrop-blur-sm"
                     >
                       <Users class="size-3" />
                       {{ occupancyText(instance) }}
                     </span>
                   </ItemHeader>
-                  <ItemContent class="w-full min-w-0 flex-1">
+                  <ItemContent class="w-full min-w-0 flex-1 gap-0 p-3 pt-2">
                     <TooltipWrapper side="top" :content="instance.description || instance.worldName" content-class="max-w-80 break-words">
                       <ItemTitle class="block w-full cursor-pointer truncate hover:underline" data-testid="world-title" @click="openWorld(instance)">
                         {{ instance.worldName }}
                       </ItemTitle>
                     </TooltipWrapper>
-                    <p
-                      v-if="instance.displayName"
-                      class="truncate text-xs text-muted-foreground"
-                      :title="instance.displayName"
-                      data-testid="instance-display-name"
-                    >
-                      {{ instance.displayName }}
-                    </p>
-                    <div v-if="instance.worldAuthorName" class="flex min-w-0 items-center text-xs text-muted-foreground">
+                    <div class="flex min-h-6 min-w-0 items-center gap-1.5 text-xs text-muted-foreground tabular-nums" data-testid="instance-meta">
                       <button
                         v-if="worldAuthorId(instance)"
                         type="button"
-                        class="max-w-full cursor-pointer truncate rounded-sm text-left font-medium text-muted-foreground outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                        class="min-h-6 min-w-0 cursor-pointer truncate rounded-sm text-left outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring"
                         :title="instance.worldAuthorName"
                         data-testid="world-author"
                         @click.stop="showUserDialog(worldAuthorId(instance))"
                       >
                         {{ instance.worldAuthorName }}
                       </button>
-                      <span v-else class="truncate" :title="instance.worldAuthorName" data-testid="world-author">
+                      <span v-else-if="instance.worldAuthorName" class="min-w-0 truncate" :title="instance.worldAuthorName" data-testid="world-author">
                         {{ instance.worldAuthorName }}
                       </span>
-                    </div>
-                    <div class="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground tabular-nums" data-testid="instance-meta">
+                      <span v-if="instance.worldAuthorName && (instance.region || metadataSummary(instance))" class="shrink-0" aria-hidden="true">·</span>
                       <RegionFlag v-if="instance.region" :region="instance.region" class="shrink-0" />
                       <span v-if="metadataSummary(instance)" class="min-w-0 truncate" :title="metadataSummary(instance)">
                         {{ metadataSummary(instance) }}
@@ -219,48 +123,57 @@
                         {{ t("view.tools.instance_browser.queue", { count: instance.queueSize }) }}
                       </span>
                     </div>
-                    <InstanceFaces
-                      :faces="facesFor(instance.location).faces"
-                      :hidden-count="facesFor(instance.location).hiddenCount"
-                      :owners="owners"
-                      @pick="pickFace"
-                      @peek="peekFace"
-                    />
-                    <div v-if="instance.ownerName || instance.ownerId" class="flex min-h-8 min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                    <div
+                      v-if="isClickableOwner(instance.ownerId) || instance.ownerName || instance.displayName"
+                      class="flex min-h-6 min-w-0 items-center gap-1.5 text-xs text-muted-foreground"
+                    >
                       <img v-if="instance.ownerIconUrl" :src="instance.ownerIconUrl" alt="" loading="lazy" class="size-4 shrink-0 rounded-full object-cover" />
                       <button
                         v-if="isClickableOwner(instance.ownerId)"
                         type="button"
-                        class="min-w-0 cursor-pointer truncate rounded-sm text-left font-medium text-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                        class="min-h-6 min-w-0 cursor-pointer truncate rounded-sm text-left font-medium text-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
                         :title="instance.ownerName || instance.ownerId"
                         data-testid="instance-owner"
                         @click.stop="openOwner(instance.ownerId)"
                       >
                         {{ instance.ownerName || instance.ownerId }}
                       </button>
-                      <span v-else-if="instance.ownerName" class="min-w-0 truncate" :title="instance.ownerName" data-testid="instance-owner">
+                      <span
+                        v-else-if="instance.ownerName"
+                        class="min-w-0 truncate font-medium text-foreground"
+                        :title="instance.ownerName"
+                        data-testid="instance-owner"
+                      >
                         {{ instance.ownerName }}
                       </span>
-                      <TooltipWrapper v-if="instance.ownerId" side="top" :content="t('view.tools.instance_browser.creator_history')">
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          class="ml-auto shrink-0 rounded-full text-muted-foreground hover:text-foreground"
-                          :aria-label="t('view.tools.instance_browser.creator_history')"
-                          data-testid="creator-history"
-                          @click.stop="openCreatorSightings(instance)"
-                        >
-                          <History />
-                        </Button>
-                      </TooltipWrapper>
+                      <span v-if="instance.displayName && (isClickableOwner(instance.ownerId) || instance.ownerName)" class="shrink-0" aria-hidden="true">
+                        ·
+                      </span>
+                      <span v-if="instance.displayName" class="min-w-0 flex-1 truncate" :title="instance.displayName" data-testid="instance-display-name">{{
+                        instance.displayName
+                      }}</span>
                     </div>
-                    <div class="mt-auto flex gap-1.5 pt-1">
-                      <Button size="sm" variant="outline" class="min-w-0 flex-1" data-testid="launch" @click="launch(instance)">
-                        <LogIn />
+                    <InstanceFaces
+                      class="mt-1"
+                      :faces="facesFor(instance.location).faces"
+                      :hidden-count="facesFor(instance.location).hiddenCount"
+                      :owners="owners"
+                      @pick="pickFace"
+                      @peek="peekFace"
+                    />
+                    <div class="mt-auto flex gap-1.5 pt-2">
+                      <Button size="sm" class="min-w-0 flex-1 gap-1 bg-primary/90 px-2 text-xs hover:bg-primary" data-testid="launch" @click="launch(instance)">
+                        <LogIn class="size-3.5 shrink-0" />
                         <span class="truncate">{{ t("view.tools.instance_browser.launch") }}</span>
                       </Button>
-                      <Button size="sm" variant="outline" class="min-w-0 flex-1" data-testid="invite" @click="inviteMe(instance)">
-                        <Mail />
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        class="min-w-0 flex-1 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
+                        data-testid="invite"
+                        @click="inviteMe(instance)"
+                      >
+                        <Mail class="size-3.5 shrink-0" />
                         <span class="truncate">{{ t("view.tools.instance_browser.invite_me") }}</span>
                       </Button>
                     </div>
@@ -275,6 +188,10 @@
                 <ContextMenuItem data-testid="context-invite" @click="inviteMe(instance)">
                   <Mail class="size-4" />
                   {{ t("view.tools.instance_browser.invite_me") }}
+                </ContextMenuItem>
+                <ContextMenuItem v-if="instance.ownerId" data-testid="creator-history" @click="openCreatorSightings(instance)">
+                  <History class="size-4" />
+                  {{ t("view.tools.instance_browser.creator_history") }}
                 </ContextMenuItem>
                 <ContextMenuSeparator />
                 <WorldActionMenuItems
@@ -302,14 +219,19 @@
             {{ t("common.actions.retry") }}
           </Button>
         </div>
-        <DataTableEmpty v-else :type="hasActiveFilters ? 'nomatch' : 'nodata'" />
+        <div v-else class="flex h-full flex-col items-center justify-center gap-3">
+          <DataTableEmpty :type="hasActiveFilters ? 'nomatch' : 'nodata'" />
+          <Button v-if="hasActiveFilters" size="sm" variant="outline" data-testid="clear-filters" @click="resetFilters">
+            {{ t("view.tools.instance_browser.clear_filters") }}
+          </Button>
+        </div>
       </div>
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { Globe, History, LogIn, Mail, RefreshCw, Users, X } from "lucide-vue-next";
+import { Globe, History, LogIn, Mail, RefreshCw, Users } from "lucide-vue-next";
 import { computed, onActivated, ref, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { toast } from "vue-sonner";
@@ -336,7 +258,6 @@ import SelectItem from "@/components/ui/select/SelectItem.vue";
 import SelectTrigger from "@/components/ui/select/SelectTrigger.vue";
 import SelectValue from "@/components/ui/select/SelectValue.vue";
 import Spinner from "@/components/ui/spinner/Spinner.vue";
-import Toggle from "@/components/ui/toggle/Toggle.vue";
 import TooltipWrapper from "@/components/ui/tooltip/TooltipWrapper.vue";
 import RegionFlag from "@/components/RegionFlag.vue";
 import WorldActionMenuItems from "@/components/WorldActionMenuItems.vue";
@@ -348,17 +269,9 @@ import { showUserDialog } from "@/coordinators/user-coordinator";
 import { showWorldDialog } from "@/coordinators/world-coordinator";
 import { accessTypeLocaleKeyMap } from "@/shared/constants/access-type";
 import { copyToClipboard } from "@/shared/utils/app-actions";
-import {
-  DISCOVER_MAX_OCCUPANTS,
-  DISCOVER_MAX_VIBES,
-  DISCOVER_MODES,
-  DISCOVER_PLATFORMS,
-  DISCOVER_REGIONS,
-  type DiscoveredInstance,
-} from "@/shared/utils/instance-discovery";
+import { DISCOVER_MODES, createDiscoverFilters, type DiscoveredInstance } from "@/shared/utils/instance-discovery";
 import { peopleNamesAt, type InstanceFace } from "@/shared/utils/instance-faces";
 import { parseLocation, translateAccessType } from "@/shared/utils/location-parser";
-import { regionName } from "@/shared/utils/region";
 import { useInstanceStore } from "@/stores/instance";
 import { useInviteStore } from "@/stores/invite";
 import { useLaunchStore } from "@/stores/launch";
@@ -366,6 +279,7 @@ import { logError } from "@/stores/vrcx-messages";
 import { useWorldStore } from "@/stores/world";
 import InstanceFaces from "../../components/InstanceFaces.vue";
 import { useInstanceFaces, useKnownFaces } from "../../composables/use-instance-faces";
+import InstanceBrowserFilters from "./components/InstanceBrowserFilters.vue";
 import InstanceBrowserViewToggle from "./components/InstanceBrowserViewToggle.vue";
 import InstanceSightings from "./components/InstanceSightings.vue";
 import { useInstanceBrowser, type InstanceBrowserView } from "./composables/use-instance-browser";
@@ -481,19 +395,12 @@ function setTrendingOnly(isTrendingOnly: boolean) {
   filters.value.isTrendingOnly = isTrendingOnly;
 }
 
-function isVibeLocked(vibeId: string): boolean {
-  return filters.value.vibeIds.length >= DISCOVER_MAX_VIBES && !filters.value.vibeIds.includes(vibeId);
+function resetPanel() {
+  filters.value = { ...createDiscoverFilters(), mode: filters.value.mode };
 }
 
 function categoryName(categoryId: string): string {
   return instanceCategories.value.find((category) => category.id === categoryId)?.name ?? "";
-}
-
-function vibeNames(vibeIds: string[]): string {
-  return vibeIds
-    .map((vibeId) => instanceVibes.value.find((vibe) => vibe.id === vibeId)?.title ?? "")
-    .filter((title) => title !== "")
-    .join(", ");
 }
 
 function accessLabel(accessType: string): string {

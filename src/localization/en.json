@@ -801,7 +801,9 @@
         "date_from": "From",
         "date_to": "To",
         "filters": "Filters",
-        "filter_creator": "Filter by host"
+        "filter_creator": "Filter by host",
+        "clear_filters": "Clear filters",
+        "empty": "No sightings yet"
       },
       "instance_browser": {
         "title": "Instance Browser",
@@ -824,6 +826,8 @@
         "min_people": "Min people",
         "group_hosted": "Group hosted",
         "trending_only": "Trending worlds",
+        "filters": "Filters",
+        "clear_filters": "Clear filters",
         "search_placeholder": "Search",
         "refresh": "Refresh",
         "full": "Full",
