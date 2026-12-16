@@ -7,19 +7,19 @@
       }
     "
   >
-    <DialogContent class="x-dialog sm:max-w-212.5">
-      <DialogHeader>
+    <DialogContent class="x-dialog grid-cols-1 gap-3 p-4 sm:max-w-212.5 sm:p-6">
+      <DialogHeader class="min-w-0 max-sm:pl-10">
         <DialogTitle>{{ title }}</DialogTitle>
       </DialogHeader>
 
-      <div v-if="cropperImageSrc && autoResize" class="mt-4">
-        <img :src="cropperImageSrc" :class="[previews ? 'h-80' : 'h-100', 'max-h-full w-full object-contain']" />
+      <div v-if="cropperImageSrc && autoResize" class="min-w-0">
+        <img :src="cropperImageSrc" :class="[previews ? 'h-80' : 'h-100', 'max-h-[min(52vh,100vw)] w-full object-contain']" />
         <UploadPreviews v-if="previews" :kind="previews" :src="cropperImageSrc" />
       </div>
-      <div v-else-if="cropperImageSrc" class="mt-4">
+      <div v-else-if="cropperImageSrc" class="min-w-0">
         <Cropper
           ref="cropperRef"
-          :class="[previews ? 'h-80' : 'h-100', 'max-h-full']"
+          :class="[previews ? 'h-80' : 'h-100', 'max-h-[min(52vh,100vw)]']"
           :src="cropperImageSrc"
           :stencil-props="{ aspectRatio, movable: !loading, resizable: !loading }"
           :move-image="!loading"
@@ -29,123 +29,124 @@
           @change="onCropperChange"
         />
 
-        <div class="flex items-center justify-center gap-1 mt-3">
-          <TooltipWrapper :content="t('dialog.image_crop.rotate_left')">
-            <Button
-              size="icon-sm"
-              variant="outline"
-              class="rounded-full h-8 w-8"
-              :disabled="loading"
-              :aria-label="t('dialog.image_crop.rotate_left')"
-              @click="cropperRef?.rotate(-90)"
-            >
-              <RotateCcw class="h-4 w-4" />
-            </Button>
-          </TooltipWrapper>
-          <TooltipWrapper :content="t('dialog.image_crop.rotate_right')">
-            <Button
-              size="icon-sm"
-              variant="outline"
-              class="rounded-full h-8 w-8"
-              :disabled="loading"
-              :aria-label="t('dialog.image_crop.rotate_right')"
-              @click="cropperRef?.rotate(90)"
-            >
-              <RotateCw class="h-4 w-4" />
-            </Button>
-          </TooltipWrapper>
+        <div class="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-2">
+          <div class="flex items-center gap-1">
+            <TooltipWrapper :content="t('dialog.image_crop.rotate_left')">
+              <Button
+                size="icon-sm"
+                variant="outline"
+                class="rounded-full"
+                :disabled="loading"
+                :aria-label="t('dialog.image_crop.rotate_left')"
+                @click="cropperRef?.rotate(-90)"
+              >
+                <RotateCcw class="h-4 w-4" />
+              </Button>
+            </TooltipWrapper>
+            <TooltipWrapper :content="t('dialog.image_crop.rotate_right')">
+              <Button
+                size="icon-sm"
+                variant="outline"
+                class="rounded-full"
+                :disabled="loading"
+                :aria-label="t('dialog.image_crop.rotate_right')"
+                @click="cropperRef?.rotate(90)"
+              >
+                <RotateCw class="h-4 w-4" />
+              </Button>
+            </TooltipWrapper>
+          </div>
+          <div class="flex items-center gap-1">
+            <TooltipWrapper :content="t('dialog.image_crop.flip_h')">
+              <Button
+                size="icon-sm"
+                variant="outline"
+                class="rounded-full"
+                :disabled="loading"
+                :aria-label="t('dialog.image_crop.flip_h')"
+                @click="cropperRef?.flip(true, false)"
+              >
+                <FlipHorizontal class="h-4 w-4" />
+              </Button>
+            </TooltipWrapper>
+            <TooltipWrapper :content="t('dialog.image_crop.flip_v')">
+              <Button
+                size="icon-sm"
+                variant="outline"
+                class="rounded-full"
+                :disabled="loading"
+                :aria-label="t('dialog.image_crop.flip_v')"
+                @click="cropperRef?.flip(false, true)"
+              >
+                <FlipVertical class="h-4 w-4" />
+              </Button>
+            </TooltipWrapper>
+          </div>
+          <div class="flex items-center gap-1">
+            <TooltipWrapper :content="freeMode ? t('dialog.image_crop.mode_fit') : t('dialog.image_crop.mode_free')">
+              <Button
+                data-testid="crop-mode-toggle"
+                size="icon-sm"
+                :variant="freeMode ? 'default' : 'outline'"
+                class="rounded-full"
+                :disabled="loading"
+                :aria-label="freeMode ? t('dialog.image_crop.mode_fit') : t('dialog.image_crop.mode_free')"
+                @click="toggleMode"
+              >
+                <Expand v-if="freeMode" class="h-4 w-4" />
+                <Frame v-else class="h-4 w-4" />
+              </Button>
+            </TooltipWrapper>
 
-          <div class="w-px h-5 bg-border mx-1" />
-
-          <TooltipWrapper :content="t('dialog.image_crop.flip_h')">
-            <Button
-              size="icon-sm"
-              variant="outline"
-              class="rounded-full h-8 w-8"
+            <TooltipWrapper :content="t('dialog.image_crop.reset')">
+              <Button size="icon-sm" variant="outline" class="rounded-full" :disabled="loading" :aria-label="t('dialog.image_crop.reset')" @click="handleReset">
+                <RefreshCw class="h-4 w-4" />
+              </Button>
+            </TooltipWrapper>
+          </div>
+          <div class="flex items-center gap-1">
+            <TooltipWrapper :content="t('dialog.image_crop.zoom_out')">
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                class="rounded-full"
+                :disabled="loading"
+                :aria-label="t('dialog.image_crop.zoom_out')"
+                @click="cropperRef?.zoom(0.8)"
+              >
+                <ZoomOut class="h-3.5 w-3.5" />
+              </Button>
+            </TooltipWrapper>
+            <Slider
+              v-model="zoomSliderValue"
+              :thumb-label="t('status_bar.zoom')"
+              :min="0"
+              :max="100"
+              :step="1"
               :disabled="loading"
-              :aria-label="t('dialog.image_crop.flip_h')"
-              @click="cropperRef?.flip(true, false)"
-            >
-              <FlipHorizontal class="h-4 w-4" />
-            </Button>
-          </TooltipWrapper>
-          <TooltipWrapper :content="t('dialog.image_crop.flip_v')">
-            <Button
-              size="icon-sm"
-              variant="outline"
-              class="rounded-full h-8 w-8"
-              :disabled="loading"
-              :aria-label="t('dialog.image_crop.flip_v')"
-              @click="cropperRef?.flip(false, true)"
-            >
-              <FlipVertical class="h-4 w-4" />
-            </Button>
-          </TooltipWrapper>
-
-          <div class="w-px h-5 bg-border mx-1" />
-
-          <TooltipWrapper :content="t('dialog.image_crop.zoom_out')">
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              class="rounded-full h-7 w-7"
-              :disabled="loading"
-              :aria-label="t('dialog.image_crop.zoom_out')"
-              @click="cropperRef?.zoom(0.8)"
-            >
-              <ZoomOut class="h-3.5 w-3.5" />
-            </Button>
-          </TooltipWrapper>
-          <Slider v-model="zoomSliderValue" :min="0" :max="100" :step="1" :disabled="loading" class="w-28" @value-commit="onZoomCommit" />
-          <TooltipWrapper :content="t('dialog.image_crop.zoom_in')">
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              class="rounded-full h-7 w-7"
-              :disabled="loading"
-              :aria-label="t('dialog.image_crop.zoom_in')"
-              @click="cropperRef?.zoom(1.2)"
-            >
-              <ZoomIn class="h-3.5 w-3.5" />
-            </Button>
-          </TooltipWrapper>
-
-          <div class="w-px h-5 bg-border mx-1" />
-
-          <TooltipWrapper :content="freeMode ? t('dialog.image_crop.mode_fit') : t('dialog.image_crop.mode_free')">
-            <Button
-              data-testid="crop-mode-toggle"
-              size="icon-sm"
-              :variant="freeMode ? 'default' : 'outline'"
-              class="rounded-full h-8 w-8"
-              :disabled="loading"
-              :aria-label="freeMode ? t('dialog.image_crop.mode_fit') : t('dialog.image_crop.mode_free')"
-              @click="toggleMode"
-            >
-              <Expand v-if="freeMode" class="h-4 w-4" />
-              <Frame v-else class="h-4 w-4" />
-            </Button>
-          </TooltipWrapper>
-
-          <TooltipWrapper :content="t('dialog.image_crop.reset')">
-            <Button
-              size="icon-sm"
-              variant="outline"
-              class="rounded-full h-8 w-8"
-              :disabled="loading"
-              :aria-label="t('dialog.image_crop.reset')"
-              @click="handleReset"
-            >
-              <RefreshCw class="h-4 w-4" />
-            </Button>
-          </TooltipWrapper>
+              class="w-28"
+              @value-commit="onZoomCommit"
+            />
+            <TooltipWrapper :content="t('dialog.image_crop.zoom_in')">
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                class="rounded-full"
+                :disabled="loading"
+                :aria-label="t('dialog.image_crop.zoom_in')"
+                @click="cropperRef?.zoom(1.2)"
+              >
+                <ZoomIn class="h-3.5 w-3.5" />
+              </Button>
+            </TooltipWrapper>
+          </div>
         </div>
         <UploadPreviews v-if="previews && previewSrc" :kind="previews" :src="previewSrc" />
       </div>
 
-      <DialogFooter>
+      <DialogFooter class="min-w-0 flex-row flex-wrap items-center justify-end">
         <template v-if="cropperImageSrc">
-          <label class="inline-flex items-center gap-2 mr-auto">
+          <label class="inline-flex min-h-8 items-center gap-2 mr-auto max-sm:w-full">
             <Checkbox v-model="autoResize" :disabled="loading" />
             <span class="text-sm">{{ t("dialog.image_crop.auto_resize") }}</span>
           </label>
