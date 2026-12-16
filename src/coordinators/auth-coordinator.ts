@@ -2,11 +2,10 @@ import type { CurrentUser } from "vrchat";
 
 import { i18n } from "../plugins/i18n";
 
-import Noty from "noty";
+import { toast } from "vue-sonner";
 
 import type { Json } from "../types/vrcx";
 import { closeWebSocket, initWebsocket } from "../services/websocket";
-import { escapeTag } from "../shared/utils/base/string";
 import { queryClient } from "../queries/client";
 import { useAuthStore } from "../stores/auth";
 import { useInstanceStore } from "../stores/instance";
@@ -26,12 +25,7 @@ export async function runLogoutFlow() {
   const t = i18n.global.t;
 
   if (watchState.isLoggedIn) {
-    new Noty({
-      type: "success",
-      text: t("message.auth.logout_greeting", {
-        name: `<strong>${escapeTag(userStore.currentUser.displayName)}</strong>`,
-      }),
-    }).show();
+    toast.success(t("message.auth.logout_greeting", { name: userStore.currentUser.displayName }), { duration: 2000, closeButton: true });
   }
 
   userStore.setUserDialogVisible(false);

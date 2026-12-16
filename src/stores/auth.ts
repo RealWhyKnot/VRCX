@@ -3,13 +3,10 @@ import { defineStore } from "pinia";
 import { toast } from "vue-sonner";
 import { useI18n } from "vue-i18n";
 
-import Noty from "noty";
-
 import { runLoginSuccessFlow, runLogoutFlow } from "../coordinators/auth-coordinator";
 import { AppDebug } from "../services/app-config";
 import { authRequest } from "../api/auth";
 import { database } from "../services/database";
-import { escapeTag } from "../shared/utils/base/string";
 import { initWebsocket } from "../services/websocket";
 import { request } from "../services/request";
 import { runHandleAutoLoginFlow } from "../coordinators/auth-auto-login-coordinator";
@@ -128,12 +125,7 @@ export const useAuthStore = defineStore("Auth", () => {
       if (isLoggedIn) {
         loginNetworkHint.reset();
         updateStoredUser(currentUser).catch(logFailure("Updating stored user failed:"));
-        new Noty({
-          type: "success",
-          text: t("message.auth.login_greeting", {
-            name: `<strong>${escapeTag(currentUser.displayName)}</strong>`,
-          }),
-        }).show();
+        toast.success(t("message.auth.login_greeting", { name: currentUser.displayName }), { duration: 2000, closeButton: true });
       }
     },
     { flush: "sync" }

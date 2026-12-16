@@ -1,26 +1,23 @@
 <template>
   <div
-    class="shrink-0 h-6 flex items-center bg-sidebar border-t border-border text-xs select-none overflow-hidden [font-family:var(--font-mono-cjk)]"
+    class="@container shrink-0 bg-sidebar border-t border-border text-xs select-none [font-family:var(--font-mono-cjk)] [&_button]:cursor-pointer [&_button:hover]:bg-accent [&_button:focus-visible]:outline-2 [&_button:focus-visible]:-outline-offset-2 [&_button:focus-visible]:outline-foreground"
     @contextmenu.prevent
   >
     <ContextMenu>
       <ContextMenuTrigger as-child>
-        <div class="flex items-center w-full h-full px-2">
-          <div
-            class="flex items-center flex-1 h-full min-w-0 overflow-hidden [&>*:first-child]:pl-0.5 [mask-image:linear-gradient(to_right,black_calc(100%_-_20px),transparent_100%)]"
-          >
+        <div class="flex min-h-6 flex-wrap items-center px-2">
+          <div class="flex flex-wrap items-center min-w-0 max-w-full @max-[23rem]:contents @max-[54rem]:[&>*]:px-1">
             <TooltipWrapper
               v-if="!isLinux && visibility.proxy"
               :content="vrcxStore.proxyServer ? `${t('status_bar.proxy')}: ${vrcxStore.proxyServer}` : t('status_bar.proxy')"
               side="top"
             >
-              <div
-                class="flex items-center gap-1 px-2 h-full whitespace-nowrap border-r border-border cursor-pointer hover:bg-accent"
-                @click="handleProxyClick"
-              >
+              <button type="button" class="flex items-center gap-1 px-2 h-6 min-w-0" @click="handleProxyClick">
                 <span class="inline-block size-2 rounded-full shrink-0" :class="vrcxStore.proxyServer ? 'bg-status-online' : 'bg-status-offline-alt'" />
-                <span class="text-foreground text-xs">{{ vrcxStore.proxyServer || t("status_bar.proxy") }}</span>
-              </div>
+                <span class="text-foreground text-xs truncate" :title="vrcxStore.proxyServer || undefined">{{
+                  vrcxStore.proxyServer || t("status_bar.proxy")
+                }}</span>
+              </button>
             </TooltipWrapper>
 
             <TooltipWrapper
@@ -28,7 +25,7 @@
               :content="gameStore.isSteamVRRunning ? t('status_bar.steamvr_running') : t('status_bar.steamvr_stopped')"
               side="top"
             >
-              <div class="flex items-center gap-1 px-2 h-full whitespace-nowrap border-r border-border">
+              <div class="flex items-center gap-1 px-2 h-6 whitespace-nowrap">
                 <span class="inline-block size-2 rounded-full shrink-0" :class="gameStore.isSteamVRRunning ? 'bg-status-online' : 'bg-status-offline-alt'" />
                 <span class="text-foreground text-xs">{{ t("status_bar.steamvr") }}</span>
               </div>
@@ -36,7 +33,7 @@
 
             <HoverCard v-if="!isMacOS && visibility.vrchat" v-model:open="gameHoverOpen" :open-delay="50" :close-delay="50">
               <HoverCardTrigger as-child>
-                <div class="flex items-center gap-1 px-2 h-full whitespace-nowrap border-r border-border">
+                <div class="flex items-center gap-1 px-2 h-6 whitespace-nowrap">
                   <span class="inline-block size-2 rounded-full shrink-0" :class="gameStore.isGameRunning ? 'bg-status-online' : 'bg-status-offline-alt'" />
                   <span class="text-foreground text-xs">{{ t("status_bar.game") }}</span>
                   <span v-if="gameStore.isGameRunning" class="text-xs tabular-nums text-foreground">{{ gameSessionText }}</span>
@@ -83,22 +80,15 @@
             <HoverCard v-if="visibility.servers" v-model:open="serversHoverOpen">
               <HoverCardTrigger as-child>
                 <TooltipWrapper v-if="!vrcStatusStore.hasIssue" :content="t(hasVrcApiTrouble ? 'status_bar.api_trouble' : 'status_bar.servers_ok')" side="top">
-                  <div
-                    class="flex items-center gap-1 px-2 h-full whitespace-nowrap border-r border-border cursor-pointer hover:bg-accent"
-                    @click="vrcStatusStore.openStatusPage()"
-                  >
+                  <button type="button" class="flex items-center gap-1 px-2 h-6 whitespace-nowrap" @click="vrcStatusStore.openStatusPage()">
                     <span class="inline-block size-2 rounded-full shrink-0" :class="hasVrcApiTrouble ? 'bg-status-askme' : 'bg-status-online'" />
                     <span class="text-foreground text-xs">{{ t("status_bar.servers") }}</span>
-                  </div>
+                  </button>
                 </TooltipWrapper>
-                <div
-                  v-else
-                  class="flex items-center gap-1 px-2 h-full whitespace-nowrap border-r border-border cursor-pointer hover:bg-accent"
-                  @click="vrcStatusStore.openStatusPage()"
-                >
+                <button v-else type="button" class="flex items-center gap-1 px-2 h-6 whitespace-nowrap" @click="vrcStatusStore.openStatusPage()">
                   <span class="inline-block size-2 rounded-full shrink-0" :class="vrcStatusStore.isMajor ? 'bg-destructive' : 'bg-status-askme'" />
                   <span class="text-foreground text-xs">{{ t("status_bar.servers") }}</span>
-                </div>
+                </button>
               </HoverCardTrigger>
               <HoverCardContent v-if="vrcStatusStore.hasIssue" class="w-72 px-3 py-2.5" side="top" align="start" :side-offset="4">
                 <div class="flex items-center gap-1.5 mb-1.5">
@@ -113,18 +103,16 @@
             </HoverCard>
 
             <TooltipWrapper v-if="visibility.ws" :content="wsTooltip" side="top">
-              <div class="flex items-center gap-1 px-2 h-full whitespace-nowrap border-r border-border">
+              <div class="flex items-center gap-1 px-2 h-6 whitespace-nowrap">
                 <span class="inline-block size-2 rounded-full shrink-0" :class="wsState.connected ? 'bg-status-online' : 'bg-status-offline-alt'" />
-                <span class="text-foreground text-xs">WebSocket</span>
-                <canvas ref="wsCanvasRef" class="shrink-0 rounded-sm" />
+                <span class="@max-[32rem]:sr-only">WebSocket</span>
+                <span aria-hidden="true" class="@min-[32rem]:hidden">WS</span>
+                <canvas ref="wsCanvasRef" class="shrink-0 rounded-sm @max-[32rem]:max-w-6" />
                 <span class="text-xs tabular-nums text-foreground">{{ t("status_bar.ws_avg_per_minute", { count: msgsPerMinuteAvg }) }}</span>
               </div>
             </TooltipWrapper>
 
-            <div
-              v-if="visibility.nowPlaying && nowPlaying.url"
-              class="flex items-center gap-1 px-2 h-full whitespace-nowrap border-r border-border min-w-0 max-w-sm"
-            >
+            <div v-if="visibility.nowPlaying && nowPlaying.url" class="flex items-center gap-1 px-2 h-6 whitespace-nowrap min-w-0 max-w-full sm:max-w-sm">
               <i v-if="!isYouTubeNowPlaying" class="ri-play-fill text-xs shrink-0" />
               <i v-if="isYouTubeNowPlaying" class="ri-youtube-fill text-(--brand-youtube) shrink-0 text-xs" />
               <TooltipWrapper side="top" content-class="p-2">
@@ -135,7 +123,18 @@
                     <span v-if="!nowPlaying.urlHidden" class="break-all text-muted-foreground">{{ nowPlaying.url }}</span>
                   </div>
                 </template>
-                <span class="text-xs text-foreground truncate cursor-pointer" @click="handleNowPlayingClick">{{ nowPlaying.name || nowPlaying.url }}</span>
+                <span v-if="nowPlaying.urlHidden" class="text-xs text-foreground truncate" :title="nowPlaying.name">{{
+                  nowPlaying.name || t("status_bar.now_playing")
+                }}</span>
+                <button
+                  v-else
+                  type="button"
+                  class="h-6 text-xs text-foreground truncate min-w-6"
+                  :title="nowPlaying.name || nowPlaying.url"
+                  @click="handleNowPlayingClick"
+                >
+                  {{ nowPlaying.name || nowPlaying.url }}
+                </button>
               </TooltipWrapper>
               <template v-if="nowPlaying.playing">
                 <Progress
@@ -148,19 +147,19 @@
             </div>
           </div>
 
-          <div class="flex items-center h-full shrink-0 ml-auto [&>*:last-child]:border-r-0 [&>*:last-child]:pr-0.5">
+          <div class="flex flex-wrap items-center min-w-0 max-w-full ml-auto @max-[23rem]:contents @max-[54rem]:[&>*]:px-1">
             <template v-if="visibility.clocks">
               <Popover v-for="(clock, idx) in visibleClocks" :key="idx" v-model:open="clockPopoverOpen[idx]">
                 <PopoverTrigger as-child>
-                  <div class="flex items-center gap-1 px-2 h-full whitespace-nowrap border-r border-border cursor-pointer hover:bg-accent">
+                  <button type="button" class="flex items-center gap-1 px-2 h-6 whitespace-nowrap" :title="t('status_bar.timezone')">
                     <span class="text-xs tabular-nums text-foreground">{{ formatClock(clock) }}</span>
-                  </div>
+                  </button>
                 </PopoverTrigger>
                 <PopoverContent class="w-72" side="top" align="center">
                   <div class="flex flex-col gap-2 p-1">
                     <label class="text-xs font-medium">{{ t("status_bar.timezone") }}</label>
                     <Select :model-value="String(clock.offset)" @update:model-value="(offset) => updateClockTimezone(idx, offset)">
-                      <SelectTrigger size="sm">
+                      <SelectTrigger size="sm" :aria-label="t('status_bar.timezone')">
                         <SelectValue :placeholder="t('status_bar.timezone')" />
                       </SelectTrigger>
                       <SelectContent class="max-h-60">
@@ -178,27 +177,10 @@
               </Popover>
             </template>
 
-            <TooltipWrapper v-if="visibility.zoom" :content="t('status_bar.zoom_tooltip')" side="top" :disabled="zoomEditing">
-              <div class="flex items-center gap-1 px-2 h-full whitespace-nowrap border-r border-border cursor-pointer hover:bg-accent" @click="toggleZoomEdit">
-                <template v-if="zoomEditing">
-                  <span class="text-xs text-foreground">{{ t("status_bar.zoom") }}</span>
-                  <NumberField v-model="zoomLevel" :step="1" :format-options="{ maximumFractionDigits: 0 }" class="w-20" @click.stop>
-                    <NumberFieldContent>
-                      <NumberFieldDecrement />
-                      <NumberFieldInput ref="zoomInputRef" class="h-5 text-xs px-0.5 text-center tabular-nums" @blur="setZoomLevel" />
-                      <NumberFieldIncrement />
-                    </NumberFieldContent>
-                  </NumberField>
-                </template>
-                <template v-else>
-                  <span class="text-xs text-foreground">{{ t("status_bar.zoom") }}</span>
-                  <span class="text-xs tabular-nums text-foreground">{{ zoomLevel }}%</span>
-                </template>
-              </div>
-            </TooltipWrapper>
+            <StatusBarZoom v-if="visibility.zoom" />
 
             <TooltipWrapper v-if="visibility.uptime" :content="t('status_bar.app_uptime')" side="top">
-              <div class="flex items-center gap-1 px-2 h-full whitespace-nowrap border-r border-border">
+              <div class="flex items-center gap-1 px-2 h-6 whitespace-nowrap">
                 <span class="text-xs text-foreground">{{ t("status_bar.app_uptime_short") }}</span>
                 <span class="text-xs tabular-nums text-foreground">{{ appUptimeText }}</span>
               </div>
@@ -272,11 +254,7 @@ import SelectGroup from "@/components/ui/select/SelectGroup.vue";
 import SelectItem from "@/components/ui/select/SelectItem.vue";
 import SelectTrigger from "@/components/ui/select/SelectTrigger.vue";
 import SelectValue from "@/components/ui/select/SelectValue.vue";
-import NumberField from "@/components/ui/number-field/NumberField.vue";
-import NumberFieldContent from "@/components/ui/number-field/NumberFieldContent.vue";
-import NumberFieldDecrement from "@/components/ui/number-field/NumberFieldDecrement.vue";
-import NumberFieldIncrement from "@/components/ui/number-field/NumberFieldIncrement.vue";
-import NumberFieldInput from "@/components/ui/number-field/NumberFieldInput.vue";
+import StatusBarZoom from "./StatusBarZoom.vue";
 import { useGameLogStore } from "@/stores/gameLog";
 import { useGameStore } from "@/stores/game";
 import { useGeneralSettingsStore } from "@/stores/settings/general";
@@ -500,26 +478,15 @@ onMounted(async () => {
   }
   if (savedClockCount !== null) {
     const n = Number(savedClockCount);
-    if (n >= 0 && n <= 3) clockCount.value = n;
+    if (Number.isInteger(n) && n >= 0 && n <= 3) clockCount.value = n;
   }
 
   drawSparkline();
 });
 
-const zoomLevel = ref(100);
-const zoomEditing = ref(false);
-const zoomInputRef = ref<{ $el: unknown } | null>(null);
-let cleanupWheel: (() => void) | null = null;
-const reportZoomReadFailure = logFailure("Reading the zoom level failed:");
-
 onBeforeUnmount(() => {
   clearTimeout(serversHoverTimer);
-  if (cleanupWheel) {
-    cleanupWheel();
-  }
 });
-
-initGetZoomLevel();
 
 watch(
   () => visibility.ws,
@@ -531,42 +498,6 @@ watch(
     }
   }
 );
-
-function initGetZoomLevel() {
-  const handleWheel = (event: WheelEvent) => {
-    if (event.ctrlKey) {
-      void getZoomLevel().catch(reportZoomReadFailure);
-    }
-  };
-  window.addEventListener("wheel", handleWheel);
-  cleanupWheel = () => {
-    window.removeEventListener("wheel", handleWheel);
-  };
-  void getZoomLevel().catch(reportZoomReadFailure);
-}
-
-async function getZoomLevel() {
-  zoomLevel.value = Math.round(((await window.AppApi.GetZoom()) + 10) * 10);
-}
-
-function setZoomLevel() {
-  zoomEditing.value = false;
-  void window.AppApi.SetZoom(zoomLevel.value / 10 - 10).catch(logFailure("Setting the zoom level failed:"));
-}
-
-async function toggleZoomEdit() {
-  if (zoomEditing.value) {
-    zoomEditing.value = false;
-    return;
-  }
-  await getZoomLevel();
-  zoomEditing.value = true;
-  await nextTick();
-  const inputEl = zoomInputRef.value?.$el;
-  if (inputEl instanceof HTMLElement) {
-    inputEl.focus();
-  }
-}
 
 function handleProxyClick() {
   generalSettingsStore.promptProxySettings();

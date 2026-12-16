@@ -19,10 +19,10 @@
       <InterfaceFontFamilySetting />
 
       <SettingsItem v-if="!isLinux" :label="t('view.settings.appearance.appearance.zoom')">
-        <NumberField v-model="zoomLevel" :step="1" :format-options="{ maximumFractionDigits: 0 }" class="w-32" @update:model-value="setZoomLevel">
+        <NumberField :model-value="zoomLevel" :step="1" :format-options="{ maximumFractionDigits: 0 }" class="w-32" @update:model-value="setZoomLevel">
           <NumberFieldContent>
             <NumberFieldDecrement />
-            <NumberFieldInput />
+            <NumberFieldInput :aria-label="t('view.settings.appearance.appearance.zoom')" />
             <NumberFieldIncrement />
           </NumberFieldContent>
         </NumberField>
@@ -318,7 +318,8 @@ import NumberFieldDecrement from "@/components/ui/number-field/NumberFieldDecrem
 import NumberFieldIncrement from "@/components/ui/number-field/NumberFieldIncrement.vue";
 import NumberFieldInput from "@/components/ui/number-field/NumberFieldInput.vue";
 
-import { computed, onBeforeUnmount, ref } from "vue";
+import { computed } from "vue";
+import { useZoom } from "@/composables/use-zoom";
 import { useAppearanceSettingsStore } from "@/stores/settings/appearance";
 import { useVrStore } from "@/stores/vr";
 import { logError } from "@/stores/notification/errors";
@@ -444,17 +445,8 @@ const trustColorEntries = [
   },
 ];
 
-const zoomLevel = ref(100);
+const { zoomLevel, setZoomLevel } = useZoom();
 const isLinux = computed(() => isLinuxHost());
-let cleanupWheel: (() => void) | null = null;
-
-onBeforeUnmount(() => {
-  if (cleanupWheel) {
-    cleanupWheel();
-  }
-});
-
-void initGetZoomLevel().catch(logError);
 
 function handleSortFavoritesRadio(value: unknown) {
   const isEnabled = value === "true";
@@ -480,27 +472,6 @@ function handleDtHour12Radio(value: unknown) {
 
 function handleWeekStartsOnChange(value: unknown) {
   setWeekStartsOn(Number(value));
-}
-
-async function initGetZoomLevel() {
-  const handleWheel = (event: WheelEvent) => {
-    if (event.ctrlKey) {
-      void getZoomLevel().catch(logError);
-    }
-  };
-  window.addEventListener("wheel", handleWheel);
-  cleanupWheel = () => {
-    window.removeEventListener("wheel", handleWheel);
-  };
-  await getZoomLevel();
-}
-
-async function getZoomLevel() {
-  zoomLevel.value = ((await window.AppApi.GetZoom()) + 10) * 10;
-}
-
-function setZoomLevel() {
-  void window.AppApi.SetZoom(zoomLevel.value / 10 - 10).catch(logError);
 }
 
 function handleAppLanguageChange(value: unknown) {
