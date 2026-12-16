@@ -5,11 +5,11 @@
         <SidebarMenuItem>
           <SidebarMenuButton
             :tooltip="t('dashboard.new_dashboard')"
-            class="border border-dashed border-primary/40 text-primary hover:bg-primary/10"
+            class="outline-1 -outline-offset-1 outline-dashed outline-primary/40 text-primary hover:bg-primary/10"
             @click="handleQuickCreateDashboard"
           >
-            <div class="flex items-center gap-3 pl-1 group-data-[collapsible=icon]:pl-0">
-              <Plus class="size-4" />
+            <div class="flex items-center gap-2">
+              <span class="inline-flex w-6 justify-center group-data-[collapsible=icon]:w-4"><Plus class="size-4" /></span>
               <span v-show="!isCollapsed">{{ t("dashboard.new_dashboard") }}</span>
             </div>
           </SidebarMenuButton>
@@ -27,7 +27,12 @@
                   <SidebarMenuItem v-if="!item.children?.length">
                     <ContextMenu>
                       <ContextMenuTrigger as-child>
-                        <SidebarMenuButton :is-active="activeMenuIndex === item.index" :tooltip="getItemTooltip(item)" @click="handleMenuItemClick(item)">
+                        <SidebarMenuButton
+                          :aria-label="item.titleIsCustom ? item.title : t(item.title || '')"
+                          :is-active="activeMenuIndex === item.index"
+                          :tooltip="getItemTooltip(item)"
+                          @click="handleMenuItemClick(item)"
+                        >
                           <i :class="item.icon" class="inline-flex size-6 items-center justify-center text-lg relative">
                             <span
                               v-if="isNavItemNotified(item)"
@@ -162,6 +167,7 @@ import { useNavLayout } from "./composables/use-nav-layout";
 import { useNavTheme } from "./composables/use-nav-theme";
 import { useToolActions } from "../../composables/use-tool-actions";
 import { useToolNavPinning } from "../../composables/use-tool-nav-pinning";
+import { useSidebar } from "@/components/ui/sidebar/utils";
 import Kbd from "@/components/ui/kbd/Kbd.vue";
 import ContextMenu from "@/components/ui/context-menu/ContextMenu.vue";
 import ContextMenuContent from "@/components/ui/context-menu/ContextMenuContent.vue";
@@ -223,7 +229,14 @@ const { logout } = useAuthStore();
 const modalStore = useModalStore();
 
 const appearanceSettingsStore = useAppearanceSettingsStore();
-const { themeMode, tableDensity, isDarkMode, isNavCollapsed: isCollapsed, showNewDashboardButton } = storeToRefs(appearanceSettingsStore);
+const { themeMode, tableDensity, isDarkMode, isNavCollapsed, showNewDashboardButton } = storeToRefs(appearanceSettingsStore);
+const { isMobile, openMobile, setOpenMobile } = useSidebar();
+const isCollapsed = computed(() => !isMobile.value && isNavCollapsed.value);
+watch(router.currentRoute, () => {
+  if (openMobile.value) {
+    setOpenMobile(false);
+  }
+});
 
 const {
   themes,
@@ -393,6 +406,7 @@ const handleDashboardCreated = async (dashboardId: string, layout: NavLayoutEntr
 };
 
 const handleSubmenuClick = (entry: NavMenuChild) => {
+  setOpenMobile(false);
   triggerNavAction(entry);
 };
 
@@ -406,11 +420,16 @@ const handleCollapsedSubmenuSelect = (event: Event, entry: NavMenuChild) => {
 };
 
 const handleMenuItemClick = (item: NavMenuItem) => {
+  setOpenMobile(false);
   triggerNavAction(item);
 };
 
 const toggleNavCollapse = () => {
-  appearanceSettingsStore.toggleNavCollapsed();
+  if (isMobile.value) {
+    setOpenMobile(false);
+  } else {
+    appearanceSettingsStore.toggleNavCollapsed();
+  }
 };
 
 watch(

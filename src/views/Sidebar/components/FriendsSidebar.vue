@@ -1,7 +1,7 @@
 <template>
   <div class="relative h-full">
     <div ref="scrollViewportRef" class="h-full w-full overflow-auto overflow-x-hidden">
-      <div class="px-1.5 py-2">
+      <div class="py-2">
         <div v-if="virtualRows.length" class="relative w-full box-border h-[var(--virtual-height)]" :style="virtualContainerStyle">
           <template v-for="item in virtualItems" :key="String(item.virtualItem.key)">
             <div
@@ -13,20 +13,18 @@
             >
               <template v-if="item.row.type === 'toggle-header'">
                 <div
-                  class="flex cursor-pointer items-center text-xs [padding:var(--header-padding,1rem_0_0.5rem)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                  class="flex cursor-pointer items-center text-xs [padding:var(--header-padding,1rem_0_0.5rem)] px-2! focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                   role="button"
                   tabindex="0"
                   :aria-expanded="item.row.isExpanded"
                   :style="item.row.headerPadding ? { '--header-padding': item.row.headerPadding } : undefined"
                   @click="item.row.onClick && item.row.onClick()"
-                  @keydown.enter.self="item.row.onClick && item.row.onClick()"
+                  @keydown.enter.self.prevent="item.row.onClick && item.row.onClick()"
                   @keydown.space.self.prevent="item.row.onClick && item.row.onClick()"
                 >
                   <ChevronDown class="transition-transform duration-200 ease-in-out" :class="{ '-rotate-90': !item.row.isExpanded }" />
-                  <span class="ml-1.5">
-                    {{ item.row.label }}
-                    <template v-if="item.row.count !== null && item.row.count !== undefined"> &horbar; {{ item.row.count }} </template>
-                  </span>
+                  <span class="ml-1.5 truncate" :title="item.row.label">{{ item.row.label }}</span>
+                  <span v-if="item.row.count !== null && item.row.count !== undefined" class="ml-1 shrink-0">&horbar; {{ item.row.count }}</span>
                 </div>
               </template>
 
@@ -34,11 +32,11 @@
                 <ContextMenu>
                   <ContextMenuTrigger as-child>
                     <div
-                      class="friend-row box-border flex items-center rounded-lg p-1.5 text-[13px] cursor-pointer transition-colors duration-150 hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                      class="friend-row box-border flex items-center rounded-lg px-2 py-1.5 text-[13px] cursor-pointer transition-colors duration-150 hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                       role="button"
                       tabindex="0"
                       @click="showUserDialog(currentUser.id)"
-                      @keydown.enter.self="showUserDialog(currentUser.id)"
+                      @keydown.enter.self.prevent="showUserDialog(currentUser.id)"
                       @keydown.space.self.prevent="showUserDialog(currentUser.id)"
                     >
                       <div class="relative inline-block flex-none size-9 mr-2.5" :class="userStatusClass(currentUser)">
@@ -53,6 +51,7 @@
                       <div class="flex-1 overflow-hidden h-9 flex flex-col justify-between">
                         <span
                           class="block truncate font-medium leading-[18px] [color:var(--user-colour,inherit)]"
+                          :title="currentUser.displayName"
                           :style="{ '--user-colour': currentUser.$userColour }"
                           >{{ currentUser.displayName }}</span
                         >
@@ -62,6 +61,7 @@
                           :location="lastLocation.location"
                           :traveling="lastLocationDestination"
                           :link="false"
+                          has-full-text-tooltip
                         />
                         <Location
                           v-else-if="isRealInstance(currentUser.$locationTag) || isRealInstance(currentUser.$travelingToLocation)"
@@ -69,9 +69,10 @@
                           :location="currentUser.$locationTag"
                           :traveling="currentUser.$travelingToLocation"
                           :link="false"
+                          has-full-text-tooltip
                         />
 
-                        <span v-else class="extra block truncate text-xs">{{ currentUser.statusDescription }}</span>
+                        <span v-else class="extra block truncate text-xs" :title="currentUser.statusDescription">{{ currentUser.statusDescription }}</span>
                       </div>
                     </div>
                   </ContextMenuTrigger>
@@ -132,7 +133,7 @@
 
               <template v-else-if="item.row.type === 'instance-header'">
                 <div class="mt-2 mb-1 flex items-center">
-                  <Location class="inline text-xs" :location="item.row.location ?? ''" />
+                  <Location has-full-text-tooltip class="inline text-xs" :location="item.row.location ?? ''" />
                   <span class="text-xs ml-1.5">{{ `(${item.row.count})` }}</span>
                 </div>
               </template>

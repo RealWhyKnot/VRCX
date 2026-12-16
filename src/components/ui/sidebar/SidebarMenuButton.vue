@@ -48,11 +48,11 @@ const delegatedProps = reactiveOmit(props, "tooltip");
 
   <Tooltip v-else ignore-non-keyboard-focus>
     <TooltipTrigger as-child>
-      <SidebarMenuButtonChild v-bind="{ ...delegatedProps, ...$attrs }">
+      <SidebarMenuButtonChild :aria-label="typeof tooltip === 'string' ? tooltip : undefined" v-bind="{ ...delegatedProps, ...$attrs }">
         <slot />
       </SidebarMenuButtonChild>
     </TooltipTrigger>
-    <TooltipContent side="right" align="center" :hidden="state !== 'collapsed' || isMobile">
+    <TooltipContent v-if="state === 'collapsed' && !isMobile" side="right" align="center">
       <template v-if="typeof tooltip === 'string'">
         {{ tooltip }}
       </template>

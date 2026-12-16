@@ -1,7 +1,7 @@
 <template>
   <div class="relative h-full">
     <div ref="scrollViewportRef" class="h-full w-full overflow-auto">
-      <div class="px-1.5 py-2.5">
+      <div class="py-2.5">
         <div v-if="virtualRows.length" class="relative w-full box-border h-[var(--virtual-height)]" :style="virtualContainerStyle">
           <template v-for="item in virtualItems" :key="String(item.virtualItem.key)">
             <div
@@ -16,37 +16,45 @@
                   class="cursor-pointer pb-1.5 text-xs [padding-top:var(--header-padding-top,1rem)]"
                   :style="item.row.headerPaddingTop ? { '--header-padding-top': item.row.headerPaddingTop } : undefined"
                 >
-                  <div class="flex items-center" @click="toggleGroupSidebarCollapse(item.row.groupId)">
+                  <button
+                    type="button"
+                    class="flex min-h-6 w-full items-center px-2 cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"
+                    :aria-expanded="!item.row.isCollapsed"
+                    @click="toggleGroupSidebarCollapse(item.row.groupId)"
+                  >
                     <ChevronDown class="transition-transform duration-200 ease-in-out" :class="{ '-rotate-90': item.row.isCollapsed }" />
-                    <span class="ml-1.5"> {{ item.row.label }} &ndash; {{ item.row.count }} </span>
-                  </div>
+                    <span class="ml-1.5 truncate" :title="item.row.label">{{ item.row.label }}</span>
+                    <span class="ml-1 shrink-0">&ndash; {{ item.row.count }}</span>
+                  </button>
                 </div>
               </template>
 
-              <template v-else-if="item.row.type === 'group-item'">
+              <template v-else-if="item.row.type === 'group-item' && item.row.isVisible">
                 <ContextMenu>
                   <ContextMenuTrigger as-child>
                     <div
-                      class="box-border flex items-center p-1.5 text-[13px] cursor-pointer hover:bg-muted/50 hover:rounded-lg"
+                      class="box-border flex items-center px-2 py-1.5 text-[13px] cursor-pointer hover:bg-muted/50 rounded-lg focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-foreground"
+                      role="button"
+                      tabindex="0"
+                      @keydown.enter.self.prevent="showGroupDialog(item.row.ownerId)"
+                      @keydown.space.self.prevent="showGroupDialog(item.row.ownerId)"
                       @click="showGroupDialog(item.row.ownerId)"
                     >
-                      <template v-if="item.row.isVisible">
-                        <div class="relative inline-block flex-none size-9 mr-2.5">
-                          <Avatar class="size-9">
-                            <AvatarImage :src="getSmallGroupIconUrl(item.row.iconUrl)" class="object-cover" />
-                            <AvatarFallback>
-                              <Users class="size-4 text-muted-foreground" />
-                            </AvatarFallback>
-                          </Avatar>
-                        </div>
-                        <div class="flex-1 overflow-hidden">
-                          <span class="block truncate font-medium leading-[18px]">
-                            <span v-text="item.row.name"></span>
-                            <span class="ml-1.5 font-normal"> ({{ item.row.userCount }}/{{ item.row.capacity }}) </span>
-                          </span>
-                          <Location class="text-xs" :location="item.row.location" :link="false" />
-                        </div>
-                      </template>
+                      <div class="relative inline-block flex-none size-9 mr-2.5">
+                        <Avatar class="size-9">
+                          <AvatarImage :src="getSmallGroupIconUrl(item.row.iconUrl)" class="object-cover" />
+                          <AvatarFallback>
+                            <Users class="size-4 text-muted-foreground" />
+                          </AvatarFallback>
+                        </Avatar>
+                      </div>
+                      <div class="flex-1 overflow-hidden">
+                        <span class="flex font-medium leading-[18px]">
+                          <span class="truncate" :title="item.row.name" v-text="item.row.name"></span>
+                          <span class="ml-1.5 shrink-0 font-normal"> ({{ item.row.userCount }}/{{ item.row.capacity }}) </span>
+                        </span>
+                        <Location has-full-text-tooltip class="text-xs" :location="item.row.location" :link="false" />
+                      </div>
                     </div>
                   </ContextMenuTrigger>
                   <ContextMenuContent>

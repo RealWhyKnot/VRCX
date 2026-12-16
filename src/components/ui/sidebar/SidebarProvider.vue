@@ -1,11 +1,19 @@
 <script setup lang="ts">
 import type { ClassValue } from "clsx";
 import { defaultDocument, useEventListener, useMediaQuery, useVModel } from "@vueuse/core";
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { TooltipProvider } from "reka-ui";
 import { cn } from "@/lib/utils";
 
-import { SIDEBAR_COOKIE_MAX_AGE, SIDEBAR_COOKIE_NAME, SIDEBAR_KEYBOARD_SHORTCUT, SIDEBAR_WIDTH, SIDEBAR_WIDTH_ICON, provideSidebarContext } from "./utils";
+import {
+  SIDEBAR_COOKIE_MAX_AGE,
+  SIDEBAR_COOKIE_NAME,
+  SIDEBAR_KEYBOARD_SHORTCUT,
+  SIDEBAR_MOBILE_QUERY,
+  SIDEBAR_WIDTH,
+  SIDEBAR_WIDTH_ICON,
+  provideSidebarContext,
+} from "./utils";
 
 const props = withDefaults(
   defineProps<{
@@ -26,7 +34,7 @@ const props = withDefaults(
 
 const emits = defineEmits<{ "update:open": [value: boolean] }>();
 
-const isMobile = useMediaQuery("(max-width: 768px)");
+const isMobile = useMediaQuery(SIDEBAR_MOBILE_QUERY);
 const openMobile = ref(false);
 
 const open =
@@ -42,13 +50,17 @@ const open =
 
 function setOpen(isOpen: boolean) {
   open.value = isOpen;
-
-  document.cookie = `${SIDEBAR_COOKIE_NAME}=${open.value}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`;
 }
+
+watch(open, (isOpen) => {
+  document.cookie = `${SIDEBAR_COOKIE_NAME}=${isOpen}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`;
+});
 
 function setOpenMobile(isOpen: boolean) {
   openMobile.value = isOpen;
 }
+
+watch(isMobile, () => setOpenMobile(false));
 
 function toggleSidebar() {
   if (isMobile.value) {
@@ -59,7 +71,7 @@ function toggleSidebar() {
 }
 
 useEventListener("keydown", (event) => {
-  if (event.key === SIDEBAR_KEYBOARD_SHORTCUT && (event.metaKey || event.ctrlKey)) {
+  if (!event.defaultPrevented && !event.repeat && event.key === SIDEBAR_KEYBOARD_SHORTCUT && (event.metaKey || event.ctrlKey)) {
     event.preventDefault();
     toggleSidebar();
   }

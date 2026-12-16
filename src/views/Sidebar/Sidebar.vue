@@ -1,19 +1,21 @@
 <template>
   <div class="x-aside-container">
-    <div class="flex items-baseline">
-      <div class="search-container p-2 pl-0 flex-1">
+    <div class="flex items-center gap-2 pt-2">
+      <div class="search-container min-w-0 flex-1">
         <button
           type="button"
-          class="border-input dark:bg-input/30 flex h-9 w-full items-center gap-2 rounded-md border bg-transparent px-3 shadow-xs transition-[color,box-shadow] hover:border-ring cursor-pointer overflow-hidden"
+          class="border-input dark:bg-input/30 flex h-8 w-full items-center justify-center gap-2 rounded-md border bg-transparent px-2 shadow-xs transition-[color,box-shadow] hover:border-ring focus-visible:outline-2 focus-visible:outline-foreground cursor-pointer"
+          :aria-label="t('side_panel.search_placeholder')"
+          :title="t('side_panel.search_placeholder')"
           @click="openQuickSearch"
         >
           <Search class="size-4 shrink-0 opacity-50" />
-          <span class="search-text flex-1 min-w-0 text-left text-sm text-muted-foreground truncate">{{ t("side_panel.search_placeholder") }}</span>
+          <span class="search-text flex-1 min-w-0 text-left text-sm text-muted-foreground truncate">{{ t("nav_tooltip.search") }}</span>
           <Kbd class="search-kbd shrink-0">{{ isMac ? "⌘" : "Ctrl" }}</Kbd>
           <Kbd class="search-kbd shrink-0">K</Kbd>
         </button>
       </div>
-      <div class="flex items-center mx-1 gap-1">
+      <div class="flex items-center gap-1">
         <TooltipWrapper side="bottom" :content="t('side_panel.refresh_tooltip')">
           <Button
             class="rounded-full"
@@ -241,14 +243,7 @@
         </Popover>
       </div>
     </div>
-    <TabsUnderline
-      default-value="friends"
-      :items="sidebarTabs"
-      :unmount-on-hide="false"
-      variant="equal"
-      fill
-      class="zero-margin-tabs h-[calc(100%-70px)] mt-[6px]"
-    >
+    <TabsUnderline default-value="friends" :items="sidebarTabs" :unmount-on-hide="false" variant="equal" compact fill class="zero-margin-tabs flex-1 min-h-0">
       <template #label-friends>
         <span>{{ t("side_panel.friends") }}</span>
         <span class="sidebar-tab-count"> ({{ onlineFriendCount }}/{{ friends.size }}) </span>
@@ -430,30 +425,29 @@ const sidebarTabs = computed(() => [
   display: flex;
   flex: none;
   flex-direction: column;
-  padding: 8px 6px 6px;
+  padding: 8px;
   order: 99;
   height: 100%;
   box-sizing: border-box;
-  padding-left: 8px;
 }
 
 .sidebar-tab-count {
   font-size: 0.75rem;
-  margin-left: 8px;
+  margin-left: 4px;
 }
 
 .search-container {
   container-type: inline-size;
 }
 
-@container (max-width: 150px) {
-  .search-text {
+@container (max-width: 172px) {
+  .search-kbd {
     display: none;
   }
 }
 
-@container (max-width: 80px) {
-  .search-kbd {
+@container (max-width: 100px) {
+  .search-text {
     display: none;
   }
 }

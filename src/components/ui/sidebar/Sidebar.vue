@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import type { ClassValue } from "clsx";
+import { watch } from "vue";
+import { useI18n } from "vue-i18n";
 import Sheet from "@/components/ui/sheet/Sheet.vue";
 import SheetContent from "@/components/ui/sheet/SheetContent.vue";
 import { cn } from "@/lib/utils";
 
-import SheetDescription from "@/components/ui/sheet/SheetDescription.vue";
 import SheetHeader from "@/components/ui/sheet/SheetHeader.vue";
 import SheetTitle from "@/components/ui/sheet/SheetTitle.vue";
 
@@ -31,6 +32,18 @@ const props = withDefaults(
 );
 
 const { isMobile, state, openMobile, setOpenMobile } = useSidebar();
+const { t } = useI18n();
+let previousFocus: HTMLElement | null = null;
+watch(openMobile, (isOpen) => {
+  if (isOpen && document.activeElement instanceof HTMLElement) {
+    previousFocus = document.activeElement;
+  }
+});
+
+function restoreFocus() {
+  previousFocus?.focus({ preventScroll: true });
+  previousFocus = null;
+}
 </script>
 
 <template>
@@ -49,14 +62,15 @@ const { isMobile, state, openMobile, setOpenMobile } = useSidebar();
       data-slot="sidebar"
       data-mobile="true"
       :side="side"
-      class="bg-sidebar text-sidebar-foreground w-(--sidebar-width) p-0 [&>button]:hidden"
+      class="bg-sidebar text-sidebar-foreground w-(--sidebar-width) max-w-[90vw] p-0 [&>button]:hidden"
+      :aria-describedby="undefined"
       :style="{
         '--sidebar-width': SIDEBAR_WIDTH_MOBILE,
       }"
+      @close-auto-focus.prevent="restoreFocus"
     >
       <SheetHeader class="sr-only">
-        <SheetTitle>Sidebar</SheetTitle>
-        <SheetDescription>Displays the mobile sidebar.</SheetDescription>
+        <SheetTitle>{{ t("view.settings.interface.navigation.header") }}</SheetTitle>
       </SheetHeader>
       <div class="flex h-full w-full flex-col">
         <slot />

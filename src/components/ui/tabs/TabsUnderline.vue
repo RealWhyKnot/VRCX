@@ -25,6 +25,8 @@ const props = withDefaults(
     unmountOnHide?: boolean;
     fill?: boolean;
     sticky?: boolean;
+    compact?: boolean;
+    gridClass?: string;
     activeColor?: string;
     background?: boolean;
   }>(),
@@ -36,6 +38,8 @@ const props = withDefaults(
     unmountOnHide: false,
     fill: false,
     sticky: false,
+    compact: false,
+    gridClass: "",
     activeColor: "",
     background: false,
   }
@@ -96,6 +100,10 @@ function onValueChange(value: string | number) {
 
 function updateOverflow() {
   if (!header.value || !viewport.value || !content.value) return;
+  if (props.gridClass) {
+    hasOverflow.value = false;
+    return;
+  }
 
   const removedPadding =
     background.value && hasOverflow.value
@@ -185,9 +193,13 @@ const indicatorStyle = computed(() => {
 
 const triggerClass = computed(() => {
   return [
-    "relative inline-flex min-w-max shrink-0 cursor-pointer h-10 items-center justify-center px-3 text-sm font-medium whitespace-nowrap",
+    "relative inline-flex shrink-0 cursor-pointer items-center justify-center text-sm font-medium",
+    props.gridClass
+      ? "min-w-0 px-1 py-1 wrap-anywhere after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 data-[state=active]:after:bg-current"
+      : "min-w-max whitespace-nowrap",
+    props.gridClass ? "min-h-8" : props.compact ? "h-8 px-2" : "h-10 px-3",
     "text-muted-foreground transition-colors hover:text-foreground",
-    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+    "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground",
     "disabled:pointer-events-none disabled:opacity-50",
     "data-[state=active]:text-primary",
     variant.value === "equal" ? "flex-1" : "",
@@ -222,18 +234,24 @@ const headerClass = computed(() => {
       </Button>
       <div
         ref="viewport"
-        class="tabs-underline-viewport min-w-0 flex-1 overflow-x-auto"
+        class="tabs-underline-viewport min-w-0 flex-1 overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"
         :data-scroll-left="(hasOverflow && canScrollLeft) || undefined"
         :data-scroll-right="(hasOverflow && canScrollRight) || undefined"
         @scroll.passive="updateOverflow"
         @focusin="onTabFocus"
       >
-        <div ref="content" class="w-max min-w-full">
+        <div ref="content" :class="gridClass ? 'w-full' : 'w-max min-w-full'">
           <TabsList
-            :class="['relative flex w-full items-center gap-1', variant === 'pill' ? 'p-1' : '', background && !hasOverflow ? 'pl-2' : '']"
+            :class="[
+              'relative w-full focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-foreground',
+              gridClass ? ['grid gap-x-3', gridClass] : 'flex items-center gap-1',
+              variant === 'pill' ? 'p-1' : '',
+              background && !hasOverflow ? 'pl-2' : '',
+            ]"
             :aria-label="ariaLabel || undefined"
           >
             <TabsIndicator
+              v-if="!gridClass"
               class="pointer-events-none absolute left-0 bottom-0 h-0.5 w-(--reka-tabs-indicator-size) translate-x-(--reka-tabs-indicator-position) transition-[width,translate] duration-200 ease-out"
             >
               <div class="h-full w-full rounded-full bg-primary" :style="indicatorStyle" />
@@ -299,8 +317,7 @@ const headerClass = computed(() => {
   --tabs-fade-right: 1.5rem;
 }
 
-.tabs-underline-viewport[data-scroll-left],
-.tabs-underline-viewport[data-scroll-right] {
+.tabs-underline-viewport:is([data-scroll-left], [data-scroll-right]):not(:has([role="tab"]:focus-visible)) {
   mask-image: linear-gradient(
     to right,
     transparent,

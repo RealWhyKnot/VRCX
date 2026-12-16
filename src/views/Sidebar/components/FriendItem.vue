@@ -1,10 +1,10 @@
 <template>
   <div
-    class="relative isolate box-border flex items-center overflow-hidden rounded-lg p-1.5 text-[13px] cursor-pointer transition-colors duration-150 hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+    class="relative isolate box-border flex items-center overflow-hidden rounded-lg px-2 py-1.5 text-[13px] cursor-pointer transition-colors duration-150 hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
     :role="friend.ref ? 'button' : undefined"
     :tabindex="friend.ref ? 0 : undefined"
     @click="showUserDialog(friend.id)"
-    @keydown.enter.self="showUserDialog(friend.id)"
+    @keydown.enter.self.prevent="showUserDialog(friend.id)"
     @keydown.space.self.prevent="showUserDialog(friend.id)"
   >
     <template v-if="friend.ref">
@@ -20,6 +20,7 @@
       <div class="flex-1 overflow-hidden h-9 flex flex-col justify-between">
         <span
           v-if="!hideNicknames && friend.$nickName"
+          :title="`${friend.ref.displayName} (${friend.$nickName})`"
           class="block truncate font-medium leading-[18px] [color:var(--user-colour,inherit)]"
           :style="{ '--user-colour': friend.ref.$userColour }"
         >
@@ -27,13 +28,17 @@
             ><Clock class="mr-1 inline size-3.5 align-[-2px] text-muted-foreground" /></TooltipWrapper
           >{{ friend.ref.displayName }} ({{ friend.$nickName }})
         </span>
-        <span v-else class="block truncate font-medium leading-[18px] [color:var(--user-colour,inherit)]" :style="{ '--user-colour': friend.ref.$userColour }"
+        <span
+          v-else
+          :title="friend.ref.displayName"
+          class="block truncate font-medium leading-[18px] [color:var(--user-colour,inherit)]"
+          :style="{ '--user-colour': friend.ref.$userColour }"
           ><TooltipWrapper v-if="hasRecentInviteAction" :content="t('side_panel.recently_invited')" side="top"
             ><Clock class="mr-1 inline size-3.5 align-[-2px] text-muted-foreground" /></TooltipWrapper
           >{{ friend.ref.displayName }}{{ isGroupByInstance && isFavorite ? " ⭐" : "" }}</span
         >
 
-        <span v-if="isFriendActiveOrOffline" class="block truncate text-xs">{{ friend.ref.statusDescription }}</span>
+        <span v-if="isFriendActiveOrOffline" :title="friend.ref.statusDescription" class="block truncate text-xs">{{ friend.ref.statusDescription }}</span>
         <template v-else>
           <div v-if="friend.pendingOffline" class="extra block truncate text-xs">
             {{ t("side_panel.pending_offline") }}
@@ -44,7 +49,7 @@
               <Timer class="text-xs" :class="isFriendTraveling ? 'inline-block [overflow:unset]' : undefined" :epoch="epoch" />
             </div>
           </template>
-          <Location v-else class="extra block truncate text-xs!" :location="locationProp" :traveling="travelingProp" :link="false" />
+          <Location v-else class="extra block truncate text-xs!" :location="locationProp" :traveling="travelingProp" :link="false" has-full-text-tooltip />
         </template>
       </div>
     </template>

@@ -10,7 +10,6 @@ export function useMainLayoutResizable() {
   const asideDefaultSize = 25;
   const mainDefaultSize = 75;
   const asideMinSize = 12;
-  const asideMaxPx = 700;
 
   const isAsideCollapsed = (layout: number[]) => {
     const lastSize = layout[layout.length - 1];
@@ -31,7 +30,6 @@ export function useMainLayoutResizable() {
   return {
     asideDefaultSize,
     asideMinSize,
-    asideMaxPx,
     mainDefaultSize,
     handleLayout,
     isAsideCollapsed,
