@@ -1,31 +1,24 @@
 <template>
   <div @dragover.prevent @drop.prevent="handleDropPrint">
     <input id="PrintUploadButton" type="file" accept="image/*" class="hidden" @change="onFileChangePrint" />
-    <div class="flex items-center">
-      <ButtonGroup>
-        <Button variant="outline" size="sm" @click="refreshPrintTable">
-          <RefreshCw />
-          {{ t("dialog.gallery_icons.refresh") }}
-        </Button>
-        <Button variant="outline" size="sm" :disabled="!isLocalUserVrcPlusSupporter || isUploading" @click="displayPrintUpload">
-          <Upload />
-          {{ t("dialog.gallery_icons.upload") }}
-        </Button>
-      </ButtonGroup>
-      <InputGroupTextareaField
-        v-model="printUploadNote"
-        :rows="1"
-        :maxlength="32"
-        class="ml-2 w-[300px]"
-        :placeholder="t('dialog.gallery_icons.note')"
-        input-class="resize-none min-h-0"
-      />
-      <label class="inline-flex items-center gap-2 ml-2 mr-2">
-        <Checkbox v-model="printCropBorder" :aria-label="t('dialog.gallery_icons.crop_print_border')" />
-        <span>{{ t("dialog.gallery_icons.crop_print_border") }}</span>
-      </label>
-    </div>
-    <ItemGroup class="grid gap-3 mt-3 grid-cols-[repeat(auto-fill,minmax(200px,1fr))]">
+    <GalleryUploadGrid
+      :card-min="200"
+      :is-uploading="isUploading"
+      :is-refreshing="galleryStore.galleryDialogPrintsLoading"
+      @refresh="galleryStore.refreshPrintTable"
+      @upload="displayPrintUpload"
+    >
+      <template #controls>
+        <InputGroupTextareaField
+          v-model="printUploadNote"
+          :rows="1"
+          :maxlength="32"
+          class="min-w-0"
+          :placeholder="t('dialog.gallery_icons.note')"
+          input-class="h-8 resize-none min-h-0 py-1"
+        />
+        <GalleryOption v-model="printCropBorder" class="justify-self-start" :label="t('dialog.gallery_icons.crop_print_border')" />
+      </template>
       <Item v-for="(image, index) in printTable" :key="image.id" variant="outline" size="sm" class="p-0 x-hover-card hover:bg-accent hover:shadow-sm" as-child>
         <div class="overflow-hidden">
           <GalleryCardMedia
@@ -39,11 +32,11 @@
               <img :src="image.files.image" alt="" loading="lazy" class="aspect-[16/9] w-full rounded-t-md object-cover" />
             </template>
             <ItemContent class="min-w-0 px-2.5 pt-1.5 pb-0">
-              <ItemTitle v-if="image.note" class="truncate text-sm">
+              <ItemTitle v-if="image.note" class="truncate text-sm" :title="image.note">
                 {{ image.note }}
               </ItemTitle>
               <ItemDescription class="text-xs truncate">
-                <Location v-if="image.worldId" :location="image.worldId" :hint="image.worldName" />
+                <Location v-if="image.worldId" has-full-text-tooltip :location="image.worldId" :hint="image.worldName" />
                 <span v-else>&nbsp;</span>
               </ItemDescription>
               <ItemDescription class="text-xs truncate font-mono">
@@ -69,28 +62,25 @@
           </GalleryCardMedia>
         </div>
       </Item>
-    </ItemGroup>
+    </GalleryUploadGrid>
   </div>
 </template>
 
 <script setup lang="ts">
-import { RefreshCw, Star, Upload } from "lucide-vue-next";
-import { storeToRefs } from "pinia";
+import { Star } from "lucide-vue-next";
 import { useI18n } from "vue-i18n";
 import Location from "@/components/Location.vue";
 import Button from "@/components/ui/button/Button.vue";
-import ButtonGroup from "@/components/ui/button-group/ButtonGroup.vue";
-import Checkbox from "@/components/ui/checkbox/Checkbox.vue";
+import GalleryOption from "./GalleryOption.vue";
+import GalleryUploadGrid from "./GalleryUploadGrid.vue";
 import InputGroupTextareaField from "@/components/ui/input-group/InputGroupTextareaField.vue";
 import Item from "@/components/ui/item/Item.vue";
 import ItemContent from "@/components/ui/item/ItemContent.vue";
 import ItemDescription from "@/components/ui/item/ItemDescription.vue";
-import ItemGroup from "@/components/ui/item/ItemGroup.vue";
 import ItemTitle from "@/components/ui/item/ItemTitle.vue";
 import { formatDateFilter } from "../../../coordinators/date-coordinator";
 import { getPrintFileName } from "../../../shared/utils/gallery";
 import { useGalleryStore } from "../../../stores/gallery";
-import { useUserStore } from "../../../stores/user";
 import { useGalleryPrints } from "../composables/use-gallery-prints";
 import type { GalleryUpload } from "../composables/use-gallery-upload";
 import GalleryCardMedia from "./GalleryCardMedia.vue";
@@ -100,8 +90,7 @@ const props = defineProps<{
 }>();
 
 const { t } = useI18n();
-const { isLocalUserVrcPlusSupporter } = storeToRefs(useUserStore());
-const { refreshPrintTable } = useGalleryStore();
+const galleryStore = useGalleryStore();
 const { isUploading } = props.uploads;
 
 const {

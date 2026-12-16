@@ -3,7 +3,8 @@ import { toast } from "vue-sonner";
 import { vrcPlusImageRequest } from "../../../api/vrc-plus-image";
 import { database } from "../../../services/database";
 import { useGalleryStore } from "../../../stores/gallery";
-import { logError, readFileToBase64Str, removeItemById, triggerFileInput } from "./gallery-file-actions";
+import { addGalleryUpload } from "../../../stores/gallery-items";
+import { logError, removeItemById, triggerFileInput } from "./gallery-file-actions";
 import type { GalleryUpload } from "./use-gallery-upload";
 
 function readFileDate(file: File): Date {
@@ -22,10 +23,7 @@ export function useGalleryPrints(uploads: GalleryUpload) {
       timestamp,
     };
     const isCropWhiteBorder = printCropBorder.value;
-    const args = await vrcPlusImageRequest.uploadPrint(base64Body, isCropWhiteBorder, params);
-    if (printTable.value.length > 0) {
-      printTable.value.unshift(args.json);
-    }
+    await addGalleryUpload(printTable.value, vrcPlusImageRequest.uploadPrint(base64Body, isCropWhiteBorder, params));
   }
 
   function onFileChangePrint(e: Event) {
@@ -51,7 +49,7 @@ export function useGalleryPrints(uploads: GalleryUpload) {
       });
       return;
     }
-    void vrcPlusImageRequest
+    return vrcPlusImageRequest
       .deletePrint(printId)
       .then((args) => {
         removeItemById(printTable.value, args.printId);
@@ -69,13 +67,8 @@ export function useGalleryPrints(uploads: GalleryUpload) {
     }
   }
 
-  async function handleDropPrint(event: DragEvent) {
-    event.preventDefault();
-    for (const file of event.dataTransfer?.files ?? []) {
-      const b64str = await readFileToBase64Str(file);
-      const fileDate = readFileDate(file);
-      await uploadPrint(b64str, fileDate);
-    }
+  function handleDropPrint(event: DragEvent) {
+    return uploads.uploadDroppedFiles(event, (body, file) => uploadPrint(body, readFileDate(file)));
   }
 
   return {

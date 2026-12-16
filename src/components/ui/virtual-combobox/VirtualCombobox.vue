@@ -1,9 +1,9 @@
 <template>
   <Popover v-model:open="isOpen">
     <PopoverTrigger as-child>
-      <Button variant="outline" role="combobox" class="w-full justify-between" :disabled="disabled">
+      <Button variant="outline" role="combobox" :size="size" class="w-full justify-between" :disabled="disabled" :aria-label="ariaLabel">
         <slot name="trigger" :text="selectionSummaryText" :clear="clearSelection">
-          <span class="truncate">
+          <span class="truncate" :title="selectionSummaryText || placeholder">
             {{ selectionSummaryText || placeholder }}
           </span>
         </slot>
@@ -121,6 +121,8 @@ const props = withDefaults(
     modelValue?: VirtualComboboxValue;
     groups?: VirtualComboboxGroup[];
 
+    size?: "sm" | "default";
+    ariaLabel?: string | undefined;
     multiple?: boolean;
     disabled?: boolean;
     clearable?: boolean;
@@ -140,6 +142,8 @@ const props = withDefaults(
   {
     modelValue: null,
     groups: () => [],
+    size: "default",
+    ariaLabel: undefined,
     multiple: false,
     disabled: false,
     clearable: true,

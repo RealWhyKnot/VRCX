@@ -1,6 +1,7 @@
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { toast } from "vue-sonner";
+import { useUserStore } from "@/stores/user";
 import { handleImageUploadInput } from "../../../coordinators/image-upload-coordinator";
 import { readFileAsBase64, withUploadTimeout } from "../../../shared/utils/image-upload";
 import type { UploadPreviewKind } from "../../../shared/utils/upload-previews";
@@ -15,7 +16,6 @@ type ImageUploadFlowOptions = {
   inputSelector: string;
   aspectRatio: number;
   previews?: UploadPreviewKind;
-  beforeCrop?: (file: File) => void;
   upload: (payload: ImageUploadPayload) => Promise<void>;
   errorMessage?: string;
 };
@@ -25,6 +25,7 @@ type CropUploadHandler = (blob: Blob) => Promise<void>;
 export function useGalleryUpload() {
   const { t } = useI18n();
 
+  const user = useUserStore();
   const pendingUploads = ref(0);
   const isUploading = computed(() => pendingUploads.value > 0);
 
@@ -52,37 +53,71 @@ export function useGalleryUpload() {
     cropDialogOpen.value = true;
   }
 
+  function closeCropDialog() {
+    cropDialogOpen.value = false;
+    cropDialogFile.value = null;
+    cropDialogUploadHandler.value = null;
+    cropDialogPreviews.value = null;
+  }
+
   async function onCropConfirm(blob: File | Blob | null) {
     const handler = cropDialogUploadHandler.value;
     if (!handler) {
       return;
     }
     cropDialogUploadHandler.value = null;
-    cropDialogFile.value = null;
-    if (blob === null) {
-      cropDialogOpen.value = false;
-      return;
-    }
     try {
-      await handler(blob);
+      if (blob) await handler(blob);
     } finally {
-      cropDialogOpen.value = false;
+      closeCropDialog();
     }
   }
 
-  function openImageUploadFlow(
-    e: Event,
-    { inputSelector, aspectRatio, previews, beforeCrop, upload, errorMessage = "Failed to upload" }: ImageUploadFlowOptions
-  ) {
+  async function uploadDroppedFiles(event: DragEvent, upload: (body: string, file: File) => Promise<void>) {
+    const files = Array.from(event.dataTransfer?.files ?? []);
+    if (!files.length || isUploading.value || cropDialogOpen.value) {
+      return;
+    }
+    if (!user.isLocalUserVrcPlusSupporter) {
+      toast.error(t("message.vrcplus.required"));
+      return;
+    }
+    const owner = user.currentUser.id;
+    startUpload();
+    try {
+      for (const file of files) {
+        if (owner !== user.currentUser.id) return;
+        if (!file.type.startsWith("image/") || file.size === 0) {
+          toast.error(t("message.file.not_image"));
+          continue;
+        }
+        if (file.size >= 20_000_000) {
+          toast.error(t("message.file.too_large"));
+          continue;
+        }
+        const body = await withUploadTimeout(readFileAsBase64(file));
+        if (owner !== user.currentUser.id) return;
+        await withUploadTimeout(upload(body, file));
+      }
+    } catch (error) {
+      console.error("Gallery upload failed:", error);
+      toast.error(t("message.upload.error"));
+    } finally {
+      finishUpload();
+    }
+  }
+
+  function openImageUploadFlow(e: Event, { inputSelector, aspectRatio, previews, upload, errorMessage = "Failed to upload" }: ImageUploadFlowOptions) {
     const { file, clearInput } = handleImageUploadInput(e, {
       inputSelector,
       tooLargeMessage: () => t("message.file.too_large"),
       invalidTypeMessage: () => t("message.file.not_image"),
     });
-    if (!file) {
+    if (!file || isUploading.value || cropDialogOpen.value) {
+      clearInput();
       return;
     }
-    beforeCrop?.(file);
+    const owner = user.currentUser.id;
     clearInput();
     openCropDialog(file, t("dialog.change_content_image.upload"), aspectRatio, previews ?? null, async (blob) => {
       startUpload();
@@ -90,6 +125,7 @@ export function useGalleryUpload() {
         await withUploadTimeout(
           (async () => {
             const base64Body = await readFileAsBase64(blob);
+            if (owner !== user.currentUser.id) throw new Error("Gallery account changed");
             await upload({
               file,
               blob,
@@ -109,12 +145,14 @@ export function useGalleryUpload() {
 
   return {
     isUploading,
+    uploadDroppedFiles,
     cropDialogOpen,
     cropDialogTitle,
     cropDialogAspectRatio,
     cropDialogFile,
     cropDialogPreviews,
     onCropConfirm,
+    closeCropDialog,
     openImageUploadFlow,
   };
 }

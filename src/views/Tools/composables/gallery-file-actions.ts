@@ -1,7 +1,6 @@
 import { miscRequest } from "../../../api/misc";
 import { useGalleryStore } from "../../../stores/gallery";
 import type { GalleryFile } from "../../../stores/gallery-types";
-import { readFileAsBase64 } from "../../../shared/utils/image-upload";
 
 export function logError(error: unknown) {
   console.error(error);
@@ -31,17 +30,10 @@ export function removeItemById(array: { id: string }[], itemId: string) {
 }
 
 export function deleteFileAndRemove(fileId: string, array: GalleryFile[]) {
-  void miscRequest
+  return miscRequest
     .deleteFile(fileId)
     .then((args) => {
       removeItemById(array, args.fileId);
     })
     .catch(logError);
-}
-
-export async function readFileToBase64Str(file: File) {
-  if (!file.type.startsWith("image/")) {
-    throw new Error(`unrecognized image format: ${file.type}`);
-  }
-  return readFileAsBase64(file);
 }

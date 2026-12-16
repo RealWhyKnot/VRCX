@@ -6,9 +6,9 @@ import { vrcPlusImageRequest } from "../../../api/vrc-plus-image";
 import { emojiAnimationStyleList, emojiAnimationStyleUrl } from "../../../shared/constants/emoji";
 import { getEmojiFileName } from "../../../shared/utils/gallery";
 import { useGalleryStore } from "../../../stores/gallery";
+import { addGalleryUpload } from "../../../stores/gallery-items";
 import type { GalleryFile } from "../../../stores/gallery-types";
-import { parseLeadingInt } from "../../../stores/vrcx-messages";
-import { deleteFileAndRemove, readFileToBase64Str, triggerFileInput } from "./gallery-file-actions";
+import { deleteFileAndRemove, triggerFileInput } from "./gallery-file-actions";
 import type { GalleryUpload } from "./use-gallery-upload";
 
 type EmojiFileNameInfo = {
@@ -70,7 +70,7 @@ export function useGalleryEmoji(uploads: GalleryUpload) {
   const emojiAnimFrameCount = ref(4);
   const emojiAnimType = ref(false);
   const emojiAnimationStyle = ref("Stop");
-  const emojiAnimLoopPingPong = ref<boolean | string>(false);
+  const emojiAnimLoopPingPong = ref(false);
 
   const emojiStyleFileNames = new Map(Object.entries(emojiAnimationStyleList));
 
@@ -109,21 +109,28 @@ export function useGalleryEmoji(uploads: GalleryUpload) {
 
   function parseEmojiFileName(fileName: string) {
     const baseName = fileName.replace(/\.[^/.]+$/, "");
-    const array = baseName.split("_");
-    for (const value of array) {
-      if (value.endsWith("animationStyle")) {
-        emojiAnimType.value = false;
-        emojiAnimationStyle.value = value.replace("animationStyle", "").toLowerCase();
+    for (const part of baseName.split("_")) {
+      const style = /^([a-z]+)animationStyle$/i.exec(part)?.[1]?.toLowerCase();
+      if (style) {
+        const label = Object.keys(emojiAnimationStyleList).find((name) => name.toLowerCase() === style);
+        if (label) {
+          emojiAnimType.value = false;
+          emojiAnimLoopPingPong.value = false;
+          emojiAnimationStyle.value = label;
+        }
       }
-      if (value.endsWith("frames")) {
+      const frames = Number(/^(\d+)frames$/i.exec(part)?.[1]);
+      if (frames >= 2 && frames <= 64) {
         emojiAnimType.value = true;
-        emojiAnimFrameCount.value = parseLeadingInt(value.replace("frames", ""));
+        emojiAnimFrameCount.value = frames;
       }
-      if (value.endsWith("fps")) {
-        emojiAnimFps.value = parseLeadingInt(value.replace("fps", ""));
+      const fps = Number(/^(\d+)fps$/i.exec(part)?.[1]);
+      if (fps >= 1 && fps <= 64) {
+        emojiAnimFps.value = fps;
       }
-      if (value.endsWith("loopStyle")) {
-        emojiAnimLoopPingPong.value = value.replace("loopStyle", "").toLowerCase();
+      const loop = /^(linear|pingpong)loopStyle$/i.exec(part)?.[1];
+      if (loop) {
+        emojiAnimLoopPingPong.value = loop.toLowerCase() === "pingpong";
       }
     }
   }
@@ -141,24 +148,19 @@ export function useGalleryEmoji(uploads: GalleryUpload) {
     if (emojiAnimType.value) {
       params.frames = emojiAnimFrameCount.value;
       params.framesOverTime = emojiAnimFps.value;
+      if (emojiAnimLoopPingPong.value) {
+        params.loopStyle = "pingpong";
+      }
     }
-    if (emojiAnimLoopPingPong.value) {
-      params.loopStyle = "pingpong";
-    }
-    const args = await vrcPlusImageRequest.uploadEmoji(base64Body, params);
-    if (emojiTable.value.length > 0) {
-      emojiTable.value.unshift(args.json);
-    }
+    await addGalleryUpload(emojiTable.value, vrcPlusImageRequest.uploadEmoji(base64Body, params));
   }
 
   function onFileChangeEmoji(e: Event) {
     uploads.openImageUploadFlow(e, {
       inputSelector: "#EmojiUploadButton",
       aspectRatio: 1 / 1,
-      beforeCrop: (file) => {
+      upload: async ({ base64Body, file }) => {
         parseEmojiFileName(file.name);
-      },
-      upload: async ({ base64Body }) => {
         await uploadEmoji(base64Body);
       },
     });
@@ -169,15 +171,11 @@ export function useGalleryEmoji(uploads: GalleryUpload) {
   }
 
   function deleteEmoji(fileId: string) {
-    deleteFileAndRemove(fileId, emojiTable.value);
+    return deleteFileAndRemove(fileId, emojiTable.value);
   }
 
-  async function handleDropEmoji(event: DragEvent) {
-    event.preventDefault();
-    for (const file of event.dataTransfer?.files ?? []) {
-      const b64str = await readFileToBase64Str(file);
-      await uploadEmoji(b64str);
-    }
+  function handleDropEmoji(event: DragEvent) {
+    return uploads.uploadDroppedFiles(event, uploadEmoji);
   }
 
   return {

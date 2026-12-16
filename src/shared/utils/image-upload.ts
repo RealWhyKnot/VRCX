@@ -1,7 +1,17 @@
 const UPLOAD_TIMEOUT_MS = 30_000;
 
-export function withUploadTimeout<T>(promise: Promise<T>) {
-  return Promise.race([promise, new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Upload timed out")), UPLOAD_TIMEOUT_MS))]);
+export async function withUploadTimeout<T>(promise: Promise<T>): Promise<T> {
+  let timeout: number | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timeout = window.setTimeout(() => reject(new Error("Upload timed out")), UPLOAD_TIMEOUT_MS);
+      }),
+    ]);
+  } finally {
+    window.clearTimeout(timeout);
+  }
 }
 
 export function readFileAsBase64(blob: Blob) {

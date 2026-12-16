@@ -9,7 +9,7 @@
         <span>{{ t("dialog.gallery_select.gallery") }}</span>
         <span class="ml-1.5 text-muted-foreground text-xs">{{ imageTable.length }}/{{ imageLimit }}</span>
         <br />
-        <input id="GalleryUploadButton" type="file" accept="image/*" class="hidden" @change="onFileChangeGallery" />
+        <input ref="fileInput" type="file" accept="image/*" class="hidden" @change="onFileChangeGallery" />
         <ButtonGroup>
           <Button variant="outline" size="sm" @click="selectImageGallerySelect('', '')">
             <X />
@@ -19,7 +19,7 @@
             <RefreshCw />
             {{ t("dialog.gallery_select.refresh") }}
           </Button>
-          <Button variant="outline" size="sm" :disabled="!isLocalUserVrcPlusSupporter" @click="displayGalleryUpload">
+          <Button variant="outline" size="sm" :disabled="!isLocalUserVrcPlusSupporter || isUploading" @click="displayGalleryUpload">
             <Upload />
             {{ t("dialog.gallery_select.upload") }}
           </Button>
@@ -58,15 +58,17 @@ import { useGalleryStore } from "../../../stores/gallery";
 import { useUserStore } from "../../../stores/user";
 import { vrcPlusIconRequest } from "../../../api/vrc-plus-icon";
 import { vrcPlusImageRequest } from "../../../api/vrc-plus-image";
-import { computed, watch } from "vue";
+import { computed, ref, watch } from "vue";
+import { addGalleryUpload } from "../../../stores/gallery-items";
+import { readFileAsBase64, withUploadTimeout } from "../../../shared/utils/image-upload";
 import type { GalleryFile } from "../../../stores/gallery-types";
 import type { GallerySelectDialogState, GallerySelectionPayload } from "./group-dialog-types";
 
 const { t } = useI18n();
 
 const { galleryTable, VRCPlusIconsTable } = storeToRefs(useGalleryStore());
-const { refreshGalleryTable, refreshVRCPlusIconsTable, handleGalleryImageAdd } = useGalleryStore();
-const { isLocalUserVrcPlusSupporter } = storeToRefs(useUserStore());
+const { refreshGalleryTable, refreshVRCPlusIconsTable } = useGalleryStore();
+const { isLocalUserVrcPlusSupporter, currentUser } = storeToRefs(useUserStore());
 const { cachedPermissions } = storeToRefs(useAuthStore());
 
 const props = defineProps<{
@@ -123,66 +125,43 @@ function selectImageGallerySelect(imageUrl: string, fileId: string, fileVersion?
   D.visible = false;
 }
 
+const fileInput = ref<HTMLInputElement | null>(null);
+const isUploading = ref(false);
+
 function displayGalleryUpload() {
-  document.getElementById("GalleryUploadButton")?.click();
+  fileInput.value?.click();
 }
 
-function onFileChangeGallery(e: Event) {
-  const clearFile = function () {
-    const fileInput = document.querySelector("#GalleryUploadButton");
-    if (fileInput instanceof HTMLInputElement) {
-      fileInput.value = "";
-    }
-  };
+async function onFileChangeGallery(e: Event) {
   const input = e.target;
-  if (!(input instanceof HTMLInputElement) || !input.files) {
-    return;
-  }
-  const file = input.files[0];
-  if (!file) {
-    return;
-  }
-  if (file.size >= 100000000) {
+  if (!(input instanceof HTMLInputElement)) return;
+  const file = input.files?.[0];
+  input.value = "";
+  if (!file || isUploading.value || !isLocalUserVrcPlusSupporter.value) return;
+  if (file.size >= 100_000_000) {
     toast.error(t("message.file.too_large"));
-    clearFile();
     return;
   }
-  if (!/image.*/.test(file.type)) {
+  if (!file.type.startsWith("image/") || !file.size) {
     toast.error(t("message.file.not_image"));
-    clearFile();
     return;
   }
-  const r = new FileReader();
-  r.onload = function () {
-    if (typeof r.result !== "string") {
-      return;
-    }
-    const base64Body = r.result.slice(r.result.indexOf(",") + 1);
-    if (props.gallerySelectDialog.isIconGallerySelectDialog) {
-      vrcPlusIconRequest
-        .uploadVRCPlusIcon(base64Body)
-        .then((args) => {
-          handleGalleryImageAdd(args);
-          toast.success(t("message.gallery.uploaded"));
-          if (Object.keys(VRCPlusIconsTable.value).length !== 0) {
-            VRCPlusIconsTable.value.unshift(args.json);
-          }
-        })
-        .catch((err: unknown) => console.error(err));
-      return;
-    }
-    vrcPlusImageRequest
-      .uploadGalleryImage(base64Body)
-      .then((args) => {
-        handleGalleryImageAdd(args);
-        toast.success(t("message.gallery.uploaded"));
-        if (Object.keys(galleryTable.value).length !== 0) {
-          galleryTable.value.unshift(args.json);
-        }
-      })
-      .catch((err: unknown) => console.error(err));
-  };
-  r.readAsDataURL(file);
-  clearFile();
+
+  const isIcon = props.gallerySelectDialog.isIconGallerySelectDialog;
+  const owner = currentUser.value.id;
+  const items = imageTable.value;
+  isUploading.value = true;
+  try {
+    const body = await withUploadTimeout(readFileAsBase64(file));
+    if (owner !== currentUser.value.id) return;
+    const upload = isIcon ? vrcPlusIconRequest.uploadVRCPlusIcon(body) : vrcPlusImageRequest.uploadGalleryImage(body);
+    await withUploadTimeout(addGalleryUpload(items, upload));
+    toast.success(t("message.gallery.uploaded"));
+  } catch (error) {
+    console.error("Gallery upload failed:", error);
+    toast.error(t("message.upload.error"));
+  } finally {
+    isUploading.value = false;
+  }
 }
 </script>

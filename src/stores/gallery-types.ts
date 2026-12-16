@@ -1,4 +1,4 @@
-import type { File, GetFiles, InventoryItem, Print } from "vrchat";
+import type { File, InventoryItem, Print } from "vrchat";
 import type * as workerTimers from "worker-timers";
 import type { Json } from "../types/vrcx";
 
@@ -14,11 +14,6 @@ export type GalleryEmojiMetadata = {
 
 export type GalleryInventoryItem = Json<InventoryItem> & {
   metadata: Json<InventoryItem["metadata"]> & GalleryEmojiMetadata;
-};
-
-export type GalleryFileListArgs = {
-  json: Json<File[]>;
-  params: GetFiles["query"];
 };
 
 export type GalleryFileRequestArgs = {

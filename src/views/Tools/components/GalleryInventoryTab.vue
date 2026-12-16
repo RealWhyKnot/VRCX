@@ -2,8 +2,9 @@
   <div>
     <div class="flex items-center gap-2 flex-wrap">
       <ButtonGroup>
-        <Button variant="outline" size="sm" @click="getInventory">
-          <RefreshCw />
+        <Button variant="outline" size="sm" :disabled="galleryDialogInventoryLoading" :aria-busy="galleryDialogInventoryLoading" @click="getInventory()">
+          <Spinner v-if="galleryDialogInventoryLoading" aria-hidden="true" />
+          <RefreshCw v-else />
           {{ t("dialog.gallery_icons.refresh") }}
         </Button>
         <Button variant="outline" size="sm" @click="redeemReward">
@@ -12,7 +13,7 @@
         </Button>
       </ButtonGroup>
       <Select v-model="inventoryTypeFilter">
-        <SelectTrigger size="sm" class="w-44">
+        <SelectTrigger size="sm" class="w-44" :aria-label="t('dialog.gallery_icons.all_types')">
           <SelectValue :placeholder="t('dialog.gallery_icons.all_types')" />
         </SelectTrigger>
         <SelectContent>
@@ -25,7 +26,11 @@
         </SelectContent>
       </Select>
     </div>
-    <ItemGroup class="grid gap-3 mt-3 grid-cols-[repeat(auto-fill,minmax(180px,1fr))]">
+    <div v-if="!filteredInventoryTable.length" class="flex min-h-28 items-center justify-center text-sm text-muted-foreground">
+      <Spinner v-if="galleryDialogInventoryLoading" />
+      <span v-else>{{ t("common.no_data") }}</span>
+    </div>
+    <ItemGroup v-else class="grid gap-3 mt-3 grid-cols-[repeat(auto-fill,minmax(min(180px,100%),1fr))]">
       <Item
         v-for="(item, index) in filteredInventoryTable"
         :key="item.id"
@@ -40,10 +45,10 @@
               <img :src="item.imageUrl" alt="" loading="lazy" class="aspect-square w-full rounded-t-md object-cover" />
             </template>
             <ItemContent class="min-w-0 px-2.5 pt-1.5 pb-0">
-              <ItemTitle class="truncate text-sm">
+              <ItemTitle class="truncate text-sm" :title="item.name">
                 {{ item.name }}
               </ItemTitle>
-              <ItemDescription v-if="item.description" class="text-xs truncate">
+              <ItemDescription v-if="item.description" class="text-xs truncate" :title="item.description">
                 {{ item.description }}
               </ItemDescription>
               <ItemDescription class="text-[11px] truncate font-mono">
@@ -52,7 +57,7 @@
               <ItemDescription class="text-xs">{{ item.itemTypeLabel || item.itemType }}</ItemDescription>
             </ItemContent>
             <template v-if="item.itemType === 'bundle'" #actions>
-              <Button size="sm" @click="consumeInventoryBundle(item.id)">
+              <Button size="sm" :disabled="galleryDialogInventoryLoading || pendingBundles.has(item.id)" @click="consumeInventoryBundle(item.id)">
                 {{ t("dialog.gallery_icons.consume_bundle") }}
               </Button>
             </template>
@@ -79,11 +84,21 @@ import SelectGroup from "@/components/ui/select/SelectGroup.vue";
 import SelectItem from "@/components/ui/select/SelectItem.vue";
 import SelectTrigger from "@/components/ui/select/SelectTrigger.vue";
 import SelectValue from "@/components/ui/select/SelectValue.vue";
+import Spinner from "@/components/ui/spinner/Spinner.vue";
 import { formatDateFilter } from "../../../coordinators/date-coordinator";
 import { useGalleryInventory } from "../composables/use-gallery-inventory";
 import GalleryCardMedia from "./GalleryCardMedia.vue";
 
 const { t } = useI18n();
 
-const { getInventory, inventoryTypeFilter, inventoryTypeOptions, filteredInventoryTable, consumeInventoryBundle, redeemReward } = useGalleryInventory();
+const {
+  getInventory,
+  galleryDialogInventoryLoading,
+  pendingBundles,
+  inventoryTypeFilter,
+  inventoryTypeOptions,
+  filteredInventoryTable,
+  consumeInventoryBundle,
+  redeemReward,
+} = useGalleryInventory();
 </script>

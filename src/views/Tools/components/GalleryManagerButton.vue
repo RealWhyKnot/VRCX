@@ -1,7 +1,18 @@
 <template>
-  <Button v-if="isInstalled" variant="outline" size="sm" class="ml-auto" :disabled="isOpening" @click="openManager">
+  <Button
+    v-if="isInstalled"
+    variant="outline"
+    size="sm"
+    class="ml-auto max-w-full"
+    :aria-label="`${t('common.actions.open')} VRCInventoryManager`"
+    :disabled="isOpening"
+    @click="openManager"
+  >
     <ExternalLink />
-    {{ t("common.actions.open") }} VRCInventoryManager
+    <span class="truncate"
+      ><span class="@max-[23rem]:hidden">{{ t("common.actions.open") + " " }}</span
+      >VRCInventoryManager</span
+    >
   </Button>
 </template>
 

@@ -1,66 +1,38 @@
 <template>
   <div class="gallery-page x-container @container">
-    <div class="flex flex-wrap items-center gap-2 ml-2">
-      <Button variant="ghost" size="sm" class="mr-3" @click="goBack">
+    <div class="flex flex-wrap items-center gap-2">
+      <Button variant="ghost" size="sm" @click="goBack">
         <ArrowLeft />
         {{ t("nav_tooltip.tools") }}
       </Button>
-      <span class="header flex-1 min-w-0 @max-[44rem]:not-last:order-last @max-[44rem]:not-last:basis-full">{{ t("dialog.gallery_icons.header") }}</span>
+      <h1 class="header min-w-0 truncate @max-[21.5rem]:not-last:sr-only" :title="t('dialog.gallery_icons.header')">
+        {{ t("dialog.avatar.info.gallery") }}
+      </h1>
       <GalleryManagerButton v-if="activeTab === 'emojis' || activeTab === 'stickers'" :key="activeTab" />
     </div>
-    <TabsUnderline v-model="activeTab" :items="galleryTabs" :unmount-on-hide="false">
-      <template #label-gallery>
-        <span>
-          {{ t("dialog.gallery_icons.gallery") }}
-          <span class="text-xs ml-[5px]"> {{ galleryTable.length }}/{{ cachedPermissions.maxUserGallery }} </span>
-        </span>
-      </template>
-      <template #label-icons>
-        <span>
-          {{ t("dialog.gallery_icons.icons") }}
-          <span class="text-xs ml-[5px]"> {{ VRCPlusIconsTable.length }}/{{ cachedPermissions.maxUserIcons }} </span>
-        </span>
-      </template>
-      <template #label-emojis>
-        <span>
-          {{ t("dialog.gallery_icons.emojis") }}
-          <span class="text-xs ml-[5px]"> {{ emojiTable.length }}/{{ cachedPermissions.maxUserEmoji }} </span>
-        </span>
-      </template>
-      <template #label-stickers>
-        <span>
-          {{ t("dialog.gallery_icons.stickers") }}
-          <span class="text-xs ml-[5px]"> {{ stickerTable.length }}/{{ cachedPermissions.maxUserStickers }} </span>
-        </span>
-      </template>
-      <template #label-prints>
-        <span>
-          {{ t("dialog.gallery_icons.prints") }}
-          <span class="text-xs ml-[5px]"> {{ printTable.length }}/{{ cachedPermissions.maxUserPrints }} </span>
-        </span>
-      </template>
-      <template #label-inventory>
-        <span>
-          {{ t("dialog.gallery_icons.inventory") }}
-          <span class="text-xs ml-[5px]">
-            {{ inventoryTable.length }}
-          </span>
+    <TabsUnderline
+      v-model="activeTab"
+      grid-class="grid-cols-2 @min-[21rem]:grid-cols-3 @min-[42rem]:grid-cols-6"
+      :aria-label="t('dialog.gallery_icons.header')"
+      :items="galleryTabs"
+      :unmount-on-hide="false"
+    >
+      <template v-for="tab in galleryTabs" :key="tab.value" #[`label-${tab.value}`]>
+        <span class="flex w-full max-w-28 flex-wrap items-baseline justify-between gap-x-1">
+          <span>{{ tab.label }}</span>
+          <span class="whitespace-nowrap text-xs tabular-nums">{{ tab.count }}</span>
         </span>
       </template>
       <template #gallery>
-        <div @dragover.prevent @drop.prevent="handleDropGallery">
+        <div @dragover.prevent @drop.prevent="uploadDroppedFiles($event, uploadGalleryImage)">
           <input id="GalleryUploadButton" type="file" accept="image/*" class="hidden" @change="onFileChangeGallery" />
-          <ButtonGroup>
-            <Button variant="outline" size="sm" @click="refreshGalleryTable">
-              <RefreshCw />
-              {{ t("dialog.gallery_icons.refresh") }}
-            </Button>
-            <Button variant="outline" size="sm" :disabled="!isLocalUserVrcPlusSupporter || isUploading" @click="displayGalleryUpload">
-              <Upload />
-              {{ t("dialog.gallery_icons.upload") }}
-            </Button>
-          </ButtonGroup>
-          <ItemGroup class="grid gap-3 mt-3 grid-cols-[repeat(auto-fill,minmax(180px,1fr))]">
+          <GalleryUploadGrid
+            :card-min="180"
+            :is-uploading="isUploading"
+            :is-refreshing="galleryStore.galleryDialogGalleryLoading"
+            @refresh="galleryStore.refreshGalleryTable"
+            @upload="displayGalleryUpload"
+          >
             <Item
               v-for="(image, index) in galleryTable"
               :key="image.id"
@@ -77,28 +49,31 @@
                 </GalleryCardMedia>
               </div>
             </Item>
-          </ItemGroup>
+          </GalleryUploadGrid>
         </div>
       </template>
 
       <template #icons>
-        <div @dragover.prevent @drop.prevent="handleDropIcon">
+        <div @dragover.prevent @drop.prevent="uploadDroppedFiles($event, uploadVRCPlusIcon)">
           <input id="VRCPlusIconUploadButton" type="file" accept="image/*" class="hidden" @change="onFileChangeVRCPlusIcon" />
-          <ButtonGroup>
-            <Button variant="outline" size="sm" @click="refreshVRCPlusIconsTable">
-              <RefreshCw />
-              {{ t("dialog.gallery_icons.refresh") }}
-            </Button>
-            <Button variant="outline" size="sm" :disabled="!isLocalUserVrcPlusSupporter || isUploading" @click="displayVRCPlusIconUpload">
-              <Upload />
-              {{ t("dialog.gallery_icons.upload") }}
-            </Button>
-            <Button variant="outline" size="sm" :disabled="currentUser.userIcon === currentUser.currentAvatarImageUrl" @click="setUserIcon('')">
-              <X />
-              {{ t("dialog.gallery_icons.clear") }}
-            </Button>
-          </ButtonGroup>
-          <ItemGroup class="grid gap-3 mt-3 grid-cols-[repeat(auto-fill,minmax(160px,1fr))]">
+          <GalleryUploadGrid
+            :is-uploading="isUploading"
+            :is-refreshing="galleryStore.galleryDialogIconsLoading"
+            @refresh="galleryStore.refreshVRCPlusIconsTable"
+            @upload="displayVRCPlusIconUpload"
+          >
+            <template #controls>
+              <Button
+                class="justify-self-start"
+                variant="outline"
+                size="sm"
+                :disabled="currentUser.userIcon === currentUser.currentAvatarImageUrl"
+                @click="setUserIcon('')"
+              >
+                <X />
+                {{ t("dialog.gallery_icons.clear") }}
+              </Button>
+            </template>
             <Item
               v-for="(image, index) in VRCPlusIconsTable"
               :key="image.id"
@@ -128,7 +103,7 @@
                 </GalleryCardMedia>
               </div>
             </Item>
-          </ItemGroup>
+          </GalleryUploadGrid>
         </div>
       </template>
 
@@ -137,19 +112,14 @@
       </template>
 
       <template #stickers>
-        <div @dragover.prevent @drop.prevent="handleDropSticker">
+        <div @dragover.prevent @drop.prevent="uploadDroppedFiles($event, uploadSticker)">
           <input id="StickerUploadButton" type="file" accept="image/*" class="hidden" @change="onFileChangeSticker" />
-          <ButtonGroup>
-            <Button variant="outline" size="sm" @click="refreshStickerTable">
-              <RefreshCw />
-              {{ t("dialog.gallery_icons.refresh") }}
-            </Button>
-            <Button variant="outline" size="sm" :disabled="!isLocalUserVrcPlusSupporter || isUploading" @click="displayStickerUpload">
-              <Upload />
-              {{ t("dialog.gallery_icons.upload") }}
-            </Button>
-          </ButtonGroup>
-          <ItemGroup class="grid gap-3 mt-3 grid-cols-[repeat(auto-fill,minmax(160px,1fr))]">
+          <GalleryUploadGrid
+            :is-uploading="isUploading"
+            :is-refreshing="galleryStore.galleryDialogStickersLoading"
+            @refresh="galleryStore.refreshStickerTable"
+            @upload="displayStickerUpload"
+          >
             <Item
               v-for="(image, index) in stickerTable"
               :key="image.id"
@@ -166,7 +136,7 @@
                 </GalleryCardMedia>
               </div>
             </Item>
-          </ItemGroup>
+          </GalleryUploadGrid>
         </div>
       </template>
 
@@ -185,14 +155,14 @@
       :aspect-ratio="cropDialogAspectRatio"
       :file="cropDialogFile"
       :previews="cropDialogPreviews"
-      @update:open="cropDialogOpen = $event"
+      @update:open="!$event && closeCropDialog()"
       @confirm="onCropConfirm"
     />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ArrowLeft, Check, RefreshCw, Upload, X } from "lucide-vue-next";
+import { ArrowLeft, Check, X } from "lucide-vue-next";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { toast } from "vue-sonner";
@@ -200,9 +170,7 @@ import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import type { ImageMask } from "vrchat";
 import Button from "@/components/ui/button/Button.vue";
-import ButtonGroup from "@/components/ui/button-group/ButtonGroup.vue";
 import Item from "@/components/ui/item/Item.vue";
-import ItemGroup from "@/components/ui/item/ItemGroup.vue";
 import TabsUnderline from "@/components/ui/tabs/TabsUnderline.vue";
 import { extractFileId } from "../../shared/utils/file-utils";
 import { userRequest } from "../../api/user";
@@ -210,6 +178,7 @@ import { vrcPlusIconRequest } from "../../api/vrc-plus-icon";
 import { vrcPlusImageRequest } from "../../api/vrc-plus-image";
 import { useAuthStore } from "../../stores/auth";
 import { useGalleryStore } from "../../stores/gallery";
+import { addGalleryUpload } from "../../stores/gallery-items";
 import { useUserStore } from "../../stores/user";
 import { AppDebug } from "../../services/app-config";
 import ImageCropDialog from "../../components/dialogs/ImageCropDialog.vue";
@@ -218,7 +187,8 @@ import GalleryEmojisTab from "./components/GalleryEmojisTab.vue";
 import GalleryInventoryTab from "./components/GalleryInventoryTab.vue";
 import GalleryManagerButton from "./components/GalleryManagerButton.vue";
 import GalleryPrintsTab from "./components/GalleryPrintsTab.vue";
-import { deleteFileAndRemove, latestFileUrl, logError, readFileToBase64Str, triggerFileInput } from "./composables/gallery-file-actions";
+import GalleryUploadGrid from "./components/GalleryUploadGrid.vue";
+import { deleteFileAndRemove, latestFileUrl, logError, triggerFileInput } from "./composables/gallery-file-actions";
 import { useGalleryUpload } from "./composables/use-gallery-upload";
 
 defineOptions({ name: "GalleryView" });
@@ -244,25 +214,36 @@ watch(
 );
 
 const uploads = useGalleryUpload();
-const { isUploading, cropDialogOpen, cropDialogTitle, cropDialogAspectRatio, cropDialogFile, cropDialogPreviews, onCropConfirm, openImageUploadFlow } = uploads;
+const {
+  isUploading,
+  uploadDroppedFiles,
+  cropDialogOpen,
+  cropDialogTitle,
+  cropDialogAspectRatio,
+  cropDialogFile,
+  cropDialogPreviews,
+  onCropConfirm,
+  closeCropDialog,
+  openImageUploadFlow,
+} = uploads;
 
-const { galleryTable, galleryDialogVisible, VRCPlusIconsTable, stickerTable, printTable, emojiTable, inventoryTable } = storeToRefs(useGalleryStore());
-const { loadGalleryData, refreshGalleryTable, refreshVRCPlusIconsTable, refreshStickerTable, handleStickerAdd, handleGalleryImageAdd } = useGalleryStore();
+const galleryStore = useGalleryStore();
+const { galleryTable, galleryDialogVisible, VRCPlusIconsTable, stickerTable, printTable, emojiTable, inventoryTable } = storeToRefs(galleryStore);
 
 const { currentUser, isLocalUserVrcPlusSupporter } = storeToRefs(useUserStore());
 const { cachedPermissions } = storeToRefs(useAuthStore());
 const galleryTabs = computed(() => [
-  { value: "gallery", label: t("dialog.gallery_icons.gallery") },
-  { value: "icons", label: t("dialog.gallery_icons.icons") },
-  { value: "emojis", label: t("dialog.gallery_icons.emojis") },
-  { value: "stickers", label: t("dialog.gallery_icons.stickers") },
-  { value: "prints", label: t("dialog.gallery_icons.prints") },
-  { value: "inventory", label: t("dialog.gallery_icons.inventory") },
+  { value: "gallery", label: t("dialog.gallery_icons.gallery"), count: `${galleryTable.value.length}/${cachedPermissions.value.maxUserGallery}` },
+  { value: "icons", label: t("dialog.gallery_icons.icons"), count: `${VRCPlusIconsTable.value.length}/${cachedPermissions.value.maxUserIcons}` },
+  { value: "emojis", label: t("dialog.gallery_icons.emojis"), count: `${emojiTable.value.length}/${cachedPermissions.value.maxUserEmoji}` },
+  { value: "stickers", label: t("dialog.gallery_icons.stickers"), count: `${stickerTable.value.length}/${cachedPermissions.value.maxUserStickers}` },
+  { value: "prints", label: t("dialog.gallery_icons.prints"), count: `${printTable.value.length}/${cachedPermissions.value.maxUserPrints}` },
+  { value: "inventory", label: t("dialog.gallery_icons.inventory"), count: inventoryTable.value.length },
 ]);
 
 onMounted(() => {
   galleryDialogVisible.value = true;
-  loadGalleryData();
+  galleryStore.loadGalleryData();
 });
 
 onBeforeUnmount(() => {
@@ -279,8 +260,7 @@ function goBack() {
 }
 
 async function uploadGalleryImage(base64Body: string) {
-  const args = await vrcPlusImageRequest.uploadGalleryImage(base64Body);
-  handleGalleryImageAdd(args);
+  await addGalleryUpload(galleryTable.value, vrcPlusImageRequest.uploadGalleryImage(base64Body));
 }
 
 function onFileChangeGallery(e: Event) {
@@ -299,14 +279,11 @@ function displayGalleryUpload() {
 }
 
 function deleteGalleryImage(fileId: string) {
-  deleteFileAndRemove(fileId, galleryTable.value);
+  return deleteFileAndRemove(fileId, galleryTable.value);
 }
 
 async function uploadVRCPlusIcon(base64Body: string) {
-  const args = await vrcPlusIconRequest.uploadVRCPlusIcon(base64Body);
-  if (VRCPlusIconsTable.value.length > 0) {
-    VRCPlusIconsTable.value.unshift(args.json);
-  }
+  await addGalleryUpload(VRCPlusIconsTable.value, vrcPlusIconRequest.uploadVRCPlusIcon(base64Body));
 }
 
 function onFileChangeVRCPlusIcon(e: Event) {
@@ -352,7 +329,7 @@ function compareCurrentVRCPlusIcon(userIcon: string) {
 }
 
 function deleteVRCPlusIcon(fileId: string) {
-  deleteFileAndRemove(fileId, VRCPlusIconsTable.value);
+  return deleteFileAndRemove(fileId, VRCPlusIconsTable.value);
 }
 
 async function uploadSticker(base64Body: string) {
@@ -360,8 +337,7 @@ async function uploadSticker(base64Body: string) {
     tag: "sticker",
     maskTag: "square",
   };
-  const args = await vrcPlusImageRequest.uploadSticker(base64Body, params);
-  handleStickerAdd(args);
+  await addGalleryUpload(stickerTable.value, vrcPlusImageRequest.uploadSticker(base64Body, params));
 }
 
 function onFileChangeSticker(e: Event) {
@@ -379,30 +355,6 @@ function displayStickerUpload() {
 }
 
 function deleteSticker(fileId: string) {
-  deleteFileAndRemove(fileId, stickerTable.value);
-}
-
-async function handleDropGallery(event: DragEvent) {
-  event.preventDefault();
-  for (const file of event.dataTransfer?.files ?? []) {
-    const b64str = await readFileToBase64Str(file);
-    await uploadGalleryImage(b64str);
-  }
-}
-
-async function handleDropIcon(event: DragEvent) {
-  event.preventDefault();
-  for (const file of event.dataTransfer?.files ?? []) {
-    const b64str = await readFileToBase64Str(file);
-    await uploadVRCPlusIcon(b64str);
-  }
-}
-
-async function handleDropSticker(event: DragEvent) {
-  event.preventDefault();
-  for (const file of event.dataTransfer?.files ?? []) {
-    const b64str = await readFileToBase64Str(file);
-    await uploadSticker(b64str);
-  }
+  return deleteFileAndRemove(fileId, stickerTable.value);
 }
 </script>
