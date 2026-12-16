@@ -32,15 +32,12 @@ import {
   type UserStoreNotesState,
 } from "./user-state";
 import { createCurrentUserState, createEditProfileDialogState, createUserDialogState } from "./user-state-factories";
+import { applyProfileDetails, startProfileEdit } from "./edit-profile";
 import { applyPresenceLocation } from "./user-presence-location";
 import { logUserStoreError } from "./user-store-error-log";
 
 function isConfirmResult(value: unknown): value is { ok: boolean } {
   return typeof value === "object" && value !== null && "ok" in value && typeof value.ok === "boolean";
-}
-
-function valueOrFallback(value: string | undefined, fallback: string) {
-  return value === undefined || value === "" ? fallback : value;
 }
 
 export const useUserStore = defineStore("User", () => {
@@ -208,6 +205,7 @@ export const useUserStore = defineStore("User", () => {
     () => watchState.isLoggedIn,
     (isLoggedIn) => {
       if (!isLoggedIn) {
+        editProfileDialog.value = createEditProfileDialogState();
         currentTravelers.clear();
         showUserDialogHistory.clear();
         state.instancePlayerCount.clear();
@@ -335,67 +333,24 @@ export const useUserStore = defineStore("User", () => {
   }
 
   function showEditProfileDialog() {
-    const D = editProfileDialog.value;
-    const statusHistory = currentUser.value.statusHistory;
-    const statusHistoryArray = [];
-    for (let i = 0; i < statusHistory.length; ++i) {
-      statusHistoryArray.push({
-        no: i + 1,
-        status: statusHistory[i] ?? "",
-      });
+    const user = currentUser.value;
+    if (!editProfileDialog.value.visible) {
+      editProfileDialog.value = startProfileEdit(user);
+    } else if (editProfileDialog.value.profileStatus !== "failed") {
+      return;
     }
-    D.socialStatusHistoryTable = statusHistoryArray;
 
-    D.status = currentUser.value.status;
-    D.statusDescription = currentUser.value.statusDescription;
-    D.pronouns = currentUser.value.pronouns;
-    D.bannerColor = currentUser.value.bannerColor;
-    D.bannerUrl = currentUser.value.bannerUrl;
-    D.bannerType = currentUser.value.bannerType;
-    D.iconUrl = currentUser.value.iconUrl;
-
-    D.themeId = "";
-    D.themes = [];
-    D.themeName = "";
-    D.themeButtonColor = "";
-    D.themeIconColor = "";
-    D.themeSubtextColor = "";
-
+    const dialog = editProfileDialog.value;
+    dialog.profileStatus = "loading";
+    const isCurrent = () => dialog.visible && editProfileDialog.value === dialog && currentUser.value.id === dialog.selfProfileRef.id;
     void userRequest
       .getSelfProfile()
-      .then((args) => {
-        const profile = args.json;
-        D.selfProfileRef = profile;
-
-        const themes = profile.themes ?? [];
-        D.status = profile.status ?? "";
-        D.statusDescription = profile.statusDescription ?? "";
-        D.pronouns = profile.pronouns ?? "";
-        D.bio = profile.bio ?? "";
-        D.bioLinks = (profile.bioLinks ?? []).slice();
-        D.bannerColor = profile.bannerColor ?? "";
-        D.bannerUrl = profile.bannerUrl ?? "";
-        D.bannerType = valueOrFallback(profile.bannerType, "color");
-        D.userIcon = profile.userIcon ?? "";
-
-        D.themes = themes;
-        D.themeId = profile.themeId ?? "";
-        const selectedTheme = themes.find((theme) => theme.id === profile.themeId);
-        D.themeName = selectedTheme?.name ?? "";
-        D.themeButtonColor = profile.themeButtonColor ?? "";
-        D.themeIconColor = profile.themeIconColor ?? "";
-        D.themeSubtextColor = profile.themeSubtextColor ?? "";
-        D.backgroundType = valueOrFallback(profile.backgroundType, "default");
-        D.backgroundTextureId = profile.backgroundTextureId ?? "";
-        D.backgroundGradientBottom = profile.backgroundGradientBottom ?? "";
-        D.backgroundGradientTop = profile.backgroundGradientTop ?? "";
-        D.nameplateEffect = profile.nameplateEffect ?? "";
-        D.profileEffect = profile.profileEffect ?? "";
-        D.iconFrame = profile.iconFrame ?? "";
+      .then(({ json }) => {
+        if (isCurrent()) applyProfileDetails(dialog, currentUser.value, json);
       })
-      .catch(logUserStoreError("Error loading self profile:"));
-
-    D.visible = true;
+      .catch(() => {
+        if (isCurrent()) dialog.profileStatus = "failed";
+      });
   }
 
   function markCurrentUserGameStarted() {

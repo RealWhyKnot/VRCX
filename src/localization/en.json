@@ -2352,6 +2352,8 @@
       "update": "Update"
     },
     "edit_profile": {
+      "saved": "Profile updated",
+      "save_failed": "Could not save your profile. Try again.",
       "banner": "Banner",
       "banner_color": "Banner Color",
       "banner_type_color": "Color",

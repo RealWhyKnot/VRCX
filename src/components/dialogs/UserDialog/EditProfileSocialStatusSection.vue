@@ -43,9 +43,9 @@ const {
   <section class="space-y-3">
     <h3 class="text-sm font-semibold">{{ t("dialog.social_status.header") }}</h3>
 
-    <div class="flex items-center gap-2 min-w-0">
+    <div class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:grid-cols-[10.5rem_minmax(0,1fr)_auto]">
       <Select :model-value="editProfileDialog.status" :disabled="editProfileDialog.loading" @update:model-value="handleSocialStatusChange">
-        <SelectTrigger size="sm" class="w-42 shrink-0">
+        <SelectTrigger size="sm" class="col-span-full w-full sm:col-span-1" :aria-label="t('dialog.social_status.header')">
           <SelectValue>
             <template v-if="selectedStatusOption">
               <span class="inline-flex items-center gap-2">
@@ -53,6 +53,7 @@ const {
                 <span>{{ selectedStatusOption.label }}</span>
               </span>
             </template>
+            <span v-else>{{ t("dialog.social_status.status_placeholder") }}</span>
           </SelectValue>
         </SelectTrigger>
         <SelectContent>
@@ -69,7 +70,8 @@ const {
 
       <InputGroupField
         v-model="editProfileDialog.statusDescription"
-        class="min-w-0 flex-1"
+        class="min-w-0"
+        size="sm"
         :placeholder="t('dialog.social_status.status_placeholder')"
         :maxlength="32"
         clearable
@@ -77,7 +79,7 @@ const {
       </InputGroupField>
       <DropdownMenu>
         <DropdownMenuTrigger as-child>
-          <InputGroupButton variant="outline" size="icon-lg">
+          <InputGroupButton variant="outline" size="icon-sm" :aria-label="t('dialog.social_status.history')">
             <History class="text-lg" />
           </InputGroupButton>
         </DropdownMenuTrigger>
@@ -97,20 +99,21 @@ const {
         {{ t("dialog.social_status.presets") }}
       </span>
       <div class="flex flex-wrap gap-1.5">
-        <div
-          v-for="(preset, index) in presets"
-          :key="index"
-          class="group inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-full border bg-background text-xs cursor-pointer hover:bg-accent transition-colors max-w-50"
-          @click="applyPreset(preset)"
-        >
-          <i class="x-user-status flex-none" :class="getStatusClass(preset.status)"></i>
-          <span class="truncate">{{ preset.statusDescription || getStatusLabel(preset.status) }}</span>
-          <button
-            class="flex-none size-4 inline-flex items-center justify-center rounded-full opacity-0 group-hover:opacity-100 hover:bg-muted transition-opacity cursor-pointer"
-            @click.stop="handleDeletePreset(index)"
+        <div v-for="(preset, index) in presets" :key="index" class="inline-flex min-w-0 max-w-50 items-center rounded-full border bg-background text-xs">
+          <Button type="button" variant="ghost" size="sm" class="min-w-0 rounded-full text-xs" @click="applyPreset(preset)">
+            <i class="x-user-status flex-none" :class="getStatusClass(preset.status)"></i>
+            <span class="truncate">{{ preset.statusDescription || getStatusLabel(preset.status) }}</span>
+          </Button>
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="ghost"
+            class="shrink-0 rounded-full"
+            :aria-label="`${t('common.actions.delete')} ${preset.statusDescription || getStatusLabel(preset.status)}`"
+            @click="handleDeletePreset(index)"
           >
             <X class="size-3" />
-          </button>
+          </Button>
         </div>
       </div>
     </div>

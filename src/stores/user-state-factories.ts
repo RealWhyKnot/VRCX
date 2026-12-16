@@ -257,6 +257,7 @@ export function createEditProfileDialogState(): EditProfileDialogState {
   return {
     visible: false,
     loading: false,
+    profileStatus: "loading",
     selfProfileRef: {},
     status: "",
     statusDescription: "",

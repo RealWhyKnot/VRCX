@@ -1,12 +1,12 @@
 <template>
   <Dialog v-model:open="editProfileDialog.visible">
     <DialogContent class="x-dialog sm:max-w-150 max-h-[85vh] overflow-hidden p-0 gap-0 flex flex-col">
-      <DialogHeader class="px-6 pt-6 pb-4">
+      <DialogHeader class="px-4 pt-5 pb-3 sm:px-6 sm:pt-6 sm:pb-4">
         <DialogTitle>{{ t("dialog.user.actions.edit_profile") }}</DialogTitle>
       </DialogHeader>
 
       <div
-        class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-6 py-2 space-y-4 [&>section]:rounded-lg [&>section]:border [&>section]:border-border [&>section]:bg-muted/20 [&>section]:p-4"
+        class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-4 py-2 sm:px-6 space-y-4 [&>section]:rounded-lg [&>section]:border [&>section]:border-border [&>section]:bg-muted/20 [&>section]:p-3 sm:[&>section]:p-4"
       >
         <EditProfileSocialStatusSection v-model:edit-profile-dialog="editProfileDialog" />
         <section class="space-y-3">
@@ -57,16 +57,16 @@
           <div v-else-if="selectedBannerType === 'avatarBanner'">
             <img
               :src="currentUser.currentAvatarThumbnailImageUrl"
-              class="inline-block h-16 aspect-17/6 rounded-md object-cover"
+              class="inline-block h-16 max-w-full aspect-17/6 rounded-md object-cover"
               :alt="t('dialog.edit_profile.banner_type_avatar_banner')"
             />
           </div>
           <div v-else-if="selectedBannerType === 'customImage'">
-            <div class="flex items-center gap-2 mt-2">
+            <div class="flex flex-wrap items-center gap-2 mt-2">
               <img
                 v-if="editProfileDialog.bannerUrl"
                 :src="editProfileDialog.bannerUrl"
-                class="inline-block h-16 aspect-17/6 rounded-md object-cover"
+                class="inline-block h-16 max-w-full aspect-17/6 rounded-md object-cover"
                 :alt="t('dialog.edit_profile.banner_type_custom_image')"
               />
               <Button size="sm" variant="outline" @click="showGallerySelectDialog">
@@ -139,6 +139,8 @@
               <button
                 class="ml-2 p-0 [border:none] [background:transparent] inline-flex items-center [color:inherit] cursor-pointer"
                 type="button"
+                :aria-label="`${t('common.actions.delete')} ${item.value}`"
+                :disabled="editProfileDialog.loading"
                 @click="removeUserLanguage(item.key)"
               >
                 <X class="h-3 w-3" />
@@ -165,7 +167,7 @@
           </Select>
         </section>
 
-        <EditProfileThemeSection v-model:edit-profile-dialog="editProfileDialog" />
+        <EditProfileThemeSection v-if="editProfileDialog.profileStatus === 'ready'" v-model:edit-profile-dialog="editProfileDialog" />
 
         <section class="space-y-3">
           <h3 class="text-sm font-semibold">{{ t("dialog.edit_profile.profile_background") }}</h3>
@@ -188,7 +190,7 @@
             </Select>
           </div>
 
-          <div v-if="editProfileDialog.backgroundType === 'gradient'" class="flex gap-2">
+          <div v-if="editProfileDialog.backgroundType === 'gradient'" class="flex flex-wrap gap-2">
             <div class="space-y-1">
               <span class="text-xs text-muted-foreground">
                 {{ t("dialog.edit_profile.gradient_top") }}
@@ -289,11 +291,20 @@
         />
       </div>
 
-      <DialogFooter class="px-6 py-4">
+      <div v-if="editProfileDialog.profileStatus === 'failed'" class="flex flex-wrap items-center justify-between gap-2 px-4 pt-2 sm:px-6">
+        <span role="alert" class="text-sm">{{ t("message.user.load_failed") }}</span>
+        <Button size="sm" variant="outline" @click="showEditProfileDialog">{{ t("common.actions.retry") }}</Button>
+      </div>
+      <DialogFooter class="px-4 py-3 sm:px-6 sm:py-4">
         <Button variant="outline" :disabled="editProfileDialog.loading" @click="editProfileDialog.visible = false">
           {{ t("dialog.user.note_memo.cancel") }}
         </Button>
-        <Button :disabled="editProfileDialog.loading" @click="saveProfile">
+        <Button
+          :disabled="editProfileDialog.loading || editProfileDialog.profileStatus !== 'ready'"
+          :aria-busy="editProfileDialog.loading || editProfileDialog.profileStatus === 'loading'"
+          @click="saveProfile"
+        >
+          <Spinner v-if="editProfileDialog.loading || editProfileDialog.profileStatus === 'loading'" aria-hidden="true" />
           {{ t("dialog.bio.update") }}
         </Button>
       </DialogFooter>
@@ -310,6 +321,7 @@ import { useI18n } from "vue-i18n";
 import { Trash2, X } from "lucide-vue-next";
 import type { AcceptableValue } from "reka-ui";
 
+import Spinner from "@/components/ui/spinner/Spinner.vue";
 import Dialog from "@/components/ui/dialog/Dialog.vue";
 import DialogContent from "@/components/ui/dialog/DialogContent.vue";
 import DialogFooter from "@/components/ui/dialog/DialogFooter.vue";
@@ -344,7 +356,9 @@ import { profileBackgrounds } from "@/shared/constants/backgrounds";
 import type { EditProfileDialogState } from "@/stores/user-state";
 
 const { t } = useI18n();
-const { currentUser, isLocalUserVrcPlusSupporter } = storeToRefs(useUserStore());
+const userStore = useUserStore();
+const { currentUser, isLocalUserVrcPlusSupporter } = storeToRefs(userStore);
+const { showEditProfileDialog } = userStore;
 const authStore = useAuthStore();
 const { getInventory } = useGalleryStore();
 const { inventoryTable } = storeToRefs(useGalleryStore());
@@ -367,7 +381,9 @@ const gallerySelectDialog = ref({
 watch(
   () => editProfileDialog.value.visible,
   (isVisible) => {
-    if (isVisible) {
+    if (!isVisible) {
+      gallerySelectDialog.value.visible = false;
+    } else {
       void getInventory().catch((error: unknown) => {
         console.error("Error fetching inventory items:", error);
       });
@@ -516,6 +532,7 @@ function handleGalleryImageSelect({ imageUrl }: { imageUrl: string }) {
       D.bannerUrl = "";
       return;
     }
+    D.bannerType = "customImage";
     D.bannerUrl = imageUrl;
   }
 }

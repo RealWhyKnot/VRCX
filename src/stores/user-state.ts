@@ -302,6 +302,7 @@ export type UserDialogState = {
 export type EditProfileDialogState = {
   visible: boolean;
   loading: boolean;
+  profileStatus: "loading" | "ready" | "failed";
   selfProfileRef: Partial<Json<PublicProfile>>;
   status: string;
   statusDescription: string;

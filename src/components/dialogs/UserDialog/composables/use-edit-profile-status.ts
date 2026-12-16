@@ -13,44 +13,40 @@ type StatusOption = { value: UserStatus; statusClass: string; label: string };
 export function useEditProfileStatus(editProfileDialog: Ref<EditProfileDialogState>, currentUser: Ref<CurrentUserState>, t: Translate) {
   const { presets, addPreset, removePreset, getStatusClass, MAX_PRESETS: maxPresets } = useStatusPresets();
 
-  const statusOptions = computed(() => {
-    const options: StatusOption[] = [
-      {
-        value: "join me",
-        statusClass: "joinme",
-        label: t("dialog.user.status.join_me"),
-      },
-      {
-        value: "active",
-        statusClass: "online",
-        label: t("dialog.user.status.online"),
-      },
-      {
-        value: "ask me",
-        statusClass: "askme",
-        label: t("dialog.user.status.ask_me"),
-      },
-      {
-        value: "busy",
-        statusClass: "busy",
-        label: t("dialog.user.status.busy"),
-      },
-    ];
-    if (currentUser.value.$isModerator) {
-      options.push({
-        value: "offline",
-        statusClass: "offline",
-        label: t("dialog.user.status.offline"),
-      });
-    }
-    return options;
-  });
+  const statuses = computed<StatusOption[]>(() => [
+    {
+      value: "join me",
+      statusClass: "joinme",
+      label: t("dialog.user.status.join_me"),
+    },
+    {
+      value: "active",
+      statusClass: "online",
+      label: t("dialog.user.status.online"),
+    },
+    {
+      value: "ask me",
+      statusClass: "askme",
+      label: t("dialog.user.status.ask_me"),
+    },
+    {
+      value: "busy",
+      statusClass: "busy",
+      label: t("dialog.user.status.busy"),
+    },
+    {
+      value: "offline",
+      statusClass: "offline",
+      label: t("dialog.user.status.offline"),
+    },
+  ]);
 
-  const selectedStatusOption = computed(() => statusOptions.value.find((option) => option.value === editProfileDialog.value.status));
+  const statusOptions = computed(() => (currentUser.value.$isModerator ? statuses.value : statuses.value.filter((option) => option.value !== "offline")));
+  const selectedStatusOption = computed(() => statuses.value.find((option) => option.value === editProfileDialog.value.status));
   const historyItems = computed(() => editProfileDialog.value.socialStatusHistoryTable);
 
   function getStatusLabel(status: string) {
-    const option = statusOptions.value.find((item) => item.value === status);
+    const option = statuses.value.find((item) => item.value === status);
     if (!option?.label) {
       return status;
     }

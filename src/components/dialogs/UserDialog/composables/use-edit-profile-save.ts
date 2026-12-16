@@ -1,5 +1,6 @@
 import type { Ref } from "vue";
 import { toast } from "vue-sonner";
+import { useI18n } from "vue-i18n";
 import type { BannerType, UpdateProfileRequest, UpdateUserRequest } from "vrchat";
 import { updateUserDialogProfile } from "@/coordinators/user-coordinator";
 import type { CurrentUserState, EditProfileDialogState } from "@/stores/user-state";
@@ -18,20 +19,23 @@ function isBackgroundType(value: string): value is BackgroundType {
 }
 
 export function useEditProfileSave(editProfileDialog: Ref<EditProfileDialogState>, currentUser: Ref<CurrentUserState>) {
+  const { t } = useI18n();
+
   async function saveProfile() {
     const D = editProfileDialog.value;
-    if (D.loading) {
+    const isCurrent = () => D.visible && editProfileDialog.value === D && D.selfProfileRef.id === currentUser.value.id;
+    if (D.loading || D.profileStatus !== "ready" || !isCurrent()) {
       return;
     }
 
     const userPayload: UpdateUserRequest = {};
-    if (D.status !== currentUser.value.status && isUserStatus(D.status)) {
+    if (D.status !== D.selfProfileRef.status && isUserStatus(D.status)) {
       userPayload.status = D.status;
     }
-    if (D.statusDescription !== currentUser.value.statusDescription) {
+    if (D.statusDescription !== D.selfProfileRef.statusDescription) {
       userPayload.statusDescription = D.statusDescription;
     }
-    if (D.pronouns !== currentUser.value.pronouns) {
+    if (D.pronouns !== D.selfProfileRef.pronouns) {
       userPayload.pronouns = D.pronouns;
     }
 
@@ -89,19 +93,24 @@ export function useEditProfileSave(editProfileDialog: Ref<EditProfileDialogState
       profilePayload.iconFrame = D.iconFrame;
     }
 
+    const hasProfileChanges = Object.keys(profilePayload).length > 0;
+    const hasUserChanges = Object.keys(userPayload).length > 0;
+    if (!hasProfileChanges && !hasUserChanges) {
+      D.visible = false;
+      return;
+    }
+
     D.loading = true;
     try {
-      if (Object.keys(profilePayload).length) {
-        console.log("Saving profile with payload:", profilePayload);
-        await userRequest.saveProfile(profilePayload);
-      }
-      if (Object.keys(userPayload).length) {
-        console.log("Saving user with payload:", userPayload);
-        await userRequest.saveCurrentUser(userPayload);
-      }
+      if (hasProfileChanges) await userRequest.saveProfile(profilePayload);
+      if (!isCurrent()) return;
+      if (hasUserChanges) await userRequest.saveCurrentUser(userPayload);
+      if (!isCurrent()) return;
       D.visible = false;
       updateUserDialogProfile();
-      toast.success("Profile updated");
+      toast.success(t("dialog.edit_profile.saved"));
+    } catch {
+      if (isCurrent()) toast.error(t("dialog.edit_profile.save_failed"));
     } finally {
       D.loading = false;
     }
