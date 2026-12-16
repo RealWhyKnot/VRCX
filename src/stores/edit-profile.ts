@@ -1,4 +1,4 @@
-import type { PublicProfile } from "vrchat";
+import type { ProfileTheme, PublicProfile } from "vrchat";
 import type { Json } from "../types/vrcx";
 import { arraysMatch } from "../shared/utils/base/array";
 import type { CurrentUserState, EditProfileDialogState } from "./user-state";
@@ -65,12 +65,14 @@ export function applyProfileDetails(dialog: EditProfileDialogState, user: Curren
     for (const key of background) dialog[key] = next[key];
   }
   dialog.userIcon = next.userIcon;
-  dialog.themes = profile.themes ?? [];
+  const themes: (Json<ProfileTheme> | null)[] = Array.isArray(profile.themes) ? profile.themes : [];
+  dialog.themes = themes.flatMap((theme) => (theme?.id ? [{ ...theme }] : []));
   dialog.themeId = next.themeId;
-  dialog.themeName = dialog.themes.find((theme) => theme.id === next.themeId)?.name ?? "";
-  dialog.themeButtonColor = next.themeButtonColor;
-  dialog.themeIconColor = next.themeIconColor;
-  dialog.themeSubtextColor = next.themeSubtextColor;
+  const selected = dialog.themes.find((theme) => theme.id === next.themeId);
+  dialog.themeName = selected?.name ?? "";
+  dialog.themeButtonColor = next.themeButtonColor || (selected?.buttonColor ?? "");
+  dialog.themeIconColor = next.themeIconColor || (selected?.iconColor ?? "");
+  dialog.themeSubtextColor = next.themeSubtextColor || (selected?.subtextColor ?? "");
   dialog.selfProfileRef = { ...next, id: user.id };
   dialog.profileStatus = "ready";
 }

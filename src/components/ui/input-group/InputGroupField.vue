@@ -141,7 +141,7 @@ function handleChange(event: Event) {
     <InputGroupAddon v-if="showCount && valueLength > 0" align="inline-end">
       <InputGroupText class="gap-1 tabular-nums text-xs">
         <span>{{ valueLength }}</span>
-        <span class="text-muted-foreground/70">/ {{ maxLength }}</span>
+        <span>/ {{ maxLength }}</span>
       </InputGroupText>
     </InputGroupAddon>
   </InputGroup>

@@ -12,7 +12,7 @@
         <section class="space-y-3">
           <h3 class="text-sm font-semibold">{{ t("dialog.edit_profile.icon") }}</h3>
 
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <img
               :src="editProfileDialog.iconUrl || currentUser.currentAvatarThumbnailImageUrl"
               class="inline-block h-16 aspect-square rounded-md object-cover"
@@ -167,7 +167,7 @@
           </Select>
         </section>
 
-        <EditProfileThemeSection v-if="editProfileDialog.profileStatus === 'ready'" v-model:edit-profile-dialog="editProfileDialog" />
+        <EditProfileThemeSection v-if="editProfileDialog.profileStatus === 'ready'" ref="themeSection" v-model:edit-profile-dialog="editProfileDialog" />
 
         <section class="space-y-3">
           <h3 class="text-sm font-semibold">{{ t("dialog.edit_profile.profile_background") }}</h3>
@@ -177,7 +177,7 @@
               :disabled="editProfileDialog.loading"
               @update:model-value="handleProfileBackgroundTypeChange"
             >
-              <SelectTrigger size="sm" class="w-42">
+              <SelectTrigger size="sm" class="w-42" :aria-label="t('dialog.edit_profile.profile_background')">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -224,7 +224,7 @@
               :disabled="editProfileDialog.loading"
               @update:model-value="handleBackgroundTextureChange"
             >
-              <SelectTrigger size="sm" class="h-14! w-80">
+              <SelectTrigger size="sm" class="h-14! w-80 max-w-full" :aria-label="t('dialog.edit_profile.profile_background_type_image')">
                 <SelectValue :placeholder="t('dialog.edit_profile.profile_background_type_image')">
                   <template v-if="selectedProfileBackgroundTextureOption">
                     <span class="inline-flex min-w-0 items-center gap-2">
@@ -239,7 +239,7 @@
                   </template>
                 </SelectValue>
               </SelectTrigger>
-              <SelectContent class="w-80">
+              <SelectContent avoid-collisions :collision-padding="12" class="w-(--reka-select-trigger-width) max-w-[calc(100vw-2rem)]">
                 <SelectGroup>
                   <SelectItem
                     v-for="option in profileBackgrounds"
@@ -250,7 +250,7 @@
                   >
                     <div class="flex items-center gap-2">
                       <img :src="option.thumbnail" class="h-9 w-16 shrink-0 rounded-sm object-cover" :alt="option.label" loading="lazy" />
-                      <span>{{ option.label }}</span>
+                      <span class="whitespace-normal wrap-anywhere">{{ option.label }}</span>
                     </div>
                   </SelectItem>
                 </SelectGroup>
@@ -365,7 +365,8 @@ const { inventoryTable } = storeToRefs(useGalleryStore());
 
 const editProfileDialog = defineModel<EditProfileDialogState>("editProfileDialog", { required: true });
 
-const { saveProfile } = useEditProfileSave(editProfileDialog, currentUser);
+const themeSection = ref<{ flushThemeChanges(): Promise<void> } | null>(null);
+const { saveProfile } = useEditProfileSave(editProfileDialog, currentUser, () => themeSection.value?.flushThemeChanges());
 
 const selectedLanguageToAdd = ref("");
 const nameplateEffectsOpen = ref(false);

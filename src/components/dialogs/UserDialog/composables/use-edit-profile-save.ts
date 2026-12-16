@@ -18,7 +18,11 @@ function isBackgroundType(value: string): value is BackgroundType {
   return value === "default" || value === "gradient" || value === "inventory" || value === "texture";
 }
 
-export function useEditProfileSave(editProfileDialog: Ref<EditProfileDialogState>, currentUser: Ref<CurrentUserState>) {
+export function useEditProfileSave(
+  editProfileDialog: Ref<EditProfileDialogState>,
+  currentUser: Ref<CurrentUserState>,
+  flushThemes: () => Promise<void> | undefined
+) {
   const { t } = useI18n();
 
   async function saveProfile() {
@@ -95,13 +99,14 @@ export function useEditProfileSave(editProfileDialog: Ref<EditProfileDialogState
 
     const hasProfileChanges = Object.keys(profilePayload).length > 0;
     const hasUserChanges = Object.keys(userPayload).length > 0;
-    if (!hasProfileChanges && !hasUserChanges) {
-      D.visible = false;
-      return;
-    }
-
     D.loading = true;
     try {
+      await flushThemes();
+      if (!isCurrent()) return;
+      if (!hasProfileChanges && !hasUserChanges) {
+        D.visible = false;
+        return;
+      }
       if (hasProfileChanges) await userRequest.saveProfile(profilePayload);
       if (!isCurrent()) return;
       if (hasUserChanges) await userRequest.saveCurrentUser(userPayload);

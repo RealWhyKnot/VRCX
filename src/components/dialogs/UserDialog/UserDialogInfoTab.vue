@@ -149,16 +149,30 @@
               {{ t("dialog.user.info.bio") }}
             </span>
             <div class="flex items-center gap-1">
-              <Button v-if="translationApi && userDialog.publicProfileRef?.bio" class="h-5 w-5" size="icon-sm" variant="ghost" @click="translateBio">
+              <Button
+                v-if="translationApi && userDialog.publicProfileRef?.bio"
+                class="size-6"
+                size="icon-sm"
+                variant="ghost"
+                :aria-label="t('dialog.user.actions.translate_bio')"
+                @click="translateBio"
+              >
                 <Spinner v-if="translateLoading" class="size-3" />
                 <Languages v-else class="h-3 w-3 text-[var(--theme-icon,inherit)]" :style="{ '--theme-icon': userDialog.theme.iconColor }" />
               </Button>
-              <Button v-if="userDialog.id === currentUser.id" class="h-5 w-5" size="icon-sm" variant="ghost" @click="showEditProfileDialog()">
+              <Button
+                v-if="userDialog.id === currentUser.id"
+                class="size-6"
+                size="icon-sm"
+                variant="ghost"
+                :aria-label="t('dialog.user.actions.edit_profile')"
+                @click="showEditProfileDialog()"
+              >
                 <Pencil class="h-3 w-3 text-[var(--theme-icon,inherit)]" :style="{ '--theme-icon': userDialog.theme.iconColor }" />
               </Button>
             </div>
           </div>
-          <pre class="text-xs font-[inherit] whitespace-pre-wrap max-h-[210px] overflow-y-auto">{{
+          <pre class="text-xs font-[inherit] whitespace-pre-wrap wrap-anywhere max-h-[210px] overflow-y-auto">{{
             bioCache.translated || replaceBioSymbols(userDialog.publicProfileRef?.bio) || "\u2014"
           }}</pre>
           <div v-if="userDialog.publicProfileRef?.bioLinks && userDialog.publicProfileRef?.bioLinks.length" class="flex flex-wrap items-center gap-1.5 mt-2">
@@ -179,11 +193,11 @@
             >
               {{ t("dialog.user.info.note") }}
             </span>
-            <Button class="h-5 w-5" size="icon-sm" variant="ghost">
+            <Button class="size-6" size="icon-sm" variant="ghost" :aria-label="t('dialog.user.actions.edit_note_memo')">
               <Pencil class="h-3 w-3 text-[var(--theme-icon,inherit)]" :style="{ '--theme-icon': userDialog.theme.iconColor }" />
             </Button>
           </div>
-          <pre v-if="userDialog.note" class="text-xs font-[inherit] whitespace-pre-wrap max-h-[210px] overflow-y-auto">{{ userDialog.note }}</pre>
+          <pre v-if="userDialog.note" class="text-xs font-[inherit] whitespace-pre-wrap wrap-anywhere max-h-[210px] overflow-y-auto">{{ userDialog.note }}</pre>
           <pre v-else class="text-xs font-[inherit] text-muted-foreground">&mdash;</pre>
         </div>
 
@@ -195,11 +209,11 @@
             >
               {{ t("dialog.user.info.memo") }}
             </span>
-            <Button class="h-5 w-5" size="icon-sm" variant="ghost">
+            <Button class="size-6" size="icon-sm" variant="ghost" :aria-label="t('dialog.user.actions.edit_note_memo')">
               <Pencil class="h-3 w-3 text-[var(--theme-icon,inherit)]" :style="{ '--theme-icon': userDialog.theme.iconColor }" />
             </Button>
           </div>
-          <pre v-if="userDialog.memo" class="text-xs font-[inherit] whitespace-pre-wrap max-h-[210px] overflow-y-auto">{{ userDialog.memo }}</pre>
+          <pre v-if="userDialog.memo" class="text-xs font-[inherit] whitespace-pre-wrap wrap-anywhere max-h-[210px] overflow-y-auto">{{ userDialog.memo }}</pre>
           <pre v-else class="text-xs font-[inherit] text-muted-foreground">&mdash;</pre>
         </div>
       </div>
@@ -365,7 +379,13 @@
           </div>
           <div class="flex items-center justify-between gap-2 text-xs cursor-pointer" @click="showWorldDialog(currentUser.homeLocation)">
             <span class="truncate" v-text="userDialog.$homeLocationName"></span>
-            <Button class="rounded-full h-5 w-5 flex-none" size="icon-sm" variant="ghost" @click.stop="resetHome()">
+            <Button
+              class="rounded-full size-6 flex-none"
+              size="icon-sm"
+              variant="ghost"
+              :aria-label="t('dialog.user.actions.reset_home')"
+              @click.stop="resetHome()"
+            >
               <Trash2 class="h-3 w-3 text-[var(--theme-icon,inherit)]" :style="{ '--theme-icon': userDialog.theme.iconColor }" />
             </Button>
           </div>

@@ -5,7 +5,7 @@
       <DialogDescription>{{ getUserStateText(userDialog.ref || {}) }}</DialogDescription>
     </DialogHeader>
 
-    <div class="flex-none w-full max-h-20 overflow-y-auto sm:max-h-none sm:w-77">
+    <div class="flex-none w-full max-h-[min(17rem,40vh)] overflow-y-auto sm:max-h-none sm:w-77">
       <UserSummaryHeader
         :get-user-state-text="getUserStateText"
         :copy-user-display-name="copyUserDisplayName"
@@ -266,7 +266,8 @@ function getUserStateText(user: { state?: string; status?: string }) {
     return getUserStatusText(user.status);
   }
   if (user.status && user.status !== "active") {
-    state += ` (${getUserStatusText(user.status)})`;
+    const status = getUserStatusText(user.status);
+    if (status !== state) state += ` (${status})`;
   }
   return state;
 }

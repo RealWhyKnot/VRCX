@@ -1,7 +1,7 @@
 <template>
   <div class="rounded-b-lg rounded-t-[15px] bg-(--profile-card) overflow-hidden flex flex-col relative">
     <ProfileEffect :profile-effect="userDialog.ref.profileEffect ?? ''" class="z-1" />
-    <div class="relative aspect-17/6">
+    <div class="relative h-12 sm:h-auto sm:aspect-17/6">
       <div
         v-if="userDialog.loading || profileImageError || userDialog.ref.bannerType === 'color' || !userDialog.ref.bannerUrl"
         class="absolute inset-0 bg-[var(--banner-colour)]"
@@ -9,15 +9,21 @@
           '--banner-colour': userDialog.ref.bannerColor ? `#${userDialog.ref.bannerColor}` : 'hsl(var(--muted))',
         }"
       ></div>
-      <img
+      <button
         v-else
-        class="absolute inset-0 block h-full w-full cursor-pointer object-cover"
-        :src="userDialog.ref.bannerUrl"
-        loading="lazy"
+        type="button"
+        class="absolute inset-0 cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
         @click="showFullscreenImageDialog(userDialog.ref.bannerUrl)"
-        @error="profileImageError = true"
-      />
-      <div class="absolute bottom-0 pt-10 right-2.5 z-30 translate-y-1/2 flex gap-1.5">
+      >
+        <img
+          class="block size-full object-cover"
+          :src="userDialog.ref.bannerUrl"
+          :alt="t('dialog.edit_profile.banner')"
+          loading="lazy"
+          @error="profileImageError = true"
+        />
+      </button>
+      <div class="absolute bottom-0 pt-7 sm:pt-10 right-2.5 z-30 translate-y-1/2 flex gap-1 sm:gap-1.5">
         <TooltipWrapper v-if="userDialog.isBlock" :content="t('dialog.user.actions.moderation_block')" side="top">
           <XCircle class="h-6 w-6 text-red-400" />
         </TooltipWrapper>
@@ -34,25 +40,34 @@
           <Hand class="h-6 w-6 text-red-400" />
         </TooltipWrapper>
       </div>
-      <div class="absolute bottom-0 left-3 z-20 size-24 translate-y-1/2">
+      <div class="absolute bottom-0 left-3 z-20 size-14 sm:size-24 translate-y-1/2">
         <div class="w-full h-full overflow-hidden rounded-full avatar-shadow">
-          <Image v-if="userDialog.loading || userIconError" class="w-full! h-full! object-cover text-muted-foreground bg-accent" />
-          <img
-            v-else
-            class="w-full h-full object-cover cursor-pointer"
-            :src="userDialog.publicProfileRef?.iconUrl"
-            loading="lazy"
-            @click.stop="showFullscreenImageDialog(userDialog.publicProfileRef?.iconUrl ?? '')"
-            @error="userIconError = true"
+          <Image
+            v-if="userDialog.loading || userIconError || !userDialog.publicProfileRef?.iconUrl"
+            class="w-full! h-full! object-cover text-muted-foreground bg-accent"
           />
+          <button
+            v-else
+            type="button"
+            class="block size-full rounded-full cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+            @click.stop="showFullscreenImageDialog(userDialog.publicProfileRef?.iconUrl ?? '')"
+          >
+            <img
+              class="size-full object-cover"
+              :src="userDialog.publicProfileRef.iconUrl"
+              :alt="t('dialog.edit_profile.icon')"
+              loading="lazy"
+              @error="userIconError = true"
+            />
+          </button>
         </div>
         <IconFrame :icon-frame="userDialog.ref.iconFrame ?? ''" class="z-2" />
       </div>
     </div>
 
-    <NameplateEffect :nameplate-effect="userDialog.ref.nameplateEffect ?? ''" />
+    <NameplateEffect :nameplate-effect="userDialog.ref.nameplateEffect ?? ''" class="max-sm:top-12! max-sm:h-7!" />
 
-    <div class="relative isolate flex flex-col gap-2 px-3 pb-3 pt-15 z-40 pointer-events-none *:pointer-events-auto">
+    <div class="relative isolate flex flex-col gap-2 px-3 pb-3 pt-9 sm:pt-15 z-40 pointer-events-none *:pointer-events-auto">
       <div class="flex gap-1.5 items-center">
         <div class="flex-1 min-w-0">
           <div class="flex flex-wrap items-center gap-x-1 leading-snug">
@@ -68,49 +83,55 @@
                 <ChevronDown class="inline-block" />
               </TooltipWrapper>
             </template>
-            <span
-              class="font-bold cursor-pointer flex flex-wrap wrap-anywhere"
+            <button
+              type="button"
+              class="max-w-full min-h-6 text-left font-bold cursor-pointer wrap-anywhere rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
               :title="userDialog.ref.displayName || userDialog.id"
               @click="copyUserDisplayName(userDialog.ref.displayName || userDialog.id)"
               v-text="userDialog.ref.displayName || userDialog.id"
-            ></span>
+            ></button>
             <TooltipWrapper v-if="userDialog.publicProfileRef?.isEconomyCreator" side="top" :content="t('dialog.user.info.economy_creator')">
               <BadgeCheck class="h-3.5 w-3.5 text-(--brand-blue)" />
             </TooltipWrapper>
             <span v-if="userDialog.ref.pronouns" class="basis-full h-0"></span>
             <TooltipWrapper v-if="userDialog.ref.pronouns" side="top" :content="t('dialog.user.pronouns')">
-              <span class="x-grey font-mono text-xs" v-text="replaceBioSymbols(userDialog.ref.pronouns)"></span>
+              <span class="x-grey font-mono text-xs wrap-anywhere" v-text="replaceBioSymbols(userDialog.ref.pronouns)"></span>
             </TooltipWrapper>
           </div>
-          <template v-if="userDialog.ref.id === currentUser.id">
-            <span class="x-grey font-mono text-xs cursor-pointer" @click="copyToClipboard(currentUser.username)" v-text="currentUser.username"></span>
-          </template>
+          <button
+            v-if="isOwnProfile && currentUser.username"
+            type="button"
+            class="x-grey min-h-6 max-w-full font-mono text-xs text-left wrap-anywhere cursor-pointer rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
+            @click="copyToClipboard(currentUser.username)"
+            v-text="currentUser.username"
+          ></button>
         </div>
         <UserActionDropdown class="flex-none mt-0.5" :user-dialog-command="userDialogCommand" />
       </div>
 
-      <div
+      <component
+        :is="isOwnProfile ? 'button' : 'div'"
         v-if="userDialog.ref.status || userDialog.ref.statusDescription"
-        class="flex items-center gap-1.5 text-xs text-muted-foreground"
-        :class="{ 'cursor-pointer hover:text-foreground': userDialog.ref.id === currentUser.id }"
-        @click="userDialog.ref.id === currentUser.id ? showEditProfileDialog() : undefined"
+        :type="isOwnProfile ? 'button' : undefined"
+        class="flex items-center gap-1.5 text-left text-xs text-muted-foreground"
+        :class="{ 'min-h-6 cursor-pointer rounded-sm hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring': isOwnProfile }"
+        @click="isOwnProfile && showEditProfileDialog()"
       >
+        <span v-if="isOwnProfile" class="sr-only">{{ t("dialog.user.actions.edit_status") }}</span>
         <TooltipWrapper v-if="userDialog.ref.status" side="top">
           <template #content>
             <span>{{ getUserStateText(userDialog.ref) }}</span>
           </template>
           <i class="x-user-status mt-0.5 flex-none" :class="userStatusClass(userDialog.ref)"></i>
         </TooltipWrapper>
-        <div class="min-w-0">
-          <span v-if="!userDialog.ref.statusDescription" class="block wrap-anywhere">{{ getUserStateText(userDialog.ref) }}</span>
-          <span v-if="userDialog.ref.statusDescription" class="block wrap-anywhere">{{ userDialog.ref.statusDescription }}</span>
-        </div>
-      </div>
+        <span class="min-w-0 wrap-anywhere">{{ userDialog.ref.statusDescription || getUserStateText(userDialog.ref) }}</span>
+      </component>
 
       <div v-show="!userDialog.loading" class="flex flex-wrap gap-1 text-xs">
         <TooltipWrapper side="top" :content="t('dialog.user.tags.trust_level')">
           <Badge variant="outline" class="name h-5 px-1.5 text-xs leading-none" :class="userDialog.ref.$trustClass">
-            <Shield class="h-2.5 w-2.5" /> {{ userDialog.ref.$trustLevel }}
+            <Shield class="h-2.5 w-2.5" />
+            <span class="text-[color:color-mix(in_oklab,currentColor_80%,var(--foreground))]">{{ userDialog.ref.$trustLevel }}</span>
           </Badge>
         </TooltipWrapper>
         <AccountStandingPopover
@@ -166,7 +187,7 @@
         <TooltipWrapper v-if="userDialog.ref.$platform === 'standalonewindows'" side="top" content="PC">
           <Badge variant="outline" class="h-5 px-1.5 text-xs text-platform-pc border-platform-pc!">
             <Monitor class="h-3 w-3 text-platform-pc" />
-            PC
+            <span class="text-[color:color-mix(in_oklab,currentColor_80%,var(--foreground))]">PC</span>
           </Badge>
         </TooltipWrapper>
         <TooltipWrapper v-else-if="userDialog.ref.$platform === 'android'" side="top" content="Android">
@@ -267,52 +288,18 @@
         <UserSubscriptionStatus :user-id="currentUser.id" :is-supporter="currentUser.$isVRCPlus" />
       </div>
 
-      <div v-if="currentUser.id === userDialog.id" class="border-t border-muted-foreground/20 flex flex-col gap-1.5 pt-1.5">
-        <div
-          class="group flex justify-between items-center text-xs text-muted-foreground cursor-pointer transition-colors hover:text-foreground"
-          @click="toggleAvatarCopying"
+      <div v-if="currentUser.id === userDialog.id" class="border-t border-muted-foreground/20 flex flex-col pt-1.5">
+        <button
+          v-for="option in profilePreferences"
+          :key="option.label"
+          type="button"
+          class="flex min-h-6 justify-between items-center gap-2 rounded-sm text-left text-xs text-muted-foreground cursor-pointer transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+          :aria-pressed="option.enabled ?? false"
+          @click="option.toggle()"
         >
-          <span class="group-hover:text-foreground">{{ t("dialog.user.info.avatar_cloning") }}</span>
-          <span class="group-hover:text-foreground">{{
-            currentUser.allowAvatarCopying ? t("dialog.user.info.avatar_cloning_allow") : t("dialog.user.info.avatar_cloning_deny")
-          }}</span>
-        </div>
-        <div
-          class="group flex justify-between items-center text-xs text-muted-foreground cursor-pointer transition-colors hover:text-foreground"
-          @click="toggleAllowBooping"
-        >
-          <span class="group-hover:text-foreground">{{ t("dialog.user.info.booping") }}</span>
-          <span class="group-hover:text-foreground">{{
-            currentUser.isBoopingEnabled ? t("dialog.user.info.avatar_cloning_allow") : t("dialog.user.info.avatar_cloning_deny")
-          }}</span>
-        </div>
-        <div
-          class="group flex justify-between items-center text-xs text-muted-foreground cursor-pointer transition-colors hover:text-foreground"
-          @click="toggleSharedConnectionsOptOut"
-        >
-          <span class="group-hover:text-foreground">{{ t("dialog.user.info.show_mutual_friends") }}</span>
-          <span class="group-hover:text-foreground">{{
-            !currentUser.hasSharedConnectionsOptOut ? t("dialog.user.info.avatar_cloning_allow") : t("dialog.user.info.avatar_cloning_deny")
-          }}</span>
-        </div>
-        <div
-          class="group flex justify-between items-center text-xs text-muted-foreground cursor-pointer transition-colors hover:text-foreground"
-          @click="toggleDiscordFriendsOptOut"
-        >
-          <span class="group-hover:text-foreground">{{ t("dialog.user.info.show_discord_connections") }}</span>
-          <span class="group-hover:text-foreground">{{
-            !currentUser.hasDiscordFriendsOptOut ? t("dialog.user.info.avatar_cloning_allow") : t("dialog.user.info.avatar_cloning_deny")
-          }}</span>
-        </div>
-        <div
-          class="group flex justify-between items-center text-xs text-muted-foreground cursor-pointer transition-colors hover:text-foreground"
-          @click="toggleReducedProfileAnimations"
-        >
-          <span class="group-hover:text-foreground">{{ t("dialog.user.info.reduced_profile_animations") }}</span>
-          <span class="group-hover:text-foreground">{{
-            currentUserClientConfig.accessReduceDecorAnim ? t("dialog.user.info.avatar_cloning_allow") : t("dialog.user.info.avatar_cloning_deny")
-          }}</span>
-        </div>
+          <span class="wrap-anywhere">{{ option.label }}</span>
+          <span aria-hidden="true">{{ option.enabled ? t("dialog.user.info.avatar_cloning_allow") : t("dialog.user.info.avatar_cloning_deny") }}</span>
+        </button>
       </div>
     </div>
   </div>
@@ -338,12 +325,13 @@
           :avatartags="userDialog.ref.currentAvatarTags"
           class="inline-block"
         />
-        <img
-          class="h-12 w-16 rounded-lg object-cover cursor-pointer flex-none"
-          :src="avatarImageUrl"
-          loading="lazy"
+        <button
+          type="button"
+          class="h-12 w-16 flex-none rounded-lg cursor-pointer focus-visible:outline-2 focus-visible:outline-ring"
           @click="showFullscreenImageDialog(avatarImageUrl)"
-        />
+        >
+          <img class="size-full rounded-lg object-cover" :src="avatarImageUrl" :alt="t('dialog.user.info.avatar_info')" loading="lazy" />
+        </button>
       </template>
       <template v-else>
         <div class="text-xs text-muted-foreground">&mdash;</div>
@@ -473,6 +461,19 @@ const { showFullscreenImageDialog } = useGalleryStore();
 const { userStatusClass } = useUserDisplay();
 const { showEditProfileDialog } = useUserStore();
 
+const isOwnProfile = computed(() => userDialog.value.ref.id === currentUser.value.id);
+const profilePreferences = computed(() => [
+  { label: t("dialog.user.info.avatar_cloning"), enabled: currentUser.value.allowAvatarCopying, toggle: toggleAvatarCopying },
+  { label: t("dialog.user.info.booping"), enabled: currentUser.value.isBoopingEnabled, toggle: toggleAllowBooping },
+  { label: t("dialog.user.info.show_mutual_friends"), enabled: !currentUser.value.hasSharedConnectionsOptOut, toggle: toggleSharedConnectionsOptOut },
+  { label: t("dialog.user.info.show_discord_connections"), enabled: !currentUser.value.hasDiscordFriendsOptOut, toggle: toggleDiscordFriendsOptOut },
+  {
+    label: t("dialog.user.info.reduced_profile_animations"),
+    enabled: currentUserClientConfig.value.accessReduceDecorAnim,
+    toggle: toggleReducedProfileAnimations,
+  },
+]);
+
 const profileImageError = ref(false);
 const userIconError = ref(false);
 const hasAvatarSet = ref(false);
@@ -487,6 +488,7 @@ const avatarImageUrl = computed(() => {
 watch(
   () => userDialog.value.publicProfileRef?.iconUrl,
   async (iconUrl) => {
+    userIconError.value = false;
     hasAvatarSet.value = false;
 
     const avatarInfo = await getAvatarName(iconUrl ?? "");
