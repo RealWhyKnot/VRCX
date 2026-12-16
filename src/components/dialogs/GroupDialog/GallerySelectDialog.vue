@@ -1,41 +1,46 @@
 <template>
   <Dialog :open="gallerySelectDialog.visible" @update:open="setDialogOpen">
-    <DialogContent class="x-dialog w-full sm:max-w-none">
-      <DialogHeader>
+    <DialogContent class="x-dialog flex min-h-0 flex-col gap-3 overflow-hidden p-4 sm:max-w-3xl sm:p-6">
+      <DialogHeader class="min-w-0 max-sm:pl-10">
         <DialogTitle>{{ t("dialog.gallery_select.header") }}</DialogTitle>
       </DialogHeader>
-
-      <div>
-        <span>{{ t("dialog.gallery_select.gallery") }}</span>
-        <span class="ml-1.5 text-muted-foreground text-xs">{{ imageTable.length }}/{{ imageLimit }}</span>
-        <br />
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="text-sm">
+          {{ isIconPicker ? t("dialog.gallery_icons.icons") : t("dialog.gallery_select.gallery") }}
+          <span class="ml-1 text-xs text-muted-foreground tabular-nums">{{ imageTable.length }}/{{ imageLimit }}</span>
+        </span>
         <input ref="fileInput" type="file" accept="image/*" class="hidden" @change="onFileChangeGallery" />
-        <ButtonGroup>
+        <ButtonGroup class="max-w-full [&>button]:min-w-0 [&>button]:px-2">
           <Button variant="outline" size="sm" @click="selectImageGallerySelect('', '')">
             <X />
-            {{ t("dialog.gallery_select.none") }}
+            <span class="truncate">{{ t("dialog.gallery_select.none") }}</span>
           </Button>
-          <Button variant="outline" size="sm" @click="refreshTable()">
+          <Button variant="outline" size="sm" :disabled="isRefreshing" :aria-busy="isRefreshing" @click="refreshTable">
             <RefreshCw />
-            {{ t("dialog.gallery_select.refresh") }}
+            <span class="truncate">{{ t("dialog.gallery_select.refresh") }}</span>
           </Button>
-          <Button variant="outline" size="sm" :disabled="!isLocalUserVrcPlusSupporter || isUploading" @click="displayGalleryUpload">
+          <Button variant="outline" size="sm" :disabled="!isLocalUserVrcPlusSupporter || isUploading" :aria-busy="isUploading" @click="displayGalleryUpload">
             <Upload />
-            {{ t("dialog.gallery_select.upload") }}
+            <span class="truncate">{{ t("dialog.gallery_select.upload") }}</span>
           </Button>
         </ButtonGroup>
-        <br />
-        <div v-for="image in imageTable" :key="image.id" class="box-border inline-block mt-2.5 cursor-default">
-          <template v-if="latestVersion(image)">
-            <div
-              v-if="latestVersion(image)?.file?.url"
-              class="h-[200px] w-[200px] rounded-[20px] cursor-pointer overflow-hidden mr-5"
-              @click="selectImageGallerySelect(latestVersion(image)?.file?.url ?? '', image.id, latestVersion(image)?.version)"
-            >
-              <img :src="latestVersion(image)?.file?.url" class="h-full w-full rounded-[15px] object-cover" loading="lazy" />
-            </div>
-          </template>
-        </div>
+      </div>
+      <div v-if="choices.length" class="grid min-h-0 grid-cols-[repeat(auto-fill,minmax(min(100%,8rem),1fr))] gap-3 overflow-y-auto">
+        <Button
+          v-for="(image, index) in choices"
+          :key="image.id"
+          type="button"
+          variant="ghost"
+          class="h-auto w-full overflow-hidden rounded-md border p-0 focus-visible:outline-2 focus-visible:-outline-offset-3 focus-visible:outline-foreground"
+          :aria-label="[t('dialog.gallery_select.header'), index + 1, image.name].filter(Boolean).join(' ')"
+          @click="selectImageGallerySelect(image.url, image.id, image.version)"
+        >
+          <img :src="image.url" alt="" loading="lazy" class="w-full object-cover" :class="isIconPicker ? 'aspect-square' : 'aspect-[4/3]'" />
+        </Button>
+      </div>
+      <div v-else class="flex min-h-24 items-center justify-center text-sm text-muted-foreground">
+        <Spinner v-if="isRefreshing || isUploading" />
+        <span v-else>{{ t("common.no_data") }}</span>
       </div>
     </DialogContent>
   </Dialog>
@@ -61,13 +66,12 @@ import { vrcPlusImageRequest } from "../../../api/vrc-plus-image";
 import { computed, ref, watch } from "vue";
 import { addGalleryUpload } from "../../../stores/gallery-items";
 import { readFileAsBase64, withUploadTimeout } from "../../../shared/utils/image-upload";
-import type { GalleryFile } from "../../../stores/gallery-types";
+import Spinner from "@/components/ui/spinner/Spinner.vue";
 import type { GallerySelectDialogState, GallerySelectionPayload } from "./group-dialog-types";
 
 const { t } = useI18n();
 
-const { galleryTable, VRCPlusIconsTable } = storeToRefs(useGalleryStore());
-const { refreshGalleryTable, refreshVRCPlusIconsTable } = useGalleryStore();
+const gallery = useGalleryStore();
 const { isLocalUserVrcPlusSupporter, currentUser } = storeToRefs(useUserStore());
 const { cachedPermissions } = storeToRefs(useAuthStore());
 
@@ -87,33 +91,26 @@ watch(
   }
 );
 
+const isIconPicker = computed(() => props.gallerySelectDialog.isIconGallerySelectDialog);
+const imageTable = computed(() => (isIconPicker.value ? gallery.VRCPlusIconsTable : gallery.galleryTable));
+const imageLimit = computed(() => (isIconPicker.value ? cachedPermissions.value.maxUserIcons : cachedPermissions.value.maxUserGallery));
+const isRefreshing = computed(() => (isIconPicker.value ? gallery.galleryDialogIconsLoading : gallery.galleryDialogGalleryLoading));
+const choices = computed(() =>
+  imageTable.value.flatMap((image) => {
+    const version = image.versions.at(-1);
+    const url = version?.file?.url;
+    return url ? [{ id: image.id, name: image.name, url, version: version.version }] : [];
+  })
+);
+
 function refreshTable() {
-  if (props.gallerySelectDialog.isIconGallerySelectDialog) {
-    refreshVRCPlusIconsTable();
-    return;
-  }
-  refreshGalleryTable();
+  if (isIconPicker.value) gallery.refreshVRCPlusIconsTable();
+  else gallery.refreshGalleryTable();
 }
-const imageTable = computed(() => {
-  if (props.gallerySelectDialog.isIconGallerySelectDialog) {
-    return VRCPlusIconsTable.value;
-  }
-  return galleryTable.value;
-});
-const imageLimit = computed(() => {
-  if (props.gallerySelectDialog.isIconGallerySelectDialog) {
-    return cachedPermissions.value.maxUserIcons;
-  }
-  return cachedPermissions.value.maxUserGallery;
-});
 
 function setDialogOpen(isOpen: boolean) {
   const D = props.gallerySelectDialog;
   D.visible = isOpen;
-}
-
-function latestVersion(image: GalleryFile) {
-  return image.versions.at(-1);
 }
 
 function selectImageGallerySelect(imageUrl: string, fileId: string, fileVersion?: number) {
@@ -147,7 +144,7 @@ async function onFileChangeGallery(e: Event) {
     return;
   }
 
-  const isIcon = props.gallerySelectDialog.isIconGallerySelectDialog;
+  const isIcon = isIconPicker.value;
   const owner = currentUser.value.id;
   const items = imageTable.value;
   isUploading.value = true;

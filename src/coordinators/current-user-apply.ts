@@ -27,7 +27,7 @@ export function handleConfig(args: { json: Json<ApiConfig>; ref?: Json<ApiConfig
     console.error("Invalid config whiteListedAssetUrls");
   }
   void AppApi.PopulateImageHosts(JSON.stringify(ref.whiteListedAssetUrls)).catch(logError);
-  const languages = ref.constants.LANGUAGE.SPOKEN_LANGUAGE_OPTIONS;
+  const languages = authStore.cachedConfig.constants?.LANGUAGE?.SPOKEN_LANGUAGE_OPTIONS;
   if (!languages) {
     return;
   }

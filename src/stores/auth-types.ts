@@ -84,7 +84,11 @@ export type ModalOtpResult = {
   value: string;
 };
 
-export type CachedConfig = Partial<Json<ApiConfig>>;
+type Config = Json<ApiConfig>;
+
+export type CachedConfig = {
+  [K in keyof Config]?: K extends "constants" ? Partial<Config[K]> : Config[K];
+};
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;

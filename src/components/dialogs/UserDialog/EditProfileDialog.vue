@@ -346,7 +346,7 @@ import type { EditProfileDialogState } from "@/stores/user-state";
 const { t } = useI18n();
 const { currentUser, isLocalUserVrcPlusSupporter } = storeToRefs(useUserStore());
 const authStore = useAuthStore();
-const { refreshGalleryTable, getInventory } = useGalleryStore();
+const { getInventory } = useGalleryStore();
 const { inventoryTable } = storeToRefs(useGalleryStore());
 
 const editProfileDialog = defineModel<EditProfileDialogState>("editProfileDialog", { required: true });
@@ -384,7 +384,7 @@ const selectedIconFrame = computed(() => iconFrames.value.find((item) => item.te
 
 const currentLanguages = computed(() => currentUser.value.$languages);
 const availableLanguages = computed(() => {
-  const options = authStore.cachedConfig.constants?.LANGUAGE.SPOKEN_LANGUAGE_OPTIONS ?? {};
+  const options = authStore.cachedConfig.constants?.LANGUAGE?.SPOKEN_LANGUAGE_OPTIONS ?? {};
   return Object.entries(options).map(([key, value]) => ({ key, value }));
 });
 const bannerTypeOptions = [
@@ -498,14 +498,12 @@ function showGallerySelectDialog() {
   const D = gallerySelectDialog.value;
   D.visible = true;
   D.isIconGallerySelectDialog = false;
-  refreshGalleryTable();
 }
 
 function showIconSelectDialog() {
   const D = gallerySelectDialog.value;
   D.visible = true;
   D.isIconGallerySelectDialog = true;
-  refreshGalleryTable();
 }
 
 function handleGalleryImageSelect({ imageUrl }: { imageUrl: string }) {

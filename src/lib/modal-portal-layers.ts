@@ -43,8 +43,7 @@ type ModalPortalLayer = {
 };
 
 export function acquireModalPortalLayer(): ModalPortalLayer {
-  const root = ensureModalPortalRoot();
-  if (!root) {
+  if (typeof document === "undefined") {
     return {
       element: undefined,
       bringToFront: () => undefined,
@@ -53,24 +52,22 @@ export function acquireModalPortalLayer(): ModalPortalLayer {
   }
 
   const element = document.createElement("div");
-  element.dataset["vrcxPortalLayer"] = "modal";
-  element.style.position = "relative";
-  element.style.isolation = "isolate";
-  root.appendChild(element);
+  let layer: HTMLDivElement | undefined;
 
   const bringToFront = () => {
-    nextLayerIndex += 1;
-    element.style.zIndex = String(BASE_Z_INDEX + nextLayerIndex * Z_STEP);
-    root.appendChild(element);
+    const root = ensureModalPortalRoot();
+    if (!root) return;
+    const parent = root.closest('[aria-hidden="true"], [inert]') ? document.body : root;
+    const next = document.createElement("div");
+    next.dataset["vrcxPortalLayer"] = "modal";
+    next.style.position = "relative";
+    next.style.isolation = "isolate";
+    next.style.zIndex = String(BASE_Z_INDEX + ++nextLayerIndex * Z_STEP);
+    next.appendChild(element);
+    layer?.remove();
+    parent.appendChild(next);
+    layer = next;
   };
 
-  const release = () => {
-    element.remove();
-  };
-
-  return {
-    element,
-    bringToFront,
-    release,
-  };
+  return { element, bringToFront, release: () => layer?.remove() };
 }

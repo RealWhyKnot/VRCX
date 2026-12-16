@@ -202,7 +202,7 @@
           <div class="flex justify-between align-bottom">
             <span class="text-base font-bold"
               >{{ t("dialog.user.groups.own_groups") }}
-              <span class="text-xs ml-1.5">{{ userDialog.userGroups.ownGroups.length }}/{{ cachedConfig?.constants?.GROUPS?.MAX_OWNED }}</span></span
+              <span class="text-xs ml-1.5">{{ userDialog.userGroups.ownGroups.length }}/{{ maxOwnedGroups }}</span></span
             >
 
             <TooltipWrapper v-if="currentUser.id === userDialog.id" :content="createGroupTooltip" side="top">
@@ -326,7 +326,7 @@ const {
 
 const groupSearchQuery = ref("");
 const groupSearchActive = computed(() => groupSearchQuery.value.trim().length > 0);
-const maxOwnedGroups = computed(() => cachedConfig.value.constants?.GROUPS.MAX_OWNED ?? 5);
+const maxOwnedGroups = computed(() => cachedConfig.value.constants?.GROUPS?.MAX_OWNED ?? 5);
 const isOwnedGroupLimitReached = computed(() => userDialog.value.userGroups.ownGroups.length >= maxOwnedGroups.value);
 const canCreateGroup = computed(
   () =>
