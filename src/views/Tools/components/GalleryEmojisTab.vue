@@ -70,26 +70,29 @@
       <span v-if="emojiAnimType" class="basis-full text-sm text-muted-foreground">{{ t("dialog.gallery_icons.flipbook_info") }}</span>
     </div>
     <ItemGroup class="grid gap-3 mt-3 grid-cols-[repeat(auto-fill,minmax(160px,1fr))]">
-      <Item v-for="image in emojiTable" :key="image.id" variant="outline" size="sm" class="p-0 x-hover-card hover:bg-accent hover:shadow-sm" as-child>
+      <Item v-for="(image, index) in emojiTable" :key="image.id" variant="outline" size="sm" class="p-0 x-hover-card hover:bg-accent hover:shadow-sm" as-child>
         <div v-if="latestFileUrl(image)" class="overflow-hidden">
-          <ItemHeader class="cursor-pointer" @click="openFullscreen(latestFileUrl(image), emojiFileName(image))">
-            <Emoji :image-url="latestFileUrl(image)" class="aspect-square w-full rounded-t-md" />
-          </ItemHeader>
-          <ItemContent class="min-w-0 px-2.5 pt-1.5 pb-0">
-            <ItemDescription class="text-xs flex items-center gap-1 flex-wrap">
-              <span v-if="image.loopStyle === 'pingpong'">
-                <RefreshCw class="size-3" />
-              </span>
-              <span>{{ image.animationStyle }}</span>
-              <span v-if="image.framesOverTime">{{ image.framesOverTime }}fps</span>
-              <span v-if="image.frames">{{ image.frames }}frames</span>
-            </ItemDescription>
-          </ItemContent>
-          <ItemFooter class="p-2 gap-1">
-            <Button size="icon-sm" variant="ghost" class="rounded-full text-destructive" @click="deleteEmoji(image.id)">
-              <Trash2 />
-            </Button>
-          </ItemFooter>
+          <GalleryCardMedia
+            :src="latestFileUrl(image)"
+            :name="image.name"
+            :index="index"
+            :file-name="() => emojiFileName(image)"
+            :remove="() => deleteEmoji(image.id)"
+          >
+            <template #preview>
+              <Emoji :image-url="latestFileUrl(image)" class="aspect-square w-full rounded-t-md" />
+            </template>
+            <ItemContent class="min-w-0 px-2.5 pt-1.5 pb-0">
+              <ItemDescription class="text-xs flex items-center gap-1 flex-wrap">
+                <span v-if="image.loopStyle === 'pingpong'">
+                  <RefreshCw class="size-3" />
+                </span>
+                <span>{{ image.animationStyle }}</span>
+                <span v-if="image.framesOverTime">{{ image.framesOverTime }}fps</span>
+                <span v-if="image.frames">{{ image.frames }}frames</span>
+              </ItemDescription>
+            </ItemContent>
+          </GalleryCardMedia>
         </div>
       </Item>
     </ItemGroup>
@@ -97,7 +100,7 @@
 </template>
 
 <script setup lang="ts">
-import { RefreshCw, Trash2, Upload } from "lucide-vue-next";
+import { RefreshCw, Upload } from "lucide-vue-next";
 import { storeToRefs } from "pinia";
 import { useI18n } from "vue-i18n";
 import Button from "@/components/ui/button/Button.vue";
@@ -106,9 +109,7 @@ import Checkbox from "@/components/ui/checkbox/Checkbox.vue";
 import Item from "@/components/ui/item/Item.vue";
 import ItemContent from "@/components/ui/item/ItemContent.vue";
 import ItemDescription from "@/components/ui/item/ItemDescription.vue";
-import ItemFooter from "@/components/ui/item/ItemFooter.vue";
 import ItemGroup from "@/components/ui/item/ItemGroup.vue";
-import ItemHeader from "@/components/ui/item/ItemHeader.vue";
 import NumberField from "@/components/ui/number-field/NumberField.vue";
 import NumberFieldContent from "@/components/ui/number-field/NumberFieldContent.vue";
 import NumberFieldDecrement from "@/components/ui/number-field/NumberFieldDecrement.vue";
@@ -119,9 +120,10 @@ import Emoji from "../../../components/Emoji.vue";
 import { openExternalLink } from "../../../shared/utils/app-actions";
 import { useGalleryStore } from "../../../stores/gallery";
 import { useUserStore } from "../../../stores/user";
-import { latestFileUrl, openFullscreen } from "../composables/gallery-file-actions";
+import { latestFileUrl } from "../composables/gallery-file-actions";
 import { useGalleryEmoji } from "../composables/use-gallery-emoji";
 import type { GalleryUpload } from "../composables/use-gallery-upload";
+import GalleryCardMedia from "./GalleryCardMedia.vue";
 
 const props = defineProps<{
   uploads: GalleryUpload;

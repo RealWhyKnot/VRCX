@@ -2627,6 +2627,8 @@
       "refresh": "Refresh",
       "upload": "Upload",
       "clear": "Clear",
+      "use_icon": "Use {label} as profile icon",
+      "favorite_print": "Favorite print {label}",
       "emoji_animation_styles": "Animation Styles",
       "emoji_animation_type": "Animated Emoji",
       "emoji_animation_fps": "FPS:",

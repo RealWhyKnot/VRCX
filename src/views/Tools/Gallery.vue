@@ -61,16 +61,20 @@
             </Button>
           </ButtonGroup>
           <ItemGroup class="grid gap-3 mt-3 grid-cols-[repeat(auto-fill,minmax(180px,1fr))]">
-            <Item v-for="image in galleryTable" :key="image.id" variant="outline" size="sm" class="p-0 x-hover-card hover:bg-accent hover:shadow-sm" as-child>
+            <Item
+              v-for="(image, index) in galleryTable"
+              :key="image.id"
+              variant="outline"
+              size="sm"
+              class="p-0 x-hover-card hover:bg-accent hover:shadow-sm"
+              as-child
+            >
               <div v-if="latestFileUrl(image)" class="overflow-hidden rounded-[inherit]">
-                <ItemHeader class="cursor-pointer" @click="openFullscreen(latestFileUrl(image))">
-                  <img :src="latestFileUrl(image)" loading="lazy" class="aspect-[4/3] w-full rounded-t-md object-cover" />
-                </ItemHeader>
-                <ItemFooter class="p-2 gap-1">
-                  <Button size="icon-sm" variant="ghost" class="rounded-full text-destructive" @click="deleteGalleryImage(image.id)">
-                    <Trash2 />
-                  </Button>
-                </ItemFooter>
+                <GalleryCardMedia :src="latestFileUrl(image)" :name="image.name" :index="index" :remove="() => deleteGalleryImage(image.id)">
+                  <template #preview>
+                    <img :src="latestFileUrl(image)" alt="" loading="lazy" class="aspect-[4/3] w-full rounded-t-md object-cover" />
+                  </template>
+                </GalleryCardMedia>
               </div>
             </Item>
           </ItemGroup>
@@ -96,7 +100,7 @@
           </ButtonGroup>
           <ItemGroup class="grid gap-3 mt-3 grid-cols-[repeat(auto-fill,minmax(160px,1fr))]">
             <Item
-              v-for="image in VRCPlusIconsTable"
+              v-for="(image, index) in VRCPlusIconsTable"
               :key="image.id"
               variant="outline"
               size="sm"
@@ -105,22 +109,23 @@
               as-child
             >
               <div v-if="latestFileUrl(image)" class="overflow-hidden rounded-[inherit]">
-                <ItemHeader class="cursor-pointer" @click="openFullscreen(latestFileUrl(image))">
-                  <img :src="latestFileUrl(image)" loading="lazy" class="aspect-square w-full rounded-t-md object-cover" />
-                </ItemHeader>
-                <ItemFooter class="p-2 gap-1">
-                  <Button size="icon-sm" variant="ghost" class="rounded-full text-destructive" @click="deleteVRCPlusIcon(image.id)">
-                    <Trash2 />
-                  </Button>
-                  <Button
-                    size="icon-sm"
-                    class="rounded-full"
-                    :variant="compareCurrentVRCPlusIcon(image.id) ? 'default' : 'ghost'"
-                    @click="setUserIcon(image.id)"
-                  >
-                    <Check />
-                  </Button>
-                </ItemFooter>
+                <GalleryCardMedia :src="latestFileUrl(image)" :name="image.name" :index="index" :remove="() => deleteVRCPlusIcon(image.id)">
+                  <template #preview>
+                    <img :src="latestFileUrl(image)" alt="" loading="lazy" class="aspect-square w-full rounded-t-md object-cover" />
+                  </template>
+                  <template #actions="{ label }">
+                    <Button
+                      size="icon-sm"
+                      class="rounded-full"
+                      :aria-label="t('dialog.gallery_icons.use_icon', { label })"
+                      :aria-pressed="compareCurrentVRCPlusIcon(image.id)"
+                      :variant="compareCurrentVRCPlusIcon(image.id) ? 'default' : 'ghost'"
+                      @click="setUserIcon(image.id)"
+                    >
+                      <Check />
+                    </Button>
+                  </template>
+                </GalleryCardMedia>
               </div>
             </Item>
           </ItemGroup>
@@ -145,16 +150,20 @@
             </Button>
           </ButtonGroup>
           <ItemGroup class="grid gap-3 mt-3 grid-cols-[repeat(auto-fill,minmax(160px,1fr))]">
-            <Item v-for="image in stickerTable" :key="image.id" variant="outline" size="sm" class="p-0 x-hover-card hover:bg-accent hover:shadow-sm" as-child>
+            <Item
+              v-for="(image, index) in stickerTable"
+              :key="image.id"
+              variant="outline"
+              size="sm"
+              class="p-0 x-hover-card hover:bg-accent hover:shadow-sm"
+              as-child
+            >
               <div v-if="latestFileUrl(image)" class="overflow-hidden">
-                <ItemHeader class="cursor-pointer" @click="openFullscreen(latestFileUrl(image))">
-                  <img :src="latestFileUrl(image)" loading="lazy" class="aspect-square w-full rounded-t-md object-cover" />
-                </ItemHeader>
-                <ItemFooter class="p-2 gap-1">
-                  <Button size="icon-sm" variant="ghost" class="rounded-full text-destructive" @click="deleteSticker(image.id)">
-                    <Trash2 />
-                  </Button>
-                </ItemFooter>
+                <GalleryCardMedia :src="latestFileUrl(image)" :name="image.name" :index="index" :remove="() => deleteSticker(image.id)">
+                  <template #preview>
+                    <img :src="latestFileUrl(image)" alt="" loading="lazy" class="aspect-square w-full rounded-t-md object-cover" />
+                  </template>
+                </GalleryCardMedia>
               </div>
             </Item>
           </ItemGroup>
@@ -183,7 +192,7 @@
 </template>
 
 <script setup lang="ts">
-import { ArrowLeft, Check, RefreshCw, Trash2, Upload, X } from "lucide-vue-next";
+import { ArrowLeft, Check, RefreshCw, Upload, X } from "lucide-vue-next";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { toast } from "vue-sonner";
@@ -193,9 +202,7 @@ import type { ImageMask } from "vrchat";
 import Button from "@/components/ui/button/Button.vue";
 import ButtonGroup from "@/components/ui/button-group/ButtonGroup.vue";
 import Item from "@/components/ui/item/Item.vue";
-import ItemFooter from "@/components/ui/item/ItemFooter.vue";
 import ItemGroup from "@/components/ui/item/ItemGroup.vue";
-import ItemHeader from "@/components/ui/item/ItemHeader.vue";
 import TabsUnderline from "@/components/ui/tabs/TabsUnderline.vue";
 import { extractFileId } from "../../shared/utils/file-utils";
 import { userRequest } from "../../api/user";
@@ -206,11 +213,12 @@ import { useGalleryStore } from "../../stores/gallery";
 import { useUserStore } from "../../stores/user";
 import { AppDebug } from "../../services/app-config";
 import ImageCropDialog from "../../components/dialogs/ImageCropDialog.vue";
+import GalleryCardMedia from "./components/GalleryCardMedia.vue";
 import GalleryEmojisTab from "./components/GalleryEmojisTab.vue";
 import GalleryInventoryTab from "./components/GalleryInventoryTab.vue";
 import GalleryManagerButton from "./components/GalleryManagerButton.vue";
 import GalleryPrintsTab from "./components/GalleryPrintsTab.vue";
-import { deleteFileAndRemove, latestFileUrl, logError, openFullscreen, readFileToBase64Str, triggerFileInput } from "./composables/gallery-file-actions";
+import { deleteFileAndRemove, latestFileUrl, logError, readFileToBase64Str, triggerFileInput } from "./composables/gallery-file-actions";
 import { useGalleryUpload } from "./composables/use-gallery-upload";
 
 defineOptions({ name: "GalleryView" });

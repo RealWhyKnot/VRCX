@@ -27,7 +27,7 @@
     </div>
     <ItemGroup class="grid gap-3 mt-3 grid-cols-[repeat(auto-fill,minmax(180px,1fr))]">
       <Item
-        v-for="item in filteredInventoryTable"
+        v-for="(item, index) in filteredInventoryTable"
         :key="item.id"
         variant="outline"
         size="sm"
@@ -35,26 +35,28 @@
         as-child
       >
         <div class="overflow-hidden">
-          <ItemHeader class="cursor-pointer" @click="openFullscreen(item.imageUrl)">
-            <img :src="item.imageUrl" loading="lazy" class="aspect-square w-full rounded-t-md object-cover" />
-          </ItemHeader>
-          <ItemContent class="min-w-0 px-2.5 pt-1.5 pb-0">
-            <ItemTitle class="truncate text-sm">
-              {{ item.name }}
-            </ItemTitle>
-            <ItemDescription v-if="item.description" class="text-xs truncate">
-              {{ item.description }}
-            </ItemDescription>
-            <ItemDescription class="text-[11px] truncate font-mono">
-              {{ formatDateFilter(item.created_at, "long") }}
-            </ItemDescription>
-            <ItemDescription class="text-xs">{{ item.itemTypeLabel || item.itemType }}</ItemDescription>
-          </ItemContent>
-          <ItemFooter v-if="item.itemType === 'bundle'" class="p-2">
-            <Button size="sm" @click="consumeInventoryBundle(item.id)">
-              {{ t("dialog.gallery_icons.consume_bundle") }}
-            </Button>
-          </ItemFooter>
+          <GalleryCardMedia :src="item.imageUrl" :name="item.name" :index="index">
+            <template #preview>
+              <img :src="item.imageUrl" alt="" loading="lazy" class="aspect-square w-full rounded-t-md object-cover" />
+            </template>
+            <ItemContent class="min-w-0 px-2.5 pt-1.5 pb-0">
+              <ItemTitle class="truncate text-sm">
+                {{ item.name }}
+              </ItemTitle>
+              <ItemDescription v-if="item.description" class="text-xs truncate">
+                {{ item.description }}
+              </ItemDescription>
+              <ItemDescription class="text-[11px] truncate font-mono">
+                {{ formatDateFilter(item.created_at, "long") }}
+              </ItemDescription>
+              <ItemDescription class="text-xs">{{ item.itemTypeLabel || item.itemType }}</ItemDescription>
+            </ItemContent>
+            <template v-if="item.itemType === 'bundle'" #actions>
+              <Button size="sm" @click="consumeInventoryBundle(item.id)">
+                {{ t("dialog.gallery_icons.consume_bundle") }}
+              </Button>
+            </template>
+          </GalleryCardMedia>
         </div>
       </Item>
     </ItemGroup>
@@ -69,9 +71,7 @@ import ButtonGroup from "@/components/ui/button-group/ButtonGroup.vue";
 import Item from "@/components/ui/item/Item.vue";
 import ItemContent from "@/components/ui/item/ItemContent.vue";
 import ItemDescription from "@/components/ui/item/ItemDescription.vue";
-import ItemFooter from "@/components/ui/item/ItemFooter.vue";
 import ItemGroup from "@/components/ui/item/ItemGroup.vue";
-import ItemHeader from "@/components/ui/item/ItemHeader.vue";
 import ItemTitle from "@/components/ui/item/ItemTitle.vue";
 import Select from "@/components/ui/select/Select.vue";
 import SelectContent from "@/components/ui/select/SelectContent.vue";
@@ -80,8 +80,8 @@ import SelectItem from "@/components/ui/select/SelectItem.vue";
 import SelectTrigger from "@/components/ui/select/SelectTrigger.vue";
 import SelectValue from "@/components/ui/select/SelectValue.vue";
 import { formatDateFilter } from "../../../coordinators/date-coordinator";
-import { openFullscreen } from "../composables/gallery-file-actions";
 import { useGalleryInventory } from "../composables/use-gallery-inventory";
+import GalleryCardMedia from "./GalleryCardMedia.vue";
 
 const { t } = useI18n();
 
