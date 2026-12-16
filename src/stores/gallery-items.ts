@@ -1,6 +1,17 @@
 import type { Ref } from "vue";
+import type { GalleryFile } from "./gallery-types";
 
 type GalleryItem = { id: string };
+
+export function latestGalleryVersion(file: GalleryFile) {
+  const version = Array.isArray(file.versions) ? file.versions.at(-1) : undefined;
+  const url = version?.file?.url;
+  return typeof url === "string" && url.trim() ? version : undefined;
+}
+
+export function latestFileUrl(file: GalleryFile): string {
+  return latestGalleryVersion(file)?.file?.url ?? "";
+}
 
 export function addGalleryItem<T extends GalleryItem>(items: T[], item: T | null | undefined) {
   if (!item?.id) {

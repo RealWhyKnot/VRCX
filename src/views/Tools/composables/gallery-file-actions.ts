@@ -6,11 +6,6 @@ export function logError(error: unknown) {
   console.error(error);
 }
 
-export function latestFileUrl(file: GalleryFile): string {
-  const latestVersion = file.versions.at(-1);
-  return latestVersion?.file?.url ?? "";
-}
-
 export function openFullscreen(imageUrl: string | undefined, fileName?: string) {
   useGalleryStore().showFullscreenImageDialog(imageUrl ?? "", fileName ?? "");
 }

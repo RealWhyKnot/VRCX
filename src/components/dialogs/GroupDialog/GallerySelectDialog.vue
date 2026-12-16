@@ -64,7 +64,7 @@ import { useUserStore } from "../../../stores/user";
 import { vrcPlusIconRequest } from "../../../api/vrc-plus-icon";
 import { vrcPlusImageRequest } from "../../../api/vrc-plus-image";
 import { computed, ref, watch } from "vue";
-import { addGalleryUpload } from "../../../stores/gallery-items";
+import { addGalleryUpload, latestGalleryVersion } from "../../../stores/gallery-items";
 import { readFileAsBase64, withUploadTimeout } from "../../../shared/utils/image-upload";
 import Spinner from "@/components/ui/spinner/Spinner.vue";
 import type { GallerySelectDialogState, GallerySelectionPayload } from "./group-dialog-types";
@@ -97,7 +97,7 @@ const imageLimit = computed(() => (isIconPicker.value ? cachedPermissions.value.
 const isRefreshing = computed(() => (isIconPicker.value ? gallery.galleryDialogIconsLoading : gallery.galleryDialogGalleryLoading));
 const choices = computed(() =>
   imageTable.value.flatMap((image) => {
-    const version = image.versions.at(-1);
+    const version = latestGalleryVersion(image);
     const url = version?.file?.url;
     return url ? [{ id: image.id, name: image.name, url, version: version.version }] : [];
   })

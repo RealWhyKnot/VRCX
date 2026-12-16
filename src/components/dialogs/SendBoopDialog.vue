@@ -25,16 +25,17 @@
       </div>
 
       <div v-if="isLocalUserVrcPlusSupporter" class="grid max-h-[60vh] grid-cols-[repeat(auto-fill,minmax(88px,1fr))] -m-1 gap-2 overflow-y-auto p-1">
-        <template v-for="image in emojiTable" :key="image.id">
+        <template v-for="(image, index) in emojiTable" :key="image.id">
           <button
-            v-if="emojiImageUrl(image)"
+            v-if="latestFileUrl(image)"
             type="button"
-            class="flex aspect-square cursor-pointer items-center justify-center rounded-md border p-0.5 transition-colors"
+            class="flex aspect-square cursor-pointer items-center justify-center rounded-md border p-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-ring"
             :class="image.id === fileId ? 'border-primary' : 'border-transparent hover:bg-accent'"
+            :aria-label="[t('dialog.gallery_icons.emoji'), index + 1, image.name].filter(Boolean).join(' ')"
             :aria-pressed="image.id === fileId"
             @click="fileId = image.id ?? ''"
           >
-            <Emoji :image-url="emojiImageUrl(image)" class="size-full" />
+            <Emoji :image-url="latestFileUrl(image)" class="size-full" />
           </button>
         </template>
       </div>
@@ -65,7 +66,7 @@ import { miscRequest } from "../../api/misc";
 import { notificationRequest } from "../../api/notification";
 import { queryRequest } from "../../api/query-request";
 import { useGalleryStore } from "../../stores/gallery";
-import type { GalleryFile } from "../../stores/gallery-types";
+import { latestFileUrl } from "../../stores/gallery-items";
 import { useNotificationStore } from "../../stores/notification";
 import { useUserStore } from "../../stores/user";
 import { logFailure } from "../../stores/log-failure";
@@ -114,10 +115,6 @@ const emojiModel = computed({
     fileId.value = value ?? "";
   },
 });
-
-function emojiImageUrl(image: GalleryFile) {
-  return image.versions.at(-1)?.file?.url ?? "";
-}
 
 function getEmojiValue(emojiName: string) {
   if (!emojiName) {

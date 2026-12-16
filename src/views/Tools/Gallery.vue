@@ -188,7 +188,8 @@ import GalleryInventoryTab from "./components/GalleryInventoryTab.vue";
 import GalleryManagerButton from "./components/GalleryManagerButton.vue";
 import GalleryPrintsTab from "./components/GalleryPrintsTab.vue";
 import GalleryUploadGrid from "./components/GalleryUploadGrid.vue";
-import { deleteFileAndRemove, latestFileUrl, logError, triggerFileInput } from "./composables/gallery-file-actions";
+import { latestFileUrl } from "../../stores/gallery-items";
+import { deleteFileAndRemove, logError, triggerFileInput } from "./composables/gallery-file-actions";
 import { useGalleryUpload } from "./composables/use-gallery-upload";
 
 defineOptions({ name: "GalleryView" });

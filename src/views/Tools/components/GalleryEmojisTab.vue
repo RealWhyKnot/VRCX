@@ -103,7 +103,7 @@ import VirtualCombobox from "@/components/ui/virtual-combobox/VirtualCombobox.vu
 import Emoji from "../../../components/Emoji.vue";
 import { openExternalLink } from "../../../shared/utils/app-actions";
 import { useGalleryStore } from "../../../stores/gallery";
-import { latestFileUrl } from "../composables/gallery-file-actions";
+import { latestFileUrl } from "../../../stores/gallery-items";
 import { useGalleryEmoji } from "../composables/use-gallery-emoji";
 import type { GalleryUpload } from "../composables/use-gallery-upload";
 import GalleryCardMedia from "./GalleryCardMedia.vue";
