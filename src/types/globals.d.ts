@@ -41,6 +41,8 @@ type HostAppApi = {
   OpenLink(url: string): Promise<void>;
   OpenDiscordProfile(discordId: string): Promise<void>;
   OpenSteamStorePage(appId: number): Promise<void>;
+  IsInventoryManagerInstalled(): Promise<boolean>;
+  OpenInventoryManager(): Promise<boolean>;
   GetLaunchCommand(): Promise<string | null>;
   IPCAnnounceStart(): Promise<void>;
   SendIpc(type: string, data: string): Promise<void>;

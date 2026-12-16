@@ -3535,6 +3535,7 @@
       "invalid_path": "Invalid path, you must enter VRChat folder or launch.exe"
     },
     "gallery": {
+      "inventory_manager_unavailable": "Unable to open VRCInventoryManager. Check that it’s still installed.",
       "uploaded": "Gallery image uploaded",
       "failed": "Failed to upload gallery image",
       "profile_pic_changed": "Profile picture changed",

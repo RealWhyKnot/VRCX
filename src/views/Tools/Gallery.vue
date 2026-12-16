@@ -1,11 +1,12 @@
 <template>
-  <div class="gallery-page x-container">
-    <div class="flex items-center gap-2 ml-2">
+  <div class="gallery-page x-container @container">
+    <div class="flex flex-wrap items-center gap-2 ml-2">
       <Button variant="ghost" size="sm" class="mr-3" @click="goBack">
         <ArrowLeft />
         {{ t("nav_tooltip.tools") }}
       </Button>
-      <span class="header">{{ t("dialog.gallery_icons.header") }}</span>
+      <span class="header flex-1 min-w-0 @max-[44rem]:not-last:order-last @max-[44rem]:not-last:basis-full">{{ t("dialog.gallery_icons.header") }}</span>
+      <GalleryManagerButton v-if="activeTab === 'emojis' || activeTab === 'stickers'" :key="activeTab" />
     </div>
     <TabsUnderline v-model="activeTab" :items="galleryTabs" :unmount-on-hide="false">
       <template #label-gallery>
@@ -207,6 +208,7 @@ import { AppDebug } from "../../services/app-config";
 import ImageCropDialog from "../../components/dialogs/ImageCropDialog.vue";
 import GalleryEmojisTab from "./components/GalleryEmojisTab.vue";
 import GalleryInventoryTab from "./components/GalleryInventoryTab.vue";
+import GalleryManagerButton from "./components/GalleryManagerButton.vue";
 import GalleryPrintsTab from "./components/GalleryPrintsTab.vue";
 import { deleteFileAndRemove, latestFileUrl, logError, openFullscreen, readFileToBase64Str, triggerFileInput } from "./composables/gallery-file-actions";
 import { useGalleryUpload } from "./composables/use-gallery-upload";
