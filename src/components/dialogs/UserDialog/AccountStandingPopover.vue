@@ -3,7 +3,7 @@
     <PopoverTrigger as-child>
       <button
         type="button"
-        class="inline-flex h-5 cursor-pointer rounded-md outline-none hover:brightness-125 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        class="inline-flex h-5 cursor-pointer rounded-md outline-none hover:brightness-125 focus-visible:ring-[3px] focus-visible:ring-ring"
         :title="t('dialog.user.tags.account_standing')"
       >
         <Badge variant="outline" class="h-5 px-1.5 text-xs leading-none capitalize" :class="standingClass">
