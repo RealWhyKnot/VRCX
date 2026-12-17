@@ -24,6 +24,8 @@ const props = withDefaults(
     modelValue?: string | number | null | undefined;
     class?: ClassValue | undefined;
     inputClass?: ClassValue | undefined;
+    disabled?: boolean;
+    readonly?: boolean;
     clearable?: boolean;
     showCount?: boolean;
     maxlength?: number | undefined;
@@ -75,10 +77,7 @@ const inputAttrs = computed(() => {
   };
 });
 
-const isDisabled = computed(() => {
-  const { disabled } = attrs;
-  return Boolean(disabled);
-});
+const canClear = computed(() => props.clearable && !props.readonly && !props.disabled && valueLength.value > 0);
 
 function resolveTextareaEl() {
   const el = textareaRef.value?.$el;
@@ -104,8 +103,9 @@ function resizeTextarea() {
 }
 
 async function clearValue() {
-  if (isDisabled.value) return;
+  if (!canClear.value) return;
   modelValue.value = "";
+  resolveTextareaEl()?.focus();
   emit("input", "");
   emit("change", "");
   await nextTick();
@@ -145,7 +145,7 @@ watch(
 </script>
 
 <template>
-  <InputGroup :class="wrapperClass" :style="wrapperStyle" :data-disabled="isDisabled ? 'true' : undefined">
+  <InputGroup :class="wrapperClass" :style="wrapperStyle" :data-disabled="props.disabled ? 'true' : undefined">
     <InputGroupAddon v-if="$slots['leading']" align="block-start">
       <slot name="leading" />
     </InputGroupAddon>
@@ -154,6 +154,8 @@ watch(
       v-model="modelValue"
       :class="inputClass"
       :rows="props.rows"
+      :disabled="props.disabled"
+      :readonly="props.readonly"
       v-bind="inputAttrs"
       @input="handleInput"
       @change="handleChange"
@@ -161,8 +163,8 @@ watch(
     <InputGroupAddon v-if="$slots['trailing']" align="block-end">
       <slot name="trailing" />
     </InputGroupAddon>
-    <InputGroupAddon v-if="props.clearable && valueLength > 0" align="inline-end">
-      <InputGroupButton size="icon-xs" :disabled="isDisabled" @click="clearValue">
+    <InputGroupAddon v-if="canClear" align="inline-end">
+      <InputGroupButton size="icon-xs" @click="clearValue">
         <X class="size-3.5" />
         <span class="sr-only">Clear</span>
       </InputGroupButton>

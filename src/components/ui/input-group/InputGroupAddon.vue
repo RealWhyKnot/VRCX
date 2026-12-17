@@ -23,7 +23,7 @@ function handleInputGroupAddonClick(event: MouseEvent) {
     return;
   }
   if (currentTarget instanceof HTMLElement && currentTarget.parentElement) {
-    currentTarget.parentElement.querySelector("input")?.focus();
+    currentTarget.parentElement.querySelector<HTMLElement>(":scope > [data-slot=input-group-control]")?.focus();
   }
 }
 </script>
