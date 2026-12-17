@@ -72,16 +72,7 @@ const {
         </SelectContent>
       </Select>
 
-      <InputGroupField
-        :id="statusId"
-        v-model="editProfileDialog.statusDescription"
-        class="min-w-0"
-        size="sm"
-        :placeholder="t('dialog.social_status.status_placeholder')"
-        :maxlength="32"
-        clearable
-      >
-      </InputGroupField>
+      <InputGroupField :id="statusId" v-model="editProfileDialog.statusDescription" class="min-w-0" size="sm" :maxlength="32" clearable />
       <DropdownMenu>
         <DropdownMenuTrigger as-child>
           <InputGroupButton variant="outline" size="icon-sm" :aria-label="t('dialog.social_status.history')">

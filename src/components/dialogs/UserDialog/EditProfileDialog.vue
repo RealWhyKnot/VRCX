@@ -5,9 +5,7 @@
         <DialogTitle>{{ t("dialog.user.actions.edit_profile") }}</DialogTitle>
       </DialogHeader>
 
-      <div
-        class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-4 py-2 sm:px-6 space-y-4 [&>section]:rounded-lg [&>section]:border [&>section]:border-border [&>section]:bg-muted/20 [&>section]:p-3 sm:[&>section]:p-4"
-      >
+      <div class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden divide-y px-4 sm:px-6 [&>section]:py-4 [&>section:first-child]:pt-2">
         <EditProfileSocialStatusSection v-model:edit-profile-dialog="editProfileDialog" />
         <section class="space-y-3">
           <h3 class="text-sm font-semibold">{{ t("dialog.edit_profile.icon") }}</h3>
@@ -80,15 +78,7 @@
           <h3 class="text-sm font-semibold">
             <label :for="pronounsId">{{ t("dialog.pronouns.header") }}</label>
           </h3>
-          <InputGroupTextareaField
-            :id="pronounsId"
-            v-model="editProfileDialog.pronouns"
-            :maxlength="32"
-            :rows="1"
-            input-class="min-h-0 py-2"
-            :placeholder="t('dialog.pronouns.pronouns_placeholder')"
-            show-count
-          />
+          <InputGroupTextareaField :id="pronounsId" v-model="editProfileDialog.pronouns" :maxlength="32" :rows="1" input-class="min-h-0 py-2" show-count />
         </section>
 
         <section class="space-y-3">
@@ -96,15 +86,7 @@
             <label :for="bioId">{{ t("dialog.bio.header") }}</label>
           </h3>
 
-          <InputGroupTextareaField
-            :id="bioId"
-            v-model="editProfileDialog.bio"
-            :maxlength="512"
-            :rows="5"
-            :placeholder="t('dialog.bio.bio_placeholder')"
-            show-count
-            autosize
-          />
+          <InputGroupTextareaField :id="bioId" v-model="editProfileDialog.bio" :maxlength="512" :rows="5" show-count autosize />
 
           <InputGroupAction
             v-for="(link, index) in editProfileDialog.bioLinks"
@@ -307,7 +289,7 @@
         <span role="alert" class="text-sm">{{ t("message.user.load_failed") }}</span>
         <Button size="sm" variant="outline" @click="showEditProfileDialog">{{ t("common.actions.retry") }}</Button>
       </div>
-      <DialogFooter class="px-4 py-3 sm:px-6 sm:py-4">
+      <DialogFooter class="flex-row flex-wrap justify-end border-t px-4 py-3 sm:px-6 sm:py-4">
         <Button variant="outline" :disabled="editProfileDialog.loading" @click="editProfileDialog.visible = false">
           {{ t("dialog.user.note_memo.cancel") }}
         </Button>
