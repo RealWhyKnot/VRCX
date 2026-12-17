@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useId } from "vue";
 import { storeToRefs } from "pinia";
 import { useI18n } from "vue-i18n";
 import { Bookmark, History, X } from "lucide-vue-next";
@@ -22,6 +23,7 @@ import type { EditProfileDialogState } from "@/stores/user-state";
 import { useEditProfileStatus } from "./composables/use-edit-profile-status";
 
 const { t } = useI18n();
+const statusId = useId();
 const { currentUser } = storeToRefs(useUserStore());
 const editProfileDialog = defineModel<EditProfileDialogState>("editProfileDialog", { required: true });
 const {
@@ -41,7 +43,9 @@ const {
 
 <template>
   <section class="space-y-3">
-    <h3 class="text-sm font-semibold">{{ t("dialog.social_status.header") }}</h3>
+    <h3 class="text-sm font-semibold">
+      <label :for="statusId">{{ t("dialog.social_status.header") }}</label>
+    </h3>
 
     <div class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:grid-cols-[10.5rem_minmax(0,1fr)_auto]">
       <Select :model-value="editProfileDialog.status" :disabled="editProfileDialog.loading" @update:model-value="handleSocialStatusChange">
@@ -69,6 +73,7 @@ const {
       </Select>
 
       <InputGroupField
+        :id="statusId"
         v-model="editProfileDialog.statusDescription"
         class="min-w-0"
         size="sm"

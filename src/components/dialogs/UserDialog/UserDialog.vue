@@ -34,7 +34,7 @@
         </template>
 
         <template #Groups>
-          <UserDialogGroupsTab ref="groupsTabRef" />
+          <UserDialogGroupsTab ref="groupsTabRef" @loaded="props.updatePreviousId('group', $event)" />
         </template>
 
         <template #Worlds>
@@ -321,8 +321,8 @@ function handleUserDialogTab(tabName: string) {
     }
   } else if (tabName === "Groups") {
     if (props.previousIds.group !== userId) {
-      props.updatePreviousId("group", userId);
-      groupsTabRef.value?.getUserGroups(userId);
+      props.updatePreviousId("group", "");
+      void groupsTabRef.value?.getUserGroups(userId, true);
     }
   } else if (tabName === "Avatars") {
     avatarsTabRef.value?.setUserDialogAvatars(userId);

@@ -1,15 +1,21 @@
 <template>
-  <div class="box-border flex items-center p-1.5 text-[13px] cursor-pointer w-41.75 hover:rounded-[25px_5px_5px_25px]" @click="handleViewDetails">
-    <div class="relative inline-block flex-none size-9 mr-2.5">
+  <button
+    type="button"
+    class="box-border flex items-center p-1.5 text-left text-[13px] cursor-pointer w-full sm:w-41.75 max-w-full rounded-md hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+    :title="group.name || group.id"
+    :disabled="!group.id"
+    @click="handleViewDetails"
+  >
+    <span class="relative inline-block flex-none size-9 mr-2.5">
       <Avatar class="size-9">
         <AvatarImage :src="group.iconUrl ?? ''" class="object-cover" />
         <AvatarFallback>
           <Users class="size-4 text-muted-foreground" />
         </AvatarFallback>
       </Avatar>
-    </div>
-    <div class="flex-1 overflow-hidden">
-      <span class="block truncate font-medium leading-4.5" v-text="group.name"></span>
+    </span>
+    <span class="flex-1 overflow-hidden">
+      <span class="block truncate font-medium leading-4.5" v-text="group.name || group.id"></span>
       <span class="truncate text-xs inline-flex! items-center">
         <TooltipWrapper v-if="group.isRepresenting" side="top" :content="t('dialog.group.members.representing')">
           <Tag class="mr-1.5" />
@@ -20,10 +26,10 @@
           </template>
           <Eye class="mr-1.5" />
         </TooltipWrapper>
-        <span>({{ group.memberCount }})</span>
+        <span v-if="group.memberCount != null">({{ group.memberCount }})</span>
       </span>
-    </div>
-  </div>
+    </span>
+  </button>
 </template>
 
 <script setup lang="ts">
@@ -55,6 +61,6 @@ const memberVisibility = computed(() => {
 });
 
 function handleViewDetails() {
-  showGroupDialog(props.group.id ?? "");
+  if (props.group.id) showGroupDialog(props.group.id);
 }
 </script>

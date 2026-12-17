@@ -1,10 +1,11 @@
-import { nextTick, ref } from "vue";
+import { computed, nextTick, ref } from "vue";
 import type { Ref } from "vue";
+import { useI18n } from "vue-i18n";
 import { toast } from "vue-sonner";
 import type { GroupUserVisibility } from "vrchat";
 
 import { useOptionKeySelect } from "../../../composables/use-option-key-select";
-import { leaveGroup, setGroupVisibility, updateInGameGroupOrder } from "../../../coordinators/group-membership-coordinator";
+import { leaveGroup, saveInGameGroupOrder, setGroupVisibility, updateInGameGroupOrder } from "../../../coordinators/group-membership-coordinator";
 import type { useGroupStore } from "../../../stores/group";
 import { logError } from "../../../stores/notification/errors";
 import type { useUserStore } from "../../../stores/user";
@@ -22,10 +23,17 @@ type UserDialogGroupEditingDeps = {
 };
 
 export function useUserDialogGroupEditing({ userDialog, currentUser, currentUserGroups, inGameGroupOrder }: UserDialogGroupEditingDeps) {
+  const { t } = useI18n();
+  let savedOrder: string[] = [];
+  let latestSave: Promise<boolean> | undefined;
   const userDialogGroupEditMode = ref(false);
+  const isGroupOrderLoading = ref(false);
   const userDialogGroupEditGroups = ref<VrcxGroup[]>([]);
-  const userDialogGroupAllSelected = ref(false);
-  const userDialogGroupEditSelectedGroupIds = ref<string[]>([]);
+  const userDialogGroupEditSelectedGroupIds = ref(new Set<string>());
+  const userDialogGroupAllSelected = computed(
+    () => userDialogGroupEditGroups.value.length > 0 && userDialogGroupEditSelectedGroupIds.value.size === userDialogGroupEditGroups.value.length
+  );
+  const inGamePositions = computed(() => new Map(inGameGroupOrder.value.map((id, index) => [id, index])));
 
   const { selectedKey: userDialogGroupSortingKey, selectByKey: setUserDialogGroupSortingByKey } = useOptionKeySelect(
     userDialogGroupSortingOptions,
@@ -55,26 +63,18 @@ export function useUserDialogGroupEditing({ userDialog, currentUser, currentUser
   }
 
   function sortGroupsByInGame(a: UserDialogGroup, b: UserDialogGroup) {
-    const aIndex = inGameGroupOrder.value.indexOf(a.id ?? "");
-    const bIndex = inGameGroupOrder.value.indexOf(b.id ?? "");
-    if (aIndex === -1 && bIndex === -1) {
-      return 0;
-    }
-    if (aIndex === -1) {
-      return 1;
-    }
-    if (bIndex === -1) {
-      return -1;
-    }
-    return aIndex - bIndex;
+    const positions = inGamePositions.value;
+    return (positions.get(a.id ?? "") ?? positions.size) - (positions.get(b.id ?? "") ?? positions.size);
   }
 
   async function sortCurrentUserGroups() {
     const D = userDialog.value;
+    const groups = D.userGroups;
+    const order = D.groupSorting.value;
 
     let sortMethod: (a: UserDialogGroup, b: UserDialogGroup) => number = () => 0;
 
-    switch (D.groupSorting.value) {
+    switch (order) {
       case "alphabetical":
         sortMethod = compareByName;
         break;
@@ -87,50 +87,81 @@ export function useUserDialogGroupEditing({ userDialog, currentUser, currentUser
         break;
     }
 
-    userDialog.value.userGroups.ownGroups.sort(sortMethod);
-    userDialog.value.userGroups.mutualGroups.sort(sortMethod);
-    userDialog.value.userGroups.remainingGroups.sort(sortMethod);
+    if (groups !== D.userGroups || order !== D.groupSorting.value) return;
+    groups.groups.sort(sortMethod);
+    groups.ownGroups.sort(sortMethod);
+    groups.mutualGroups.sort(sortMethod);
+    groups.remainingGroups.sort(sortMethod);
+  }
+
+  function resetGroupEditing() {
+    userDialogGroupEditMode.value = false;
+    userDialogGroupEditGroups.value = [];
+    userDialogGroupEditSelectedGroupIds.value.clear();
   }
 
   async function exitEditModeCurrentUserGroups() {
-    userDialogGroupEditMode.value = false;
-    userDialogGroupEditGroups.value = [];
-    userDialogGroupEditSelectedGroupIds.value = [];
-    userDialogGroupAllSelected.value = false;
+    resetGroupEditing();
     await sortCurrentUserGroups();
   }
 
   async function editModeCurrentUserGroups() {
-    await updateInGameGroupOrder();
+    const groups = userDialog.value.userGroups;
+    const userId = currentUser.value.id;
+    const canEdit = () => userDialog.value.id === userId && currentUser.value.id === userId && !userDialog.value.isGroupsLoading;
+    if (!userId || !canEdit() || isGroupOrderLoading.value || userDialogGroupEditMode.value) return;
+    isGroupOrderLoading.value = true;
+    try {
+      await updateInGameGroupOrder();
+    } finally {
+      isGroupOrderLoading.value = false;
+    }
+    if (groups !== userDialog.value.userGroups || !canEdit()) return;
     userDialogGroupEditGroups.value = Array.from(currentUserGroups.value.values());
-    inGameGroupOrder.value = normalizeGroupOrder(
+    savedOrder = normalizeGroupOrder(
       inGameGroupOrder.value,
       userDialogGroupEditGroups.value.map((group) => group.id ?? "")
     );
+    inGameGroupOrder.value = savedOrder.slice();
     userDialogGroupEditGroups.value.sort(sortGroupsByInGame);
     userDialogGroupEditMode.value = true;
   }
 
-  async function saveInGameGroupOrder() {
+  function sortEditedGroups() {
+    const focused = document.activeElement;
     userDialogGroupEditGroups.value.sort(sortGroupsByInGame);
-    try {
-      await window.AppApi.SetVRChatRegistryKey(`VRC_GROUP_ORDER_${currentUser.value.id}`, JSON.stringify(inGameGroupOrder.value), 3);
-    } catch (err) {
-      console.error(err);
-      toast.error("Failed to save in-game group order");
+    if (focused instanceof HTMLElement && focused !== document.body) {
+      nextTick(() => {
+        if (focused.isConnected && document.activeElement === document.body) focused.focus();
+      }).catch(logError);
+    }
+  }
+
+  async function moveGroup(groupId: string, target: number) {
+    const userId = currentUser.value.id;
+    if (!userId || userDialog.value.id !== userId || !userDialogGroupEditMode.value || !moveGroupInOrder(inGameGroupOrder.value, groupId, target)) return;
+    const groups = userDialogGroupEditGroups.value;
+    sortEditedGroups();
+    const order = inGameGroupOrder.value.slice();
+    const pending = saveInGameGroupOrder(order);
+    latestSave = pending;
+    const wasSaved = await pending;
+    if (currentUser.value.id !== userId) return;
+    if (wasSaved) {
+      savedOrder = order;
+    } else if (pending === latestSave) {
+      inGameGroupOrder.value = savedOrder.slice();
+      if (userDialogGroupEditGroups.value === groups) sortEditedGroups();
+      toast.error(t("dialog.user.groups.order_save_failed"));
     }
   }
 
   function selectAllGroups() {
-    const isAllSelected = userDialogGroupEditSelectedGroupIds.value.length === userDialogGroupEditGroups.value.length;
-
-    userDialogGroupEditSelectedGroupIds.value = isAllSelected ? [] : userDialogGroupEditGroups.value.map((g) => g.id ?? "");
-    userDialogGroupAllSelected.value = !isAllSelected;
-
-    userDialogGroupEditMode.value = false;
-    nextTick(() => {
-      userDialogGroupEditMode.value = true;
-    }).catch(logError);
+    if (userDialogGroupAllSelected.value) {
+      userDialogGroupEditSelectedGroupIds.value.clear();
+      return;
+    }
+    userDialogGroupEditSelectedGroupIds.value = new Set(userDialogGroupEditGroups.value.flatMap((group) => (group.id ? [group.id] : [])));
   }
 
   const bulkGroupActionValue = ref("");
@@ -176,48 +207,36 @@ export function useUserDialogGroupEditing({ userDialog, currentUser, currentUser
   }
 
   function toggleGroupSelection(groupId: string) {
-    const index = userDialogGroupEditSelectedGroupIds.value.indexOf(groupId);
-    if (index === -1) {
-      userDialogGroupEditSelectedGroupIds.value.push(groupId);
-    } else {
-      userDialogGroupEditSelectedGroupIds.value.splice(index, 1);
-    }
+    const selected = userDialogGroupEditSelectedGroupIds.value;
+    if (groupId && !selected.delete(groupId)) selected.add(groupId);
   }
 
   function moveGroupUp(groupId: string) {
-    const index = inGameGroupOrder.value.indexOf(groupId);
-    if (moveGroupInOrder(inGameGroupOrder.value, groupId, index - 1)) {
-      saveInGameGroupOrder().catch(logError);
-    }
+    moveGroup(groupId, inGameGroupOrder.value.indexOf(groupId) - 1).catch(logError);
   }
 
   function moveGroupDown(groupId: string) {
-    const index = inGameGroupOrder.value.indexOf(groupId);
-    if (moveGroupInOrder(inGameGroupOrder.value, groupId, index + 1)) {
-      saveInGameGroupOrder().catch(logError);
-    }
+    moveGroup(groupId, inGameGroupOrder.value.indexOf(groupId) + 1).catch(logError);
   }
 
   function moveGroupTop(groupId: string) {
-    if (moveGroupInOrder(inGameGroupOrder.value, groupId, 0)) {
-      saveInGameGroupOrder().catch(logError);
-    }
+    moveGroup(groupId, 0).catch(logError);
   }
 
   function moveGroupBottom(groupId: string) {
-    if (moveGroupInOrder(inGameGroupOrder.value, groupId, inGameGroupOrder.value.length - 1)) {
-      saveInGameGroupOrder().catch(logError);
-    }
+    moveGroup(groupId, inGameGroupOrder.value.length - 1).catch(logError);
   }
 
   return {
     userDialogGroupEditMode,
+    isGroupOrderLoading,
     userDialogGroupEditGroups,
     userDialogGroupAllSelected,
     userDialogGroupEditSelectedGroupIds,
     userDialogGroupSortingKey,
     selectUserDialogGroupSorting,
     sortCurrentUserGroups,
+    resetGroupEditing,
     exitEditModeCurrentUserGroups,
     editModeCurrentUserGroups,
     selectAllGroups,

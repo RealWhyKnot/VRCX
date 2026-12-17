@@ -57,6 +57,7 @@ const savedGroupSchema = z.object({
 const savedGroupListSchema = z.array(z.unknown());
 
 const groupOrderSchema = z.array(z.string());
+let groupOrderWrite = Promise.resolve(true);
 
 export function applyPresenceGroups(ref: { presence?: { groups?: string[] | null } }) {
   const groupStore = useGroupStore();
@@ -194,26 +195,14 @@ export async function loadCurrentUserGroups(userId: string, groups: string[] | n
 }
 
 export async function getCurrentUserGroups() {
-  const groupStore = useGroupStore();
   const userStore = useUserStore();
-  const args = await groupRequest.getGroups({
-    userId: userStore.currentUser.id,
-  });
+  const userId = userStore.currentUser.id;
+  const args = await groupRequest.getGroups({ userId });
+  if (userStore.currentUser.id !== userId) return;
   handleGroupList(args);
-  groupStore.currentUserGroups.clear();
-  clearGroupSearchIndex();
-  for (const group of args.json) {
-    const ref = applyGroup({ ...group, privacy: groupPrivacyOf(group.privacy) });
-    if (!groupStore.currentUserGroups.has(group.id ?? "")) {
-      groupStore.currentUserGroups.set(group.id ?? "", ref);
-      syncGroupSearch(ref);
-    }
-  }
-  const permissionArgs = await groupRequest.getGroupPermissions({
-    userId: userStore.currentUser.id,
-  });
+  const permissionArgs = await groupRequest.getGroupPermissions({ userId });
+  if (userStore.currentUser.id !== userId) return;
   handleGroupPermissions(permissionArgs);
-  saveCurrentUserGroups();
 }
 
 export function getCurrentUserRepresentedGroup() {
@@ -230,18 +219,49 @@ export function getCurrentUserRepresentedGroup() {
 
 export function initUserGroups() {
   const userStore = useUserStore();
+  useGroupStore().setInGameGroupOrder([]);
   updateInGameGroupOrder().catch(logError);
   loadCurrentUserGroups(userStore.currentUser.id, userStore.currentUser.presence.groups).catch(logError);
+}
+
+async function waitForGroupOrder<T>(request: Promise<T>) {
+  let timer: number | undefined;
+  try {
+    return await Promise.race([
+      request,
+      new Promise<never>((_, reject) => {
+        timer = window.setTimeout(() => reject(new Error("Group order request timed out")), 10_000);
+      }),
+    ]);
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+export function saveInGameGroupOrder(order: readonly string[]) {
+  const userStore = useUserStore();
+  const userId = userStore.currentUser.id;
+  const value = JSON.stringify(order);
+  groupOrderWrite = groupOrderWrite
+    .then(() => userStore.currentUser.id === userId && waitForGroupOrder(window.AppApi.SetVRChatRegistryKey(`VRC_GROUP_ORDER_${userId}`, value, 3)))
+    .catch(() => false);
+  return groupOrderWrite;
 }
 
 export async function updateInGameGroupOrder() {
   const groupStore = useGroupStore();
   const gameStore = useGameStore();
   const userStore = useUserStore();
-  groupStore.setInGameGroupOrder([]);
+  const userId = userStore.currentUser.id;
+  const pending = groupOrderWrite;
+  const active = () => userStore.currentUser.id === userId && groupOrderWrite === pending;
+  await pending;
+  if (!active()) return;
   try {
-    const json = await gameStore.getVRChatRegistryKey(`VRC_GROUP_ORDER_${userStore.currentUser.id}`);
+    const json = await waitForGroupOrder(gameStore.getVRChatRegistryKey(`VRC_GROUP_ORDER_${userId}`));
+    if (!active()) return;
     if (!json) {
+      groupStore.setInGameGroupOrder([]);
       return;
     }
     if (typeof json !== "string") {
@@ -402,12 +422,40 @@ export function handleGroupRepresented(args: RepresentedGroupArgs) {
 }
 
 export function handleGroupList(args: GroupListArgs) {
-  for (const json of args.json) {
-    const item: GroupListItem & { $memberId?: string | undefined } = json;
-    item.$memberId = item.id;
-    item.id = item.groupId ?? "";
-    applyGroup({ ...item, privacy: groupPrivacyOf(item.privacy) });
+  if (!Array.isArray(args.json)) throw new TypeError("Invalid group list");
+  const groups = new Map<string, GroupListItem & { id: string; $memberId?: string }>();
+  let isIncomplete = false;
+  const rows: (GroupListItem | null)[] = args.json;
+  for (const row of rows) {
+    const id = row?.groupId ?? row?.id;
+    if (!row || typeof id !== "string" || !/^grp_[\w-]+$/.test(id)) {
+      isIncomplete = true;
+      continue;
+    }
+    if (groups.has(id)) continue;
+    const member = typeof row.id === "string" && row.id && row.id !== id ? { $memberId: row.id } : {};
+    groups.set(id, { ...row, ...member, id, groupId: id });
   }
+  if (isIncomplete && !groups.size) throw new TypeError("Group list has no usable IDs");
+
+  const isSelf = args.params.userId === useUserStore().currentUser.id;
+  const { currentUserGroups } = useGroupStore();
+  for (const group of groups.values()) {
+    const ref = applyGroup({ ...group, privacy: groupPrivacyOf(group.privacy) });
+    if (isSelf && !currentUserGroups.has(group.id)) {
+      currentUserGroups.set(group.id, ref);
+      syncGroupSearch(ref);
+    }
+  }
+  if (isSelf && !isIncomplete) {
+    for (const id of currentUserGroups.keys()) {
+      if (groups.has(id)) continue;
+      currentUserGroups.delete(id);
+      removeGroupSearchIndex(id);
+    }
+  }
+  if (isSelf) saveCurrentUserGroups();
+  return Array.from(groups.values());
 }
 
 export function handleGroupMemberProps(args: GroupMemberPropsArgs) {

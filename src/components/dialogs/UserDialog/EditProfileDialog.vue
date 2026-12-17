@@ -39,7 +39,7 @@
           <h3 class="text-sm font-semibold">{{ t("dialog.edit_profile.banner") }}</h3>
 
           <Select :model-value="selectedBannerType" :disabled="editProfileDialog.loading" @update:model-value="handleBannerTypeChange">
-            <SelectTrigger size="sm" class="w-42">
+            <SelectTrigger size="sm" class="w-42" :aria-label="t('dialog.edit_profile.banner')">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -77,8 +77,11 @@
         </section>
 
         <section class="space-y-3">
-          <h3 class="text-sm font-semibold">{{ t("dialog.pronouns.header") }}</h3>
+          <h3 class="text-sm font-semibold">
+            <label :for="pronounsId">{{ t("dialog.pronouns.header") }}</label>
+          </h3>
           <InputGroupTextareaField
+            :id="pronounsId"
             v-model="editProfileDialog.pronouns"
             :maxlength="32"
             :rows="1"
@@ -89,9 +92,12 @@
         </section>
 
         <section class="space-y-3">
-          <h3 class="text-sm font-semibold">{{ t("dialog.bio.header") }}</h3>
+          <h3 class="text-sm font-semibold">
+            <label :for="bioId">{{ t("dialog.bio.header") }}</label>
+          </h3>
 
           <InputGroupTextareaField
+            :id="bioId"
             v-model="editProfileDialog.bio"
             :maxlength="512"
             :rows="5"
@@ -104,16 +110,22 @@
             v-for="(link, index) in editProfileDialog.bioLinks"
             :key="index"
             :model-value="link"
+            :aria-label="t('dialog.bio.link', { index: index + 1 })"
             :maxlength="1000"
             size="sm"
             @update:model-value="(value) => (editProfileDialog.bioLinks[index] = String(value))"
           >
             <template #leading>
-              <img v-if="link" :src="getFaviconUrl(link)" class="size-4 align-middle" />
+              <img v-if="link" :src="getFaviconUrl(link)" class="size-4 align-middle" alt="" />
               <div v-else class="size-4" />
             </template>
             <template #actions>
-              <Button variant="ghost" size="icon-sm" :aria-label="t('common.actions.delete')" @click="editProfileDialog.bioLinks.splice(index, 1)">
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                :aria-label="t('dialog.bio.delete_link', { index: index + 1 })"
+                @click="editProfileDialog.bioLinks.splice(index, 1)"
+              >
                 <Trash2 class="size-4" />
               </Button>
             </template>
@@ -153,7 +165,7 @@
             :disabled="editProfileDialog.loading || currentLanguages.length === 3"
             @update:model-value="handleAddUserLanguage"
           >
-            <SelectTrigger size="sm">
+            <SelectTrigger size="sm" :aria-label="t('dialog.language.header')">
               <SelectValue :placeholder="t('dialog.language.select_language')" />
             </SelectTrigger>
             <SelectContent>
@@ -315,7 +327,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, ref, useId, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { useI18n } from "vue-i18n";
 import { Trash2, X } from "lucide-vue-next";
@@ -356,6 +368,8 @@ import { profileBackgrounds } from "@/shared/constants/backgrounds";
 import type { EditProfileDialogState } from "@/stores/user-state";
 
 const { t } = useI18n();
+const pronounsId = useId();
+const bioId = useId();
 const userStore = useUserStore();
 const { currentUser, isLocalUserVrcPlusSupporter } = storeToRefs(userStore);
 const { showEditProfileDialog } = userStore;

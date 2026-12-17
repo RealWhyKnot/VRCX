@@ -1716,6 +1716,12 @@
         "sort_by": "Sort by:",
         "edit_mode": "Edit Mode",
         "exit_edit_mode": "Exit Edit Mode",
+        "move_top": "Move {name} to top",
+        "move_up": "Move {name} up",
+        "move_down": "Move {name} down",
+        "move_bottom": "Move {name} to bottom",
+        "order_save_failed": "Could not save the group order. Try again.",
+        "visibility": "Visibility for {name}",
         "create_requires_vrc_plus": "Creating a group requires VRC+",
         "create_limit_reached": "You have reached the owned group limit",
         "hold_shift": "Hold shift to leave without confirmation",
@@ -2344,6 +2350,8 @@
     "bio": {
       "header": "Bio",
       "bio_placeholder": "Please input a bio",
+      "link": "Link {index}",
+      "delete_link": "Delete link {index}",
       "add_link": "Add Link",
       "update": "Update"
     },

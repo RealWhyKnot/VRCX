@@ -4,4 +4,5 @@ export type DialogCrumb = {
   label?: string;
   tag?: string;
   shortName?: string;
+  groupSearch?: string;
 };

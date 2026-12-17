@@ -110,6 +110,7 @@ defineExpose({ flushThemeChanges });
       :disabled="editProfileDialog.loading"
       class="min-w-0 flex-1 mb-1"
       :maxlength="12"
+      :aria-label="t('dialog.edit_profile.theme_name_placeholder')"
       :placeholder="t('dialog.edit_profile.theme_name_placeholder')"
       @input="handleThemeInput"
     >
