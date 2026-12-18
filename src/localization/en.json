@@ -324,7 +324,7 @@
         "date_range": "Date range",
         "players_joined": "{count} players joined",
         "players_left": "{count} players left",
-        "play_count": "Ã—{count}",
+        "play_count": "×{count}",
         "no_data": "No game log data"
       }
     },
@@ -1067,7 +1067,7 @@
         "legal_notice": {
           "header": "Legal Notice",
           "info": "VRCX is an assistant application for VRChat that provides information about and managing friendship. This application makes use of the unofficial VRChat API SDK.",
-          "disclaimer1": "VRCX is not endorsed by VRChat and does not reflect the views or opinions of VRChat or anyone officially involved in producing or managing VRChat properties. VRChat and all associated properties are trademarks or registered trademarks of VRChat Inc. VRChat Â© VRChat Inc.",
+          "disclaimer1": "VRCX is not endorsed by VRChat and does not reflect the views or opinions of VRChat or anyone officially involved in producing or managing VRChat properties. VRChat and all associated properties are trademarks or registered trademarks of VRChat Inc. VRChat © VRChat Inc.",
           "disclaimer2": "pypy & Natsumi and all contributors are not responsible for any problems caused by VRCX. Use at your own risk!",
           "open_source_software_notice": "Open Source Software Notice"
         },
@@ -1371,7 +1371,7 @@
             "header": "Anonymous Error Reporting (Nightly Only)",
             "description": "Help improve VRCX by sending anonymous crash and error reports. No personal or VRChat data is collected.",
             "consent_title": "Anonymous Error Reporting",
-            "consent_description": "Allow anonymous error reporting to help improve VRCX?\n\nâ€¢ Crash and error data only\nâ€¢ No personal or VRChat data\nâ€¢ Nightly builds only\nâ€¢ Can be disabled in Advanced Settings",
+            "consent_description": "Allow anonymous error reporting to help improve VRCX?\n\n• Crash and error data only\n• No personal or VRChat data\n• Nightly builds only\n• Can be disabled in Advanced Settings",
             "enabled_restart_description": "Error reporting enabled. Restart VRCX to apply changes?",
             "disabled_restart_description": "Error reporting disabled. Restart VRCX to apply changes?"
           },
@@ -1576,7 +1576,7 @@
         "account_standing_sanction": "Sanction",
         "account_standing_issued": "Issued",
         "account_standing_expires": "Expires",
-        "account_standing_loading": "Loadingâ€¦",
+        "account_standing_loading": "Loading…",
         "account_standing_load_failed": "Couldn't load standing"
       },
       "badges": {
@@ -1793,7 +1793,7 @@
         "hosted": "Hosted",
         "search_placeholder": "Search",
         "friends": "Friends",
-        "times": "{count}Ã—",
+        "times": "{count}×",
         "instance_info": "Instance info"
       },
       "activity": {
@@ -2063,7 +2063,7 @@
       "links": "Links",
       "add_link": "Add Link",
       "allow_join_prompt": "Automatic Group Invites",
-      "allow_join_prompt_description": "Automatically send group invites to non-members whoâ€™ve spent over 5 minutes in this groupâ€™s instances or made a friend there. Only available to Open groups.",
+      "allow_join_prompt_description": "Automatically send group invites to non-members who’ve spent over 5 minutes in this group’s instances or made a friend there. Only available to Open groups.",
       "banner": "Banner",
       "icon": "Icon",
       "select_image": "Select Image",
@@ -2867,7 +2867,7 @@
       "search_placeholder": "Search",
       "table_view": "Table View",
       "chart_view": "Chart View",
-      "seen_summary": "Seen {count}Ã—, peak {peak}",
+      "seen_summary": "Seen {count}×, peak {peak}",
       "spotted": "Spotted"
     },
     "group_member_moderation": {
