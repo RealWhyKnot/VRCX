@@ -4,7 +4,7 @@
       <div class="flex flex-col gap-0.5 px-1 py-1">
         <div class="flex-1">
           <span class="block truncate font-medium text-sm leading-[18px]">{{ t("view.settings.general.general.version") }}</span>
-          <span class="block truncate text-xs text-muted-foreground" v-text="appVersion"></span>
+          <span class="block truncate text-xs text-muted-foreground" v-text="displayVersion"></span>
         </div>
       </div>
 
@@ -186,7 +186,7 @@ const {
   promptProxySettings,
 } = generalSettingsStore;
 
-const { appVersion, autoUpdateVRCX, latestAppVersion, noUpdater } = storeToRefs(vrcxUpdaterStore);
+const { displayVersion, autoUpdateVRCX, latestAppVersion, noUpdater } = storeToRefs(vrcxUpdaterStore);
 const { setAutoUpdateVRCX, checkForVRCXUpdate, showVRCXUpdateDialog, showChangeLogDialog } = vrcxUpdaterStore;
 
 const ossDialog = ref(false);

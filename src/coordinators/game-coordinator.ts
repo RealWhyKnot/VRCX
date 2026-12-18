@@ -220,7 +220,7 @@ export async function runCheckVRChatDebugLoggingFlow(): Promise<void> {
       modalStore
         .alert({
           description:
-            "VRCX has noticed VRChat debug logging is disabled. VRCX requires debug logging in order to function correctly. Please enable debug logging in VRChat quick menu settings > debug > enable debug logging, then rejoin the instance or restart VRChat.",
+            "VRCXtra has noticed VRChat debug logging is disabled. VRCXtra requires debug logging in order to function correctly. Please enable debug logging in VRChat quick menu settings > debug > enable debug logging, then rejoin the instance or restart VRChat.",
           title: "Enable debug logging",
         })
         .catch(logError);
@@ -230,7 +230,7 @@ export async function runCheckVRChatDebugLoggingFlow(): Promise<void> {
     modalStore
       .alert({
         description:
-          "VRCX has noticed VRChat debug logging is disabled and automatically re-enabled it. VRCX requires debug logging in order to function correctly.",
+          "VRCXtra has noticed VRChat debug logging is disabled and automatically re-enabled it. VRCXtra requires debug logging in order to function correctly.",
         title: "Enabled debug logging",
       })
       .catch(logError);

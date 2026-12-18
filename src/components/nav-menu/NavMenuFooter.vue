@@ -43,10 +43,10 @@
           </DropdownMenuTrigger>
           <DropdownMenuContent side="right" align="start" class="w-54">
             <div class="flex items-center gap-2 px-2 py-1.5">
-              <img class="h-6 w-6 cursor-pointer" :src="vrcxLogo" alt="VRCX" @click="emit('open-github')" />
+              <img class="h-6 w-6 cursor-pointer" :src="vrcxLogo" alt="VRCXtra" @click="emit('open-github')" />
               <div class="flex min-w-0 flex-col">
                 <button type="button" class="text-left text-sm font-medium truncate flex items-center gap-1 cursor-pointer" @click="emit('open-github')">
-                  VRCX
+                  VRCXtra
                   <Heart class="text-primary fill-current stroke-none" />
                 </button>
                 <span class="text-xs text-muted-foreground">{{ version }}</span>

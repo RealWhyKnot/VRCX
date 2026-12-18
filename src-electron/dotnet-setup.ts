@@ -51,7 +51,7 @@ export function dotnetSetup(): void {
     app
       .whenReady()
       .then(() => {
-        dialog.showErrorBox("VRCX", 'Please install .NET 10.0 Runtime "dotnet-runtime-10.0" to run VRCX.');
+        dialog.showErrorBox("VRCXtra", 'Please install .NET 10.0 Runtime "dotnet-runtime-10.0" to run VRCXtra.');
         app.quit();
       })
       .catch((err: unknown) => {

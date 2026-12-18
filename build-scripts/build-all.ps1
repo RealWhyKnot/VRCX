@@ -27,8 +27,8 @@ Set-Location -LiteralPath (Join-Path $PSScriptRoot '..')
 $root = (Resolve-Path -LiteralPath .).Path
 
 $Date = Get-Date -Format yyyyMMdd
-$ZipName = 'VRCX_' + $Date + '.zip'
-$SetupName = 'VRCX_' + $Date + '_Setup_x64.exe'
+$ZipName = 'VRCXtra_' + $Date + '.zip'
+$SetupName = 'VRCXtra_' + $Date + '_Setup_x64.exe'
 
 Write-Host 'Building .Net...' -ForegroundColor Green
 

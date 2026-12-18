@@ -329,7 +329,7 @@ export const useVrcxStore = defineStore("Vrcx", () => {
         return;
       }
       if (result.status === "accessDenied") {
-        toast.error("Failed to add screenshot metadata, access denied. Make sure VRCX has permission to access the screenshot folder.", { duration: 10000 });
+        toast.error("Failed to add screenshot metadata, access denied. Make sure VRCXtra has permission to access the screenshot folder.", { duration: 10000 });
       }
       if (result.status !== "saved") {
         console.error("Failed to add screenshot metadata", path);

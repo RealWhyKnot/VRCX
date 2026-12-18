@@ -96,7 +96,7 @@ export function createOverlayDispatch({ getUserIdFromNoty, queryRequest, notific
     const result = getNotificationMessage(asNotificationRecord(noty), message);
     if (!result) return;
     const text = toNotificationText(result.title, result.body, noty.type) ?? "";
-    Promise.resolve(AppApi.XSNotification("VRCX", text, notificationTimeoutSeconds(), notificationOpacityFraction(), image)).catch(
+    Promise.resolve(AppApi.XSNotification("VRCXtra", text, notificationTimeoutSeconds(), notificationOpacityFraction(), image)).catch(
       logFailure("Sending the XSOverlay notification failed:")
     );
   }
@@ -114,7 +114,7 @@ export function createOverlayDispatch({ getUserIdFromNoty, queryRequest, notific
     AppApi.OVRTNotification(
       isPlayOvrtHudNotifications,
       isPlayOvrtWristNotifications,
-      "VRCX",
+      "VRCXtra",
       text,
       notificationTimeoutSeconds(),
       notificationOpacityFraction(),

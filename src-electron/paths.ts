@@ -115,6 +115,6 @@ export function tryCopyFromWinePrefix(homePath: string): void {
     }
   } catch (err) {
     console.error("Error copying from wine prefix:", err);
-    dialog.showErrorBox("VRCX", "Failed to copy database from wine prefix.");
+    dialog.showErrorBox("VRCXtra", "Failed to copy database from wine prefix.");
   }
 }

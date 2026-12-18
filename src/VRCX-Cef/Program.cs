@@ -25,6 +25,7 @@ internal static class Program
     public static string? AppDataDirectory;
     public static string? ConfigLocation { get; private set; }
     public static string? Version { get; private set; }
+    public static string? DisplayVersion => Version?.Replace("VRCX", "VRCXtra", StringComparison.Ordinal);
     public static bool LaunchDebug;
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
     public static AppApi? AppApiInstance { get; private set; }
@@ -158,7 +159,7 @@ internal static class Program
         if (Wine.GetIfWine())
         {
             MessageBox.Show(
-                "VRCX Cef has detected Wine.\nPlease switch to our native Electron build for Linux.",
+                "VRCXtra Cef has detected Wine.\nPlease switch to our native Electron build for Linux.",
                 "Wine Detected", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
         try
@@ -198,14 +199,14 @@ internal static class Program
             Logger.Error(exception, CultureInfo.InvariantCulture, "Handled Exception, Missing file found in Handle Cef Explosion.");
 
             DialogResult result = MessageBox.Show(
-                "VRCX has encountered an error with the CefSharp backend,\nthis is typically caused by missing files or dependencies.\nWould you like to try autofix by automatically installing vc_redist?.",
-                "VRCX CefSharp not found.", MessageBoxButtons.YesNo, MessageBoxIcon.Error);
+                "VRCXtra has encountered an error with the CefSharp backend,\nthis is typically caused by missing files or dependencies.\nWould you like to try autofix by automatically installing vc_redist?.",
+                "VRCXtra CefSharp not found.", MessageBoxButtons.YesNo, MessageBoxIcon.Error);
             if (result == DialogResult.Yes)
             {
                 Logger.Fatal(CultureInfo.InvariantCulture, "Handled Exception, user selected auto install of vc_redist.");
                 await Update.DownloadInstallRedistAsync(cancellationToken);
                 MessageBox.Show(
-                    "vc_redist has finished installing, if the issue persists upon next restart, please reinstall VRCX From GitHub,\nVRCX Will now restart.",
+                    "vc_redist has finished installing, if the issue persists upon next restart, please reinstall VRCXtra From GitHub,\nVRCXtra will now restart.",
                     "vc_redist installation complete", MessageBoxButtons.OK);
                 await Task.Delay(5000, cancellationToken);
                 AppApiInstance?.RestartApplication(isUpgrade: false);
@@ -214,8 +215,8 @@ internal static class Program
             {
                 Logger.Fatal(CultureInfo.InvariantCulture, "Handled Exception, user chose manual.");
                 MessageBox.Show(
-                    "VRCX will now close, try reinstalling VRCX using the setup from Github as a potential fix.",
-                    "VRCX CefSharp not found", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    "VRCXtra will now close, try reinstalling VRCXtra using the setup from Github as a potential fix.",
+                    "VRCXtra CefSharp not found", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 await Task.Delay(5000, cancellationToken);
                 Environment.Exit(0);
             }
@@ -231,7 +232,7 @@ internal static class Program
         Logger.Fatal(exception, CultureInfo.InvariantCulture, "Unhandled SQLite Exception, closing.");
         DialogResult messageBoxResult = MessageBox.Show(
             "A fatal database error has occurred.\n" +
-            "Please try to repair your database by following the steps in the provided repair guide, or alternatively rename your \"%AppData%\\VRCX\" folder to reset VRCX. " +
+            "Please try to repair your database by following the steps in the provided repair guide, or alternatively rename your \"%AppData%\\VRCX\" folder to reset VRCXtra. " +
             "If the issue still persists after following the repair guide please join the Discord (https://vrcx.app/discord) for further assistance. " +
             "Would you like to open the webpage for database repair steps?\n" +
             exception, "Database error", MessageBoxButtons.YesNo, MessageBoxIcon.Error);
@@ -255,7 +256,7 @@ internal static class Program
         }
 
         Logger.Fatal(exception, CultureInfo.InvariantCulture, "Unhandled Exception, program dying");
-        DialogResult result = MessageBox.Show(exception.ToString(), $"{Version} crashed, open Discord for support?", MessageBoxButtons.YesNo, MessageBoxIcon.Error);
+        DialogResult result = MessageBox.Show(exception.ToString(), $"{DisplayVersion} crashed, open Discord for support?", MessageBoxButtons.YesNo, MessageBoxIcon.Error);
         if (result == DialogResult.Yes)
         {
             AppApiInstance?.OpenLink(new Uri("https://vrcx.app/discord"));

@@ -1,6 +1,6 @@
 # Security policy
 
-VRCX stores your VRChat login session and a local database of your friends, locations and history, and talks to the VRChat API for you.
+VRCXtra stores your VRChat login session and a local database of your friends, locations and history, and talks to the VRChat API for you.
 
 ## Reporting
 
@@ -17,6 +17,6 @@ I try to reply within 7 days. There's no bug bounty.
 
 ## Out of scope
 
-- Problems in VRChat itself or in services VRCX only links to.
-- Problems in a third-party tool you run alongside VRCX.
+- Problems in VRChat itself or in services VRCXtra only links to.
+- Problems in a third-party tool you run alongside VRCXtra.
 - Attacks that need admin access to your PC already.

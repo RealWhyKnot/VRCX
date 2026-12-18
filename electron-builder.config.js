@@ -58,7 +58,7 @@ module.exports = {
     mimeTypes: ["x-scheme-handler/vrcx"],
     desktop: {
       entry: {
-        Name: "VRCX",
+        Name: "VRCXtra",
         Comment: "Friendship management tool for VRChat",
         Icon: "VRCX",
         Terminal: "false",

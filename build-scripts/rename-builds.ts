@@ -17,7 +17,7 @@ try {
 function renameBuild(arch: string, platform: string): void {
   if (platform === "linux") {
     const oldAppImage = path.join(buildDir, `VRCX_Version.AppImage`);
-    const newAppImage = path.join(buildDir, `VRCX_${version}_${arch}.AppImage`);
+    const newAppImage = path.join(buildDir, `VRCXtra_${version}_${arch}.AppImage`);
     try {
       if (fs.existsSync(oldAppImage)) {
         fs.renameSync(oldAppImage, newAppImage);
@@ -31,7 +31,7 @@ function renameBuild(arch: string, platform: string): void {
     }
   } else if (platform === "darwin") {
     const oldDmg = path.join(buildDir, `VRCX_Version.dmg`);
-    const newDmg = path.join(buildDir, `VRCX_${version}_${arch}.dmg`);
+    const newDmg = path.join(buildDir, `VRCXtra_${version}_${arch}.dmg`);
     try {
       if (fs.existsSync(oldDmg)) {
         fs.renameSync(oldDmg, newDmg);
@@ -45,7 +45,7 @@ function renameBuild(arch: string, platform: string): void {
     }
   } else if (platform === "win32") {
     const oldSetup = path.join(buildDir, "VRCX_Version.exe");
-    const newSetup = path.join(buildDir, `VRCX_${version}_Setup_${arch}.exe`);
+    const newSetup = path.join(buildDir, `VRCXtra_${version}_Setup_${arch}.exe`);
     try {
       if (fs.existsSync(oldSetup)) {
         fs.renameSync(oldSetup, newSetup);

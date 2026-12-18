@@ -53,7 +53,7 @@ npm run prod
 CSC_IDENTITY_AUTO_DISCOVERY=false npm run build-electron
 ```
 
-If you have PowerShell 7.6 or newer installed, `CSC_IDENTITY_AUTO_DISCOVERY=false pwsh build-scripts/build-all.ps1` runs those steps in one command. It detects Apple Silicon automatically, and you can pass `-BuildArm64` to target `osx-arm64` from an Intel Mac. The finished image is written to `build/VRCX_<version>_arm64.dmg` or `build/VRCX_<version>_x64.dmg`.
+If you have PowerShell 7.6 or newer installed, `CSC_IDENTITY_AUTO_DISCOVERY=false pwsh build-scripts/build-all.ps1` runs those steps in one command. It detects Apple Silicon automatically, and you can pass `-BuildArm64` to target `osx-arm64` from an Intel Mac. The finished image is written to `build/VRCXtra_<version>_arm64.dmg` or `build/VRCXtra_<version>_x64.dmg`.
 
 ## Checks and guidelines
 

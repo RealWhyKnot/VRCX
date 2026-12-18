@@ -44,7 +44,7 @@ partial class AppApi
             Title = title,
             Content = content,
             Height = height,
-            SourceApp = "VRCX",
+            SourceApp = "VRCXtra",
             Timeout = timeout,
             AudioPath = string.Empty,
             UseBase64Icon = useBase64Icon,

@@ -123,7 +123,7 @@ sealed class WebApi : IDisposable
             VRCXStorage.Instance.Set("VRCX_ProxyServer", string.Empty);
             VRCXStorage.Instance.Save();
             const string Message =
-                "The proxy server URI you used is invalid.\nVRCX will close, please correct the proxy URI.";
+                "The proxy server URI you used is invalid.\nVRCXtra will close, please correct the proxy URI.";
 #if !LINUX
             MessageBox.Show(Message, "Invalid Proxy URI", MessageBoxButtons.OK, MessageBoxIcon.Error);
 #endif

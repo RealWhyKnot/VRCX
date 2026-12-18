@@ -101,11 +101,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "installer build failed ($LASTEXITCODE)" }
           $assets = Join-Path $env:GITHUB_WORKSPACE 'build/assets'
           $null = New-Item -ItemType Directory -Path $assets -Force
-          Move-Item -LiteralPath Installer/VRCX_Setup_x64.exe -Destination "$assets/VRCX_$($env:RELEASE_VERSION)_Setup_x64.exe"
+          Move-Item -LiteralPath Installer/VRCX_Setup_x64.exe -Destination "$assets/VRCXtra_$($env:RELEASE_VERSION)_Setup_x64.exe"
       - name: Make zip
         shell: pwsh
         run: |
-          $archive = Join-Path $env:GITHUB_WORKSPACE "build/assets/VRCX_$($env:RELEASE_VERSION).zip"
+          $archive = Join-Path $env:GITHUB_WORKSPACE "build/assets/VRCXtra_$($env:RELEASE_VERSION).zip"
           Push-Location -LiteralPath build/Cef
           try {
               7z a -tzip $archive . -mx=7
@@ -182,11 +182,11 @@ jobs:
           node build-scripts/download-dotnet-runtime.ts --arch="${BUILD_ARCH}"
           npx electron-builder --config electron-builder.config.js --"${BUILD_ARCH}" --publish never
           node build-scripts/patch-node-api-dotnet.ts --arch="${BUILD_ARCH}"
-          mv -- "build/VRCX_Version.AppImage" "build/VRCX_${RELEASE_VERSION}_${BUILD_ARCH}.AppImage"
+          mv -- "build/VRCX_Version.AppImage" "build/VRCXtra_${RELEASE_VERSION}_${BUILD_ARCH}.AppImage"
       - name: Checksums
         uses: RealWhyKnot/workflows/checksums@v1
         with:
-          archives: build/VRCX_${{ env.RELEASE_VERSION }}_${{ matrix.arch }}.AppImage
+          archives: build/VRCXtra_${{ env.RELEASE_VERSION }}_${{ matrix.arch }}.AppImage
           contents: build/Electron/${{ matrix.rid }}
           manifest-suffix: .AppImage.integrity.tsv
           sidecar: "true"
@@ -195,9 +195,9 @@ jobs:
         with:
           name: release-${{ matrix.rid }}
           path: |
-            build/VRCX_${{ env.RELEASE_VERSION }}_${{ matrix.arch }}.AppImage
-            build/VRCX_${{ env.RELEASE_VERSION }}_${{ matrix.arch }}.AppImage.integrity.tsv
-            build/VRCX_${{ env.RELEASE_VERSION }}_${{ matrix.arch }}.AppImage.sha256
+            build/VRCXtra_${{ env.RELEASE_VERSION }}_${{ matrix.arch }}.AppImage
+            build/VRCXtra_${{ env.RELEASE_VERSION }}_${{ matrix.arch }}.AppImage.integrity.tsv
+            build/VRCXtra_${{ env.RELEASE_VERSION }}_${{ matrix.arch }}.AppImage.sha256
           if-no-files-found: error
           retention-days: 14
 
@@ -227,7 +227,7 @@ jobs:
         uses: RealWhyKnot/workflows/release-notes@v1
         with:
           tag: ${{ needs.validate.outputs.tag }}
-          title: VRCX ${{ needs.validate.outputs.tag }}
+          title: VRCXtra ${{ needs.validate.outputs.tag }}
       - name: Publish release
         uses: RealWhyKnot/workflows/publish-release@v1
         with:

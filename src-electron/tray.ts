@@ -44,7 +44,7 @@ export function createTray(ctx: AppContext): void {
       },
     },
     {
-      label: "Quit VRCX",
+      label: "Quit VRCXtra",
       type: "normal",
       click: () => {
         state.appIsQuitting = true;
@@ -52,7 +52,7 @@ export function createTray(ctx: AppContext): void {
       },
     },
   ]);
-  tray.setToolTip("VRCX");
+  tray.setToolTip("VRCXtra");
   tray.setContextMenu(contextMenu);
 
   tray.on("click", () => {

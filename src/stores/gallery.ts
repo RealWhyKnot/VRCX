@@ -245,7 +245,7 @@ export const useGalleryStore = defineStore("Gallery", () => {
     }
     modalStore
       .confirm({
-        description: `Windows has blocked VRCX from creating files on your system. Please allow VRCX to create files to save ${itemType}s, would you like to see instructions on how to fix this?`,
+        description: `Windows has blocked VRCXtra from creating files on your system. Please allow VRCXtra to create files to save ${itemType}s, would you like to see instructions on how to fix this?`,
         title: `Failed to create ${itemType} folder`,
         cancelText: "Ignore",
       })

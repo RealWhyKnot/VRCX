@@ -46,7 +46,7 @@ function updateDesktopFile(ctx: AppContext, appImagePath: string): void {
     }
   } catch (err) {
     console.error("Error creating desktop file:", err);
-    dialog.showErrorBox("VRCX", "Failed to create desktop entry.");
+    dialog.showErrorBox("VRCXtra", "Failed to create desktop entry.");
     return;
   }
 }
@@ -80,7 +80,7 @@ export function installVRCX(ctx: AppContext): void {
       ctx.state.appImagePath = newPath;
     } catch (err) {
       console.error(`Error renaming AppImage ${newPath}`, err);
-      dialog.showErrorBox("VRCX", `Failed to rename AppImage ${newPath}`);
+      dialog.showErrorBox("VRCXtra", `Failed to rename AppImage ${newPath}`);
       return;
     }
   }
@@ -89,9 +89,9 @@ export function installVRCX(ctx: AppContext): void {
   if (!ctx.hasAskedToMoveAppImage && appImagePath !== appImageHomePath) {
     const moveOptions: MessageBoxOptions = {
       type: "question",
-      title: "VRCX",
-      message: "Do you want to install VRCX?",
-      detail: "VRCX will be moved to your ~/Applications folder.",
+      title: "VRCXtra",
+      message: "Do you want to install VRCXtra?",
+      detail: "VRCXtra will be moved to your ~/Applications folder.",
       buttons: ["No", "Yes"],
     };
     const mainWindow = ctx.state.mainWindow;
@@ -121,7 +121,7 @@ export function installVRCX(ctx: AppContext): void {
         updateDesktopFile(ctx, appImagePath);
       } catch (err) {
         console.error(`Error moving AppImage ${appImageHomePath}`, err);
-        dialog.showErrorBox("VRCX", `Failed to move AppImage ${appImageHomePath}`);
+        dialog.showErrorBox("VRCXtra", `Failed to move AppImage ${appImageHomePath}`);
         return;
       }
     }

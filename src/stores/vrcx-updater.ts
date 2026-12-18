@@ -164,6 +164,7 @@ export const useVRCXUpdaterStore = defineStore("VRCXUpdater", () => {
   }
 
   const currentVersion = computed(() => appVersion.value.replace(" (Linux)", ""));
+  const displayVersion = computed(() => appVersion.value.replace("VRCX", "VRCXtra"));
 
   async function setAutoUpdateVRCX(value: string) {
     if (value === "Off") {
@@ -513,6 +514,7 @@ export const useVRCXUpdaterStore = defineStore("VRCXUpdater", () => {
     latestAppVersion,
     branch,
     currentVersion,
+    displayVersion,
     vrcxId,
     checkingForVRCXUpdate,
     VRCXUpdateDialog,
