@@ -19,8 +19,6 @@ import { watchState } from "../services/watch-state";
 
 import { configRepository } from "../services/config";
 
-import * as workerTimers from "worker-timers";
-
 import { createSortedFriends } from "./friend-sorted";
 import { createFriendHistory } from "./friend-history";
 import { usePersistedStringArray } from "../composables/use-persisted-string-array";
@@ -104,7 +102,7 @@ export const useFriendStore = defineStore("Friend", () => {
   const onlineFriendCount = ref(0);
 
   const pendingOfflineDelay = 170000;
-  let pendingOfflineWorker: number | null = null;
+  let pendingOfflineWorker: ReturnType<typeof setInterval> | null = null;
   const pendingOfflineMap = new Map<string, PendingOfflineEntry>();
 
   const friendLogTable = ref<FriendLogTable>({
@@ -171,7 +169,7 @@ export const useFriendStore = defineStore("Friend", () => {
         pendingOfflineWorkerFunction();
       } else {
         if (pendingOfflineWorker !== null) {
-          workerTimers.clearInterval(pendingOfflineWorker);
+          clearInterval(pendingOfflineWorker);
           pendingOfflineWorker = null;
         }
       }
@@ -231,7 +229,7 @@ export const useFriendStore = defineStore("Friend", () => {
   }
 
   function pendingOfflineWorkerFunction(): void {
-    pendingOfflineWorker = workerTimers.setInterval(() => {
+    pendingOfflineWorker = setInterval(() => {
       runPendingOfflineTickFlow().catch(logFailure);
     }, 1000);
   }

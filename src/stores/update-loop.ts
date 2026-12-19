@@ -22,8 +22,6 @@ import { useVrcxStore } from "./vrcx";
 import { logFailure } from "./log-failure";
 import { watchState } from "../services/watch-state";
 
-import * as workerTimers from "worker-timers";
-
 export const useUpdateLoopStore = defineStore("UpdateLoop", () => {
   const authStore = useAuthStore();
   const userStore = useUserStore();
@@ -143,7 +141,9 @@ export const useUpdateLoopStore = defineStore("UpdateLoop", () => {
       friendStore.setIsRefreshFriendsLoading(false);
       console.error(err);
     }
-    workerTimers.setTimeout(() => updateLoop(), 1000);
+    setTimeout(() => {
+      void updateLoop().catch(logFailure("Update loop failed:"));
+    }, 1000);
   }
 
   function setNextClearVRCXCacheCheck(value: number) {

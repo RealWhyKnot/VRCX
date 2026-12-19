@@ -1,4 +1,3 @@
-import * as workerTimers from "worker-timers";
 import type { Ref } from "vue";
 
 import type { PhotonHudTimeout } from "./photon-types";
@@ -74,7 +73,7 @@ export function createPhotonLobbyWatcher(deps: CreatePhotonLobbyWatcherDeps) {
         AppApi.ExecuteVrOverlayFunction("updateHudTimeout", "[]").catch(logPhotonError);
       }
       photonLobbyTimeout.value = [];
-      workerTimers.setTimeout(() => photonLobbyWatcher(), 500);
+      setTimeout(() => photonLobbyWatcher(), 500);
       return;
     }
     const hudTimeout: PhotonHudTimeout[] = [];
@@ -127,7 +126,7 @@ export function createPhotonLobbyWatcher(deps: CreatePhotonLobbyWatcherDeps) {
       photonLobbyTimeout.value = hudTimeout;
       instanceStore.getCurrentInstanceUserList();
     }
-    workerTimers.setTimeout(() => photonLobbyWatcher(), 500);
+    setTimeout(() => photonLobbyWatcher(), 500);
   }
 
   return {

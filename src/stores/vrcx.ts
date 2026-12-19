@@ -1,4 +1,4 @@
-import { reactive, ref, watch } from "vue";
+import { onScopeDispose, reactive, ref, watch } from "vue";
 import { defineStore } from "pinia";
 import { toast } from "vue-sonner";
 import { useI18n } from "vue-i18n";
@@ -79,7 +79,24 @@ export const useVrcxStore = defineStore("Vrcx", () => {
   const searchLimit = ref(DEFAULT_SEARCH_LIMIT);
   const proxyServer = ref("");
   const appStartAt = Date.now();
-  const isBrowserFocused = ref(true);
+  const isBrowserFocused = ref(typeof document === "undefined" ? true : document.hasFocus());
+
+  function handleWindowFocus() {
+    isBrowserFocused.value = true;
+  }
+
+  function handleWindowBlur() {
+    isBrowserFocused.value = false;
+  }
+
+  if (typeof window !== "undefined") {
+    window.addEventListener("focus", handleWindowFocus);
+    window.addEventListener("blur", handleWindowBlur);
+    onScopeDispose(() => {
+      window.removeEventListener("focus", handleWindowFocus);
+      window.removeEventListener("blur", handleWindowBlur);
+    });
+  }
 
   async function init() {
     try {
@@ -106,14 +123,6 @@ export const useVrcxStore = defineStore("Vrcx", () => {
           window.electron.onWindowStateChange((_event, newState) => {
             state.windowState = newState;
             debounce(saveVRCXWindowOption, 300)();
-          });
-
-          window.electron.onBrowserFocus(() => {
-            onBrowserFocus();
-          });
-
-          window.electron.onBrowserBlur(() => {
-            onBrowserBlur();
           });
         } catch (err) {
           console.error("Failed to register Linux IPC handlers:", err);
@@ -468,14 +477,6 @@ export const useVrcxStore = defineStore("Vrcx", () => {
     { flush: "sync" }
   );
 
-  function onBrowserFocus() {
-    isBrowserFocused.value = true;
-  }
-
-  function onBrowserBlur() {
-    isBrowserFocused.value = false;
-  }
-
   const { startupLaunchCommand, eventLaunchCommand } = createVrcxLaunchCommands({
     favoriteStore,
     advancedSettingsStore,
@@ -520,8 +521,6 @@ export const useVrcxStore = defineStore("Vrcx", () => {
     backupVrcRegistry,
     updateDatabaseVersion,
     waitForDatabaseInit,
-    onBrowserFocus,
-    onBrowserBlur,
     isBrowserFocused,
   };
 });

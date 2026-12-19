@@ -26,7 +26,6 @@ import { getCurrentUser } from "../../../coordinators/user-coordinator";
 import { useAuthStore } from "../../../stores/auth";
 
 import { webApiService } from "../../../services/webapi";
-import * as workerTimers from "worker-timers";
 
 const { t } = useI18n();
 const authStore = useAuthStore();
@@ -51,7 +50,7 @@ async function start() {
 
     while (current === session) {
       await new Promise<void>((resolve) => {
-        workerTimers.setTimeout(resolve, (device.interval || 5) * 1000);
+        setTimeout(resolve, (device.interval || 5) * 1000);
       });
       if (current !== session) return;
       try {

@@ -154,21 +154,7 @@ internal sealed partial class MainForm : WinformBase
         {
             Logger.Debug(CultureInfo.InvariantCulture, consoleMessageEventArgs.Message + " (" + consoleMessageEventArgs.Source + ":" + consoleMessageEventArgs.Line + ")");
         };
-        Browser.GotFocus += (_, _) =>
-        {
-            if (Browser is { IsDisposed: false, IsLoading: false, CanExecuteJavascriptInMainFrame: true })
-            {
-                Browser.ExecuteScriptAsync("window?.$pinia?.vrcx?.onBrowserFocus();");
-            }
-        };
         Activated += (_, _) => _requestHandler.ResumeIfReloadingStopped(Browser);
-        Deactivate += (_, _) =>
-        {
-            if (Browser is { IsDisposed: false, IsLoading: false, CanExecuteJavascriptInMainFrame: true })
-            {
-                Browser.ExecuteScriptAsync("window?.$pinia?.vrcx?.onBrowserBlur();");
-            }
-        };
     }
 
     private void SystemEvents_DisplaySettingsChanged(object? sender, EventArgs args)

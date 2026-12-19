@@ -41,8 +41,6 @@ import { useVrcxStore } from "../stores/vrcx";
 
 import { gameLogService } from "../services/game-log.ts";
 
-import * as workerTimers from "worker-timers";
-
 import { isGameLogEntry, isGameLogEvent, isRawLogValue, type GameLogEvent } from "./game-log-event-types";
 
 export async function tryLoadPlayerList() {
@@ -541,7 +539,7 @@ export async function getGameLogTable(): Promise<void> {
 async function updateGameLog(dateTill: string): Promise<void> {
   await gameLogService.setDateTill(dateTill);
   await new Promise<void>((resolve) => {
-    workerTimers.setTimeout(resolve, 10000);
+    setTimeout(resolve, 10000);
   });
   await enqueueGameLogTask(async () => {
     let location = "";

@@ -1,5 +1,3 @@
-import * as workerTimers from "worker-timers";
-
 import { userRequest } from "../api/user";
 import { syncFriendSearchIndex } from "../coordinators/search-index-coordinator";
 import { database } from "../services/database";
@@ -77,7 +75,7 @@ export async function getLatestUserNotes(deps: UserNotesDeps) {
       }
       params.n = 100;
       await new Promise((resolve) => {
-        workerTimers.setTimeout(resolve, 1000);
+        setTimeout(resolve, 1000);
       });
     }
   } catch (error) {

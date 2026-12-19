@@ -78,6 +78,7 @@ internal static class CefService
         cefSettings.CefCommandLineArgs.Add("disable-pdf-extension");
         cefSettings.CefCommandLineArgs["autoplay-policy"] = "no-user-gesture-required";
         cefSettings.CefCommandLineArgs.Add("disable-web-security");
+        cefSettings.CefCommandLineArgs.Add("disable-background-timer-throttling");
 
         cefSettings.CefCommandLineArgs.Add("unsafely-disable-devtools-self-xss-warnings");
         cefSettings.CefCommandLineArgs.Add("do-not-de-elevate");

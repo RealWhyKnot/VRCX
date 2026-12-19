@@ -1,5 +1,4 @@
 import type { File, InventoryItem, Print } from "vrchat";
-import type * as workerTimers from "worker-timers";
 import type { Json } from "../types/vrcx";
 
 export type GalleryFile = Json<File>;
@@ -25,7 +24,7 @@ export type GalleryQueueItem = {
   userId: string;
 };
 
-export type GalleryTimerId = ReturnType<typeof workerTimers.setInterval>;
+export type GalleryTimerId = ReturnType<typeof setInterval>;
 
 export type GalleryState = {
   printCache: string[];

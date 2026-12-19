@@ -20,8 +20,6 @@ import type {
   SelectedRow,
 } from "./group-moderation-types";
 
-import * as workerTimers from "worker-timers";
-
 export type GroupModerationDataDeps = {
   groupMemberModeration: Ref<Pick<GroupMemberModerationState, "id" | "visible">>;
   currentUser: Ref<{ id: string }>;
@@ -261,7 +259,7 @@ export function useGroupModerationData(deps: GroupModerationDataDeps) {
       }
       isGroupMembersLoading.value = true;
       await new Promise<void>((resolve) => {
-        workerTimers.setTimeout(resolve, 1000);
+        setTimeout(resolve, 1000);
       });
       isGroupMembersLoading.value = false;
       if (isGroupMembersSearchStale(requestId, search)) {

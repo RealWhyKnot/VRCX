@@ -1,5 +1,4 @@
 import { ref } from "vue";
-import * as workerTimers from "worker-timers";
 
 type RefreshToken = {
   cancelled: boolean;
@@ -8,7 +7,7 @@ type RefreshToken = {
 
 export function useFavoritesLocalRefresh(fetchItem: (id: string) => Promise<void>) {
   const refreshingLocalFavorites = ref(false);
-  const worker = ref<ReturnType<typeof workerTimers.setTimeout> | null>(null);
+  const worker = ref<ReturnType<typeof setTimeout> | null>(null);
   const refreshCancelToken = ref<RefreshToken | null>(null);
 
   async function refreshLocalFavorites(ids: readonly string[]) {
@@ -37,7 +36,7 @@ export function useFavoritesLocalRefresh(fetchItem: (id: string) => Promise<void
         }
         await new Promise<void>((resolve) => {
           token.resolve = resolve;
-          worker.value = workerTimers.setTimeout(() => {
+          worker.value = setTimeout(() => {
             worker.value = null;
             resolve();
           }, 1000);
@@ -45,7 +44,7 @@ export function useFavoritesLocalRefresh(fetchItem: (id: string) => Promise<void
       }
     } finally {
       if (worker.value) {
-        workerTimers.clearTimeout(worker.value);
+        clearTimeout(worker.value);
         worker.value = null;
       }
       if (refreshCancelToken.value === token) {
@@ -64,7 +63,7 @@ export function useFavoritesLocalRefresh(fetchItem: (id: string) => Promise<void
       refreshCancelToken.value.resolve?.();
     }
     if (worker.value) {
-      workerTimers.clearTimeout(worker.value);
+      clearTimeout(worker.value);
       worker.value = null;
     }
     refreshingLocalFavorites.value = false;

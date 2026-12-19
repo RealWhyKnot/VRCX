@@ -1,5 +1,4 @@
 import { ref, type Ref } from "vue";
-import * as workerTimers from "worker-timers";
 
 export type PausableLoaderDeps = {
   isLoading: Ref<boolean>;
@@ -35,7 +34,7 @@ export function usePausableLoader({ isLoading, isDone, isVisible, loadFirstPage,
         isLoading.value = true;
         await new Promise<void>((resolve) => {
           skipDelay = resolve;
-          workerTimers.setTimeout(resolve, delayMs);
+          setTimeout(resolve, delayMs);
         });
         isLoading.value = false;
         if (id !== runId) {

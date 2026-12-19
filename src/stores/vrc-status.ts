@@ -8,8 +8,6 @@ import { webApiService } from "../services/webapi";
 
 import { logError } from "./notification/errors";
 
-import * as workerTimers from "worker-timers";
-
 type StatusPage = {
   updatedAt: string;
   description: string;
@@ -159,7 +157,7 @@ export const useVrcStatusStore = defineStore("VrcStatus", () => {
 
   function init() {
     getVrcStatus().catch(logError);
-    workerTimers.setInterval(() => {
+    setInterval(() => {
       const interval = vrcxStore.isBrowserFocused ? pollingInterval.value : slowPollingInterval.value;
       if (Date.now() - lastTimeFetched.value > interval) {
         getVrcStatus().catch(logError);

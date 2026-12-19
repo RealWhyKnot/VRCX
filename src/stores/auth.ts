@@ -23,7 +23,6 @@ import { configRepository } from "../services/config";
 import { security } from "../services/security";
 import { webApiService } from "../services/webapi";
 
-import * as workerTimers from "worker-timers";
 import { useActivityStore } from "./activity";
 import { logFailure } from "./log-failure";
 import { getAllSavedCredentials, parseStoredCredentials, requireLoginParams, requireUser } from "./auth-credentials";
@@ -520,7 +519,7 @@ export const useAuthStore = defineStore("Auth", () => {
         { duration: Infinity }
       );
       await new Promise<void>((resolve) => {
-        workerTimers.setTimeout(resolve, 1000);
+        setTimeout(resolve, 1000);
       });
     }
     if (toastId) {

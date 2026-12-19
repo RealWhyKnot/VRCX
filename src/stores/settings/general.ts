@@ -10,8 +10,6 @@ import { logError } from "../notification/errors";
 
 import { configRepository } from "../../services/config";
 
-import * as workerTimers from "worker-timers";
-
 function parseStringList(text: string): string[] {
   const parsed: unknown = JSON.parse(text);
   const items: unknown[] = Array.isArray(parsed) ? parsed : [];
@@ -288,7 +286,7 @@ export const useGeneralSettingsStore = defineStore("GeneralSettings", () => {
           await VRCXStorage.Set("VRCX_ProxyServer", vrcxStore.proxyServer);
           await VRCXStorage.Save();
           await new Promise<void>((resolve) => {
-            workerTimers.setTimeout(resolve, 100);
+            setTimeout(resolve, 100);
           });
           const { restartVRCX } = VRCXUpdaterStore;
           const isUpgrade = false;
@@ -301,7 +299,7 @@ export const useGeneralSettingsStore = defineStore("GeneralSettings", () => {
           await VRCXStorage.Set("VRCX_ProxyServer", proxyServer);
           await VRCXStorage.Save();
           await new Promise<void>((resolve) => {
-            workerTimers.setTimeout(resolve, 100);
+            setTimeout(resolve, 100);
           });
         }
       })

@@ -22,7 +22,7 @@ partial class AppApi
         string fileName = Path.GetFileNameWithoutExtension(path);
         var metadata = new JObject();
 
-        if (!File.Exists(path) || !path.EndsWith(".png", StringComparison.Ordinal))
+        if (!File.Exists(path) || !path.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
         {
             return null;
         }
@@ -43,8 +43,16 @@ partial class AppApi
             }
         }
 
-        using var png = new PNGFile(path, writeAccess: false);
-        metadata.Add("fileResolution", PNGHelper.ReadResolution(png));
+        try
+        {
+            using var png = new PNGFile(path, writeAccess: false);
+            metadata.Add("fileResolution", PNGHelper.ReadResolution(png));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or FormatException or InvalidOperationException)
+        {
+            Logger.Error(ex, System.Globalization.CultureInfo.InvariantCulture, "Failed to read screenshot {0}", path);
+            return metadata.ToString(Formatting.Indented);
+        }
 
         DateTime creationDate = File.GetCreationTime(path);
         metadata.Add("creationDate", creationDate.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture));
@@ -128,16 +136,32 @@ partial class AppApi
             return null;
         }
 
-        IEnumerable<string> imageFiles = Directory.GetFiles(path, "*.png", SearchOption.AllDirectories)
-            .Where(x => !ScreenshotRegex().IsMatch(x));
-        string? lastScreenshot = imageFiles.OrderByDescending(Directory.GetCreationTime).FirstOrDefault();
+        FileInfo? latest = null;
+        var options = new EnumerationOptions
+        {
+            IgnoreInaccessible = true,
+            RecurseSubdirectories = true,
+            MatchCasing = MatchCasing.CaseInsensitive,
+        };
+        foreach (FileInfo file in new DirectoryInfo(path).EnumerateFiles("*.png", options))
+        {
+            if (ScreenshotRegex().IsMatch(file.FullName))
+            {
+                continue;
+            }
 
-        return lastScreenshot;
+            if (latest is null || file.CreationTimeUtc > latest.CreationTimeUtc)
+            {
+                latest = file;
+            }
+        }
+
+        return latest?.FullName;
     }
 
     public virtual bool DeleteScreenshotMetadata(string path)
     {
-        if (string.IsNullOrEmpty(path) || !File.Exists(path) || !path.EndsWith(".png", StringComparison.Ordinal))
+        if (string.IsNullOrEmpty(path) || !File.Exists(path) || !path.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }

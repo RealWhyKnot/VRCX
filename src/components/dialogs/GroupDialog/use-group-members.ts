@@ -11,8 +11,6 @@ import type { GroupDialogState } from "../../../stores/group-types";
 import { hasUserId, toGroupSearchSort } from "./group-moderation-utils";
 import { usePausableLoader } from "./use-pausable-loader";
 
-import * as workerTimers from "worker-timers";
-
 type MemberQueryParams = {
   n: number;
   offset: number;
@@ -201,7 +199,7 @@ export function useGroupMembers(groupDialog: Ref<GroupMembersSource>, { currentU
       }
       isGroupMembersLoading.value = true;
       await new Promise<void>((resolve) => {
-        workerTimers.setTimeout(resolve, 1000);
+        setTimeout(resolve, 1000);
       });
       isGroupMembersLoading.value = false;
       if (!isSearchCurrent()) {

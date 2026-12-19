@@ -19,8 +19,6 @@ import {
 
 import { configRepository } from "../services/config";
 
-import * as workerTimers from "worker-timers";
-
 type WhatsNewItem = NonNullable<ReturnType<typeof getWhatsNewRelease>>["items"][number];
 
 type WhatsNewDialog = {
@@ -444,7 +442,7 @@ export const useVRCXUpdaterStore = defineStore("VRCXUpdater", () => {
   async function downloadFileProgress() {
     updateProgress.value = await AppApi.CheckUpdateProgress();
     if (updateInProgress.value) {
-      workerTimers.setTimeout(() => {
+      setTimeout(() => {
         downloadFileProgress().catch((err: unknown) => console.error(err));
       }, 150);
     }

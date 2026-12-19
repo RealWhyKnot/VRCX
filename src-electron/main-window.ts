@@ -71,6 +71,7 @@ export function createWindow(ctx: AppContext): void {
     autoHideMenuBar: true,
     titleBarStyle: "hiddenInset",
     webPreferences: {
+      backgroundThrottling: false,
       preload: path.join(ctx.rootDir, "build/main/preload.cjs"),
     },
   });
@@ -149,10 +150,6 @@ export function createWindow(ctx: AppContext): void {
   });
 
   mainWindow.on("focus", () => {
-    mainWindow.webContents.send("onBrowserFocus");
-  });
-
-  mainWindow.on("blur", () => {
-    mainWindow.webContents.send("onBrowserBlur");
+    mainWindow.flashFrame(false);
   });
 }

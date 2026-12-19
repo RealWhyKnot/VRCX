@@ -83,8 +83,6 @@ import { useI18n } from "vue-i18n";
 
 import { groupRequest } from "../../../api/group";
 
-import * as workerTimers from "worker-timers";
-
 const { t } = useI18n();
 
 const props = withDefaults(
@@ -182,7 +180,7 @@ async function parseAndImport() {
 
     if (index < userIds.length - 1 && !isCancelled()) {
       await new Promise((resolve) => {
-        workerTimers.setTimeout(resolve, 1000);
+        setTimeout(resolve, 1000);
       });
     }
   }

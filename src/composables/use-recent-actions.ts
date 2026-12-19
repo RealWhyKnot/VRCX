@@ -1,5 +1,4 @@
 import { useLocalStorage } from "@vueuse/core";
-import * as workerTimers from "worker-timers";
 
 import { useGeneralSettingsStore } from "../stores/settings/general";
 
@@ -16,13 +15,13 @@ const TRACKED_ACTIONS = new Set([
 ]);
 
 const RECENT_ACTIONS_PURGE_MS = 30000;
-let recentActionsPurgeTimer: number | null = null;
+let recentActionsPurgeTimer: ReturnType<typeof setInterval> | null = null;
 
 export function stopRecentActionsPurge(): void {
   if (recentActionsPurgeTimer === null) {
     return;
   }
-  workerTimers.clearInterval(recentActionsPurgeTimer);
+  clearInterval(recentActionsPurgeTimer);
   recentActionsPurgeTimer = null;
 }
 
@@ -52,7 +51,7 @@ function ensureRecentActionsPurge(): void {
   if (recentActionsPurgeTimer !== null) {
     return;
   }
-  recentActionsPurgeTimer = workerTimers.setInterval(purgeExpiredRecentActions, RECENT_ACTIONS_PURGE_MS);
+  recentActionsPurgeTimer = setInterval(purgeExpiredRecentActions, RECENT_ACTIONS_PURGE_MS);
 }
 
 export function recordRecentAction(userId: string, actionType: string): void {

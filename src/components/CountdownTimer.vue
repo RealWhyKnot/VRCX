@@ -7,8 +7,6 @@ import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 
 import { timeToText } from "../shared/utils/base/format";
 
-import * as workerTimers from "worker-timers";
-
 const props = withDefaults(defineProps<{ datetime?: string; hours?: number }>(), {
   datetime: "",
   hours: 1,
@@ -27,9 +25,9 @@ onMounted(() => {
   update();
 });
 
-const timer = workerTimers.setInterval(update, 5000);
+const timer = setInterval(update, 5000);
 
 onBeforeUnmount(() => {
-  workerTimers.clearInterval(timer);
+  clearInterval(timer);
 });
 </script>

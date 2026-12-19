@@ -23,8 +23,6 @@ import { database } from "../services/database";
 import { addGalleryItem, createGalleryLoader } from "./gallery-items";
 import type { GalleryFileRequestArgs, GalleryFile, GalleryInventoryItem, GalleryPrint, GalleryState } from "./gallery-types";
 
-import * as workerTimers from "worker-timers";
-
 const BINARY_CHUNK_SIZE = 0x8000;
 
 function bytesToBinaryString(bytes: Uint8Array): string {
@@ -286,14 +284,12 @@ export const useGalleryStore = defineStore("Gallery", () => {
 
     state.printQueue.push(printId);
 
-    if (state.printQueueWorker === null || state.printQueueWorker === 0) {
-      state.printQueueWorker = workerTimers.setInterval(() => {
-        const printId = state.printQueue.shift();
-        if (printId) {
-          trySavePrintToFile(printId).catch(logRejection("Failed to save print to file:"));
-        }
-      }, 2_500);
-    }
+    state.printQueueWorker ??= setInterval(() => {
+      const printId = state.printQueue.shift();
+      if (printId) {
+        trySavePrintToFile(printId).catch(logRejection("Failed to save print to file:"));
+      }
+    }, 2_500);
   }
 
   async function trySavePrintToFile(printId: string) {
@@ -332,7 +328,7 @@ export const useGalleryStore = defineStore("Gallery", () => {
 
     if (state.printQueue.length === 0) {
       if (state.printQueueWorker !== null) {
-        workerTimers.clearInterval(state.printQueueWorker);
+        clearInterval(state.printQueueWorker);
       }
       state.printQueueWorker = null;
     }
@@ -449,14 +445,12 @@ export const useGalleryStore = defineStore("Gallery", () => {
 
     state.instanceInventoryQueue.push({ inventoryId, userId });
 
-    if (state.instanceInventoryQueueWorker === null || state.instanceInventoryQueueWorker === 0) {
-      state.instanceInventoryQueueWorker = workerTimers.setInterval(() => {
-        const item = state.instanceInventoryQueue.shift();
-        if (item?.inventoryId) {
-          trySaveEmojiToFile(item.inventoryId, item.userId).catch(logRejection("Failed to save emoji to file:"));
-        }
-      }, 2_500);
-    }
+    state.instanceInventoryQueueWorker ??= setInterval(() => {
+      const item = state.instanceInventoryQueue.shift();
+      if (item?.inventoryId) {
+        trySaveEmojiToFile(item.inventoryId, item.userId).catch(logRejection("Failed to save emoji to file:"));
+      }
+    }, 2_500);
   }
 
   async function trySaveEmojiToFile(inventoryId: string, userId: string) {
@@ -498,7 +492,7 @@ export const useGalleryStore = defineStore("Gallery", () => {
 
     if (state.instanceInventoryQueue.length === 0) {
       if (state.instanceInventoryQueueWorker !== null) {
-        workerTimers.clearInterval(state.instanceInventoryQueueWorker);
+        clearInterval(state.instanceInventoryQueueWorker);
       }
       state.instanceInventoryQueueWorker = null;
     }

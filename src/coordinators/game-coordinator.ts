@@ -21,8 +21,6 @@ import { useWorldStore } from "../stores/world";
 
 import { configRepository } from "../services/config";
 
-import * as workerTimers from "worker-timers";
-
 type CacheTarget = Parameters<typeof _deleteVRChatCache>[0];
 const crashRelaunchLocationPattern = /^wrld_[\w-]+:[\w.-]+(?:~[A-Za-z]\w*(?:\([\w.-]+\))?)*(?![\s\S])/;
 
@@ -62,7 +60,7 @@ export async function runGameRunningChangedFlow(isGameRunning: boolean): Promise
   gameLogStore.clearNowPlaying();
   gameLogStore.resetNowPlayingProducers();
   vrStore.updateVRLastLocation();
-  workerTimers.setTimeout(() => {
+  setTimeout(() => {
     runCheckVRChatDebugLoggingFlow().catch(logError);
   }, 60000);
   updateLoopStore.setNextDiscordUpdate(0);
@@ -158,7 +156,7 @@ export function runCheckIfGameCrashedFlow(): void {
         restartDelay = 2000;
       }
       const previousArguments = await getLastLaunchArguments();
-      workerTimers.setTimeout(() => {
+      setTimeout(() => {
         runRestartCrashedGameFlow(location, previousArguments).catch(logError);
       }, restartDelay);
     })

@@ -1,4 +1,3 @@
-import * as workerTimers from "worker-timers";
 import { toast } from "vue-sonner";
 import { i18n } from "../plugins/i18n";
 import { z } from "zod";
@@ -131,7 +130,7 @@ export async function onGroupLeft(groupId: string) {
     removeGroupSearchIndex(groupId);
     groupChange(ref, "Left group");
 
-    workerTimers.setTimeout(() => saveCurrentUserGroups(), 100);
+    setTimeout(() => saveCurrentUserGroups(), 100);
   }
 }
 

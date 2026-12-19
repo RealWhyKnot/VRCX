@@ -1,5 +1,3 @@
-import * as workerTimers from "worker-timers";
-
 export type VrLoop = {
   start: () => void;
   stop: () => void;
@@ -10,7 +8,7 @@ export function logVrError(err: unknown): void {
 }
 
 export function createVrLoop(step: () => boolean | Promise<boolean>, intervalMs: number): VrLoop {
-  let timeoutId: number | null = null;
+  let timeoutId: ReturnType<typeof setTimeout> | null = null;
   let isStopped = false;
 
   async function tick(): Promise<void> {
@@ -18,7 +16,7 @@ export function createVrLoop(step: () => boolean | Promise<boolean>, intervalMs:
     if (!shouldContinue || isStopped) {
       return;
     }
-    timeoutId = workerTimers.setTimeout(() => {
+    timeoutId = setTimeout(() => {
       tick().catch(logVrError);
     }, intervalMs);
   }
@@ -30,7 +28,7 @@ export function createVrLoop(step: () => boolean | Promise<boolean>, intervalMs:
     stop() {
       isStopped = true;
       if (timeoutId !== null) {
-        workerTimers.clearTimeout(timeoutId);
+        clearTimeout(timeoutId);
         timeoutId = null;
       }
     },

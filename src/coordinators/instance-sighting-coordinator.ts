@@ -1,5 +1,3 @@
-import * as workerTimers from "worker-timers";
-
 import { useKnownFaces } from "../composables/use-instance-faces";
 import { database } from "../services/database";
 import type { DiscoveredInstance } from "../shared/utils/instance-discovery";
@@ -116,7 +114,7 @@ async function resolveNext(): Promise<void> {
 }
 
 function scheduleNext(delay: number): void {
-  workerTimers.setTimeout(() => {
+  setTimeout(() => {
     void resolveNext().catch((err: unknown) => {
       isResolving = false;
       logError(err);

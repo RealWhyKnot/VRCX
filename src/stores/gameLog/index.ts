@@ -24,7 +24,6 @@ import { useVrcxStore } from "../vrcx";
 import { watchState } from "../../services/watch-state";
 import { configRepository } from "../../services/config";
 import { createLatestRequestGuard } from "../../shared/utils/async-sequence";
-import * as workerTimers from "worker-timers";
 
 import type { NotyEntry } from "../notification/types";
 import {
@@ -116,7 +115,7 @@ export const useGameLogStore = defineStore("GameLog", () => {
   const { sessionsViewMode, loadSessionsSegments } = sessionsPublic;
 
   const nowPlaying = ref<NowPlaying>(createEmptyNowPlaying());
-  let nowPlayingTimer: ReturnType<typeof workerTimers.setTimeout> | null = null;
+  let nowPlayingTimer: ReturnType<typeof setTimeout> | null = null;
   let nowPlayingEntry: PersistedGameLogEntry | null = null;
   const lastVideoUrl = ref("");
   const lastResourceloadUrl = ref("");
@@ -336,7 +335,7 @@ export const useGameLogStore = defineStore("GameLog", () => {
 
   function stopNowPlayingTicker() {
     if (nowPlayingTimer !== null) {
-      workerTimers.clearTimeout(nowPlayingTimer);
+      clearTimeout(nowPlayingTimer);
       nowPlayingTimer = null;
     }
   }
@@ -368,7 +367,7 @@ export const useGameLogStore = defineStore("GameLog", () => {
     np.percentage = Math.round(((np.elapsed * 100) / np.length) * 10) / 10;
     vrStore.updateVrNowPlaying();
     if (!np.paused && np.elapsed < np.length) {
-      nowPlayingTimer = workerTimers.setTimeout(() => updateNowPlaying(), 1000);
+      nowPlayingTimer = setTimeout(() => updateNowPlaying(), 1000);
     }
   }
 

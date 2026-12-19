@@ -242,8 +242,6 @@ type HostElectron = {
   onWindowPositionChanged: (listener: (event: import("electron").IpcRendererEvent, position: { x: number; y: number }) => void) => () => void;
   onWindowSizeChanged: (listener: (event: import("electron").IpcRendererEvent, size: { width: number; height: number }) => void) => () => void;
   onWindowStateChange: (listener: (event: import("electron").IpcRendererEvent, state: "0" | "1" | "2") => void) => () => void;
-  onBrowserFocus: (listener: (event: import("electron").IpcRendererEvent) => void) => () => void;
-  onBrowserBlur: (listener: (event: import("electron").IpcRendererEvent) => void) => () => void;
   restartApp: () => Promise<void>;
   getOverlayWindow: () => Promise<boolean>;
   updateVr: (active: boolean, hmdOverlay: boolean, wristOverlay: boolean, menuButton: boolean, overlayHand: number) => Promise<void>;

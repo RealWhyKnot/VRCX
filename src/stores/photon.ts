@@ -2,7 +2,6 @@ import { computed, reactive, ref } from "vue";
 import { defineStore } from "pinia";
 import { toast } from "vue-sonner";
 import { useI18n } from "vue-i18n";
-import * as workerTimers from "worker-timers";
 
 import { showUserDialog, lookupUser } from "../coordinators/user-coordinator";
 import { useFavoriteStore } from "./favorite";
@@ -261,7 +260,7 @@ export const usePhotonStore = defineStore("Photon", () => {
   function photonEventPulse() {
     state.photonEventCount++;
     photonEventIcon.value = true;
-    workerTimers.setTimeout(() => (photonEventIcon.value = false), 150);
+    setTimeout(() => (photonEventIcon.value = false), 150);
   }
 
   function saveEventOverlay(configKey = "") {

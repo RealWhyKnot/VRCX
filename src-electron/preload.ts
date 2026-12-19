@@ -42,10 +42,6 @@ function registerManagedListener<T extends unknown[]>(
   };
 }
 
-function acceptNoArgs(_args: unknown[]): _args is [] {
-  return true;
-}
-
 function acceptAnyArgs(_args: unknown[]): _args is unknown[] {
   return true;
 }
@@ -125,8 +121,6 @@ contextBridge.exposeInMainWorld("electron", {
   onWindowPositionChanged: (callback: TypedListener<[WindowPosition]>) => registerManagedListener("setWindowPosition", isWindowPositionArgs, callback),
   onWindowSizeChanged: (callback: TypedListener<[WindowSize]>) => registerManagedListener("setWindowSize", isWindowSizeArgs, callback),
   onWindowStateChange: (callback: TypedListener<[WindowState]>) => registerManagedListener("setWindowState", isWindowStateArgs, callback),
-  onBrowserFocus: (callback: TypedListener<[]>) => registerManagedListener("onBrowserFocus", acceptNoArgs, callback),
-  onBrowserBlur: (callback: TypedListener<[]>) => registerManagedListener("onBrowserBlur", acceptNoArgs, callback),
   desktopNotification: (title: string, body?: string, icon?: string) => invokeChecked("notification:showNotification", isUndefined, title, body, icon),
   restartApp: () => invokeChecked("app:restart", isUndefined),
   getOverlayWindow: () => invokeChecked("app:getOverlayWindow", isBoolean),

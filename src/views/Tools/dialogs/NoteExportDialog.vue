@@ -64,7 +64,6 @@ import { createColumns, type NoteExportRow } from "./note-export-columns.tsx";
 import { miscRequest } from "../../../api/misc";
 import { useVrcxVueTable } from "../../../lib/table/use-vrcx-vue-table";
 
-import * as workerTimers from "worker-timers";
 import { showUserDialog } from "../../../coordinators/user-coordinator";
 
 const { userImage, userImageFull } = useUserDisplay();
@@ -179,7 +178,7 @@ async function exportNoteExport() {
         removeFromArray(noteExportTable.value.data, row);
         progress.value++;
         await new Promise<void>((resolve) => {
-          workerTimers.setTimeout(resolve, 5000);
+          setTimeout(resolve, 5000);
         });
       }
     }

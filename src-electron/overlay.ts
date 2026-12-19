@@ -65,6 +65,7 @@ export function createOverlayWindowOffscreen(ctx: AppContext): void {
     webPreferences: {
       partition: "vrcx-vr-overlay",
       offscreen: true,
+      backgroundThrottling: false,
       preload: path.join(ctx.rootDir, "build/main/preload.cjs"),
     },
   });

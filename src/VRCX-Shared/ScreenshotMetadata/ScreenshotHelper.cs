@@ -103,7 +103,7 @@ internal static class ScreenshotHelper
 
     public static ScreenshotInfo? GetScreenshotMetadata(string path, bool includeJSON = false)
     {
-        if (!File.Exists(path) || !path.EndsWith(".png", StringComparison.Ordinal))
+        if (!File.Exists(path) || !path.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
         {
             return null;
         }

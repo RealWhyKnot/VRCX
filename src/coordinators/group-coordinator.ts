@@ -1,5 +1,3 @@
-import * as workerTimers from "worker-timers";
-
 import { queryRequest } from "../api/query-request";
 import { patchGroupFromEvent } from "../queries/entity-cache";
 import { configRepository } from "../services/config";
@@ -210,7 +208,7 @@ export function groupChange(ref: GroupRefInput, message: string) {
     },
   });
 
-  workerTimers.setTimeout(() => saveCurrentUserGroups(), 100);
+  setTimeout(() => saveCurrentUserGroups(), 100);
 }
 
 async function groupOwnerChange(ref: GroupRefInput, oldUserId: string, newUserId: string) {
