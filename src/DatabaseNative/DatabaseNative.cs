@@ -6,7 +6,7 @@ namespace VRCX;
 
 internal static partial class DatabaseNative
 {
-    private const long SchemaVersion = 6;
+    private const long SchemaVersion = 7;
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
     public static async Task Main(string[] args)
@@ -193,9 +193,9 @@ internal static partial class DatabaseNative
     {
         Ensure(Number(db, "PRAGMA user_version") == SchemaVersion, "Startup did not migrate to the latest version");
         Ensure(Number(db, "SELECT COUNT(*) FROM schema_migrations") == SchemaVersion, "Migration history is incomplete");
-        Ensure(Number(db, "SELECT COUNT(*) FROM sqlite_schema WHERE name IN ('idx_gamelog_jl_activity_start', 'idx_gamelog_jl_repeat_encounters', 'gamelog_location_loc_time_idx', 'idx_gamelog_jl_left_time', 'picture_owners_resolved_idx')") == 5,
+        Ensure(Number(db, "SELECT COUNT(*) FROM sqlite_schema WHERE name IN ('idx_gamelog_jl_activity_start', 'idx_gamelog_jl_repeat_encounters', 'gamelog_location_loc_time_idx', 'idx_gamelog_jl_left_time', 'picture_owners_resolved_idx', 'idx_gamelog_jl_broken_name')") == 6,
             "The game-log and picture-owner indexes were not created");
-        Ensure(Number(db, "PRAGMA cache_size") == -32768 && Number(db, "PRAGMA synchronous") == 1 && Number(db, "PRAGMA temp_store") == 2 && Number(db, "PRAGMA journal_size_limit") == 33554432,
+        Ensure(Number(db, "PRAGMA cache_size") == -32768 && Number(db, "PRAGMA synchronous") == 1 && Number(db, "PRAGMA temp_store") == 2 && Number(db, "PRAGMA journal_size_limit") == 33554432 && Number(db, "PRAGMA mmap_size") == 268435456,
             "The writable connection is missing its tuning settings");
         Ensure(db.Execute("PRAGMA quick_check")[0][0] is "ok", "SQLite quick_check failed");
     }

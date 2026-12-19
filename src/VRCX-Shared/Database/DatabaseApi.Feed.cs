@@ -135,7 +135,8 @@ sealed partial class DatabaseApi
                       COUNT(*) AS visit_count,
                       MAX(created_at) AS last_visit
                   FROM {UserTable("feed_gps")}
-                  WHERE SUBSTR(location, 1, INSTR(location, ':') - 1) = @worldId
+                  WHERE location >= @worldId || ':'
+                      AND location < @worldId || ';'
                       AND created_at >= strftime('%Y-%m-%dT%H:%M:%fZ', 'now', @daysOffset)
                   GROUP BY user_id
                   ORDER BY visit_count DESC

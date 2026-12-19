@@ -47,6 +47,9 @@ sealed partial class DatabaseApi
             "CREATE INDEX IF NOT EXISTS idx_gamelog_jl_left_time ON gamelog_join_leave (location, time, id) WHERE type = 'OnPlayerLeft' AND time > 0",
             "CREATE INDEX IF NOT EXISTS picture_owners_resolved_idx ON picture_owners (resolved_at DESC, file_id, kind, user_id, display_name) WHERE kind IN ('user', 'wearer', 'avatar')",
         ],
+        [
+            "CREATE INDEX IF NOT EXISTS idx_gamelog_jl_broken_name ON gamelog_join_leave (id, display_name, created_at, type) WHERE display_name LIKE '% (%'",
+        ],
     ];
 
     private long ReadSchemaVersion() => Convert.ToInt64(Store.Execute("PRAGMA user_version")[0][0], CultureInfo.InvariantCulture);
