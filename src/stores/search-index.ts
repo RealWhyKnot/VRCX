@@ -260,8 +260,6 @@ export const useSearchIndexStore = defineStore("SearchIndex", () => {
     }
   }
 
-  watch([() => favoriteStore.localAvatarFavorites, () => favoriteStore.localWorldFavorites], rebuildFavoritesFromStore, { deep: true, immediate: true });
-
   function clearFavorites() {
     if (favAvatars.size > 0 || favWorlds.size > 0) {
       favAvatars.clear();
@@ -271,6 +269,7 @@ export const useSearchIndexStore = defineStore("SearchIndex", () => {
   }
 
   function getSnapshot() {
+    rebuildFavoritesFromStore();
     return {
       friends: Array.from(friends.values()),
       avatars: Array.from(avatars.values()),
@@ -279,6 +278,17 @@ export const useSearchIndexStore = defineStore("SearchIndex", () => {
       favAvatars: Array.from(favAvatars.values()),
       favWorlds: Array.from(favWorlds.values()),
     };
+  }
+
+  function watchLocalFavorites(onChange: () => void) {
+    return watch(
+      [() => favoriteStore.localAvatarFavorites, () => favoriteStore.localWorldFavorites],
+      () => {
+        rebuildFavoritesFromStore();
+        onChange();
+      },
+      { deep: true }
+    );
   }
 
   return {
@@ -300,6 +310,7 @@ export const useSearchIndexStore = defineStore("SearchIndex", () => {
     removeGroup,
     clearGroups,
     rebuildFavoritesFromStore,
+    watchLocalFavorites,
     clearFavorites,
 
     getSnapshot,

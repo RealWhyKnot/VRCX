@@ -2,7 +2,9 @@ type CacheEntry<K, V> = { key: K; value: V };
 
 type EvictOptions<K, V> = {
   sortFn?: (a: CacheEntry<K, V>, b: CacheEntry<K, V>) => number;
-  logLabel?: string;
+  logLabel?: string | undefined;
+  targetSize?: number | undefined;
+  onEvict?: ((value: V, key: K) => void) | undefined;
 };
 
 export function evictMapCache<K, V>(
@@ -15,8 +17,9 @@ export function evictMapCache<K, V>(
     return { deletedCount: 0 };
   }
 
-  const { sortFn, logLabel } = options;
-  const overBy = cache.size - maxSize;
+  const { sortFn, logLabel, targetSize, onEvict } = options;
+  const effectiveTarget = targetSize === undefined ? maxSize : Math.max(0, Math.min(maxSize, targetSize));
+  const overBy = cache.size - effectiveTarget;
 
   if (sortFn) {
     const removable: CacheEntry<K, V>[] = [];
@@ -28,8 +31,13 @@ export function evictMapCache<K, V>(
     }
     removable.sort(sortFn);
     const toDelete = Math.min(overBy, removable.length);
-    for (const entry of removable.slice(0, toDelete)) {
+    for (let i = 0; i < toDelete; i++) {
+      const entry = removable[i];
+      if (!entry) {
+        continue;
+      }
       cache.delete(entry.key);
+      onEvict?.(entry.value, entry.key);
     }
     if (logLabel) {
       console.log(`${logLabel}: Deleted ${toDelete}. Current cache size: ${cache.size}`);
@@ -38,7 +46,7 @@ export function evictMapCache<K, V>(
   }
 
   let deletedCount = 0;
-  const keysToDelete: K[] = [];
+  const toEvict: CacheEntry<K, V>[] = [];
   for (const [key, value] of cache) {
     if (isRetainedFn(value, key)) {
       continue;
@@ -46,11 +54,12 @@ export function evictMapCache<K, V>(
     if (deletedCount >= overBy) {
       break;
     }
-    keysToDelete.push(key);
+    toEvict.push({ key, value });
     deletedCount++;
   }
-  for (const key of keysToDelete) {
-    cache.delete(key);
+  for (const entry of toEvict) {
+    cache.delete(entry.key);
+    onEvict?.(entry.value, entry.key);
   }
   if (logLabel) {
     console.log(`${logLabel}: Deleted ${deletedCount}. Current cache size: ${cache.size}`);

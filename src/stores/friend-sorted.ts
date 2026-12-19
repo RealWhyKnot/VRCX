@@ -79,8 +79,18 @@ export function createSortedFriends(friends: ReadonlyMap<string, FriendContext>,
       return;
     }
     const compare = getComparator();
-    const next = list.value.slice();
-    const existingIndex = next.findIndex((friend) => friend.id === ctx.id);
+    const current = list.value;
+    const existingIndex = current.findIndex((friend) => friend.id === ctx.id);
+    if (existingIndex !== -1) {
+      const prev = existingIndex > 0 ? current[existingIndex - 1] : undefined;
+      const nextItem = existingIndex + 1 < current.length ? current[existingIndex + 1] : undefined;
+      const isAfterPrev = prev === undefined || compare(prev, ctx) <= 0;
+      const isBeforeNext = nextItem === undefined || compare(ctx, nextItem) <= 0;
+      if (isAfterPrev && isBeforeNext) {
+        return;
+      }
+    }
+    const next = current.slice();
     if (existingIndex !== -1) {
       next.splice(existingIndex, 1);
     }

@@ -516,6 +516,7 @@ export const useUserStore = defineStore("User", () => {
     setCachedPurchases,
     getAllProductPurchases,
     syncCachedUserDisplayName,
+    removeCachedUserDisplayNameEntry,
     deleteCachedUser,
     deleteCachedProfile,
     clearCachedUsers,

@@ -120,6 +120,7 @@ export const useQuickSearchStore = defineStore("QuickSearch", () => {
         () => searchIndexStore.version,
         () => scheduleIndexUpdate()
       );
+      searchIndexStore.watchLocalFavorites(() => scheduleIndexUpdate());
     });
   }
 

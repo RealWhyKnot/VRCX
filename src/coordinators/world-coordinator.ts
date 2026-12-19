@@ -12,6 +12,7 @@ import { sanitizeEntityJson } from "../shared/utils/entity-transforms";
 import { getWorldMemo } from "./memo-coordinator";
 import { queryRequest } from "../api/query-request";
 import { worldRequest } from "../api/world";
+import { AppDebug } from "../services/app-config";
 import { database } from "../services/database";
 import { patchWorldFromEvent } from "../queries/entity-cache";
 import { processBulk } from "../services/request";
@@ -225,7 +226,8 @@ export function applyWorld(json: WorldPatch & { id: string }) {
   const ref = cached ?? createDefaultWorldRef(json);
   if (cached === undefined) {
     evictMapCache(worldStore.cachedWorlds, 10000, () => false, {
-      logLabel: "World cache cleanup",
+      targetSize: 8500,
+      logLabel: AppDebug.debug ? "World cache cleanup" : undefined,
     });
     worldStore.cachedWorlds.set(ref.id, ref);
   } else {

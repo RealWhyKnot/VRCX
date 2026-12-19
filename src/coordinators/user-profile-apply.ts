@@ -141,7 +141,7 @@ export function applyUser(json: UserUpdate) {
   const moderationStore = useModerationStore();
   const photonStore = usePhotonStore();
 
-  const { currentUser, cachedUsers, currentTravelers, customUserTags, rebuildCachedUserDisplayNameIndex, setCachedUser, state, userDialog } = userStore;
+  const { currentUser, cachedUsers, currentTravelers, customUserTags, removeCachedUserDisplayNameEntry, setCachedUser, state, userDialog } = userStore;
 
   const cachedRef = cachedUsers.get(json.id);
   let ref: VrcxUser;
@@ -173,15 +173,13 @@ export function applyUser(json: UserUpdate) {
       ref.$customTag = "";
       ref.$customTagColour = "";
     }
-    const { deletedCount } = evictMapCache(cachedUsers, friendStore.friends.size + 300, (_value, key) => friendStore.friends.has(key), {
-      logLabel: "User cache cleanup",
+    const friendCount = friendStore.friends.size;
+    evictMapCache(cachedUsers, friendCount + 300, (_value, key) => friendStore.friends.has(key), {
+      targetSize: friendCount + 240,
+      onEvict: (value, key) => removeCachedUserDisplayNameEntry(value.displayName, key),
+      logLabel: AppDebug.debug ? "User cache cleanup" : undefined,
     });
-    if (deletedCount > 0) {
-      setCachedUser(ref, "", { skipIndex: true });
-      rebuildCachedUserDisplayNameIndex();
-    } else {
-      setCachedUser(ref);
-    }
+    setCachedUser(ref);
     void getUserMemo(ref.id).catch(logError);
     void runUpdateFriendFlow(ref.id).catch(logError);
   } else {

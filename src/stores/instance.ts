@@ -28,6 +28,7 @@ import { instanceRequest } from "../api/instance";
 import { queryRequest } from "../api/query-request";
 import { worldRequest } from "../api/world";
 import { instanceContentSettings } from "../shared/constants/instance";
+import { AppDebug } from "../services/app-config";
 import { database } from "../services/database";
 import { useAppearanceSettingsStore } from "./settings/appearance";
 import { useFriendStore } from "./friend";
@@ -114,14 +115,26 @@ export const useInstanceStore = defineStore("Instance", () => {
   }
 
   function cleanInstanceCache() {
-    const friendLocationTags = new Set(
-      friendEntries()
-        .map(friendLocationTagOf)
-        .filter((tag): tag is string => Boolean(tag))
-    );
+    if (cachedInstances.size <= 200) {
+      return;
+    }
+    const friendLocationTags = new Set<string>();
+    for (const friend of friendStore.friends.values()) {
+      const tag = friendLocationTagOf(friend);
+      if (tag) {
+        friendLocationTags.add(tag);
+      }
+    }
+    const fetchedAtMs = new Map<string, number>();
+    for (const [key, value] of cachedInstances) {
+      if (!friendLocationTags.has(key)) {
+        fetchedAtMs.set(key, Date.parse(value.$fetchedAt) || 0);
+      }
+    }
     evictMapCache(cachedInstances, 200, (_value, key) => friendLocationTags.has(key), {
-      sortFn: (a, b) => (Date.parse(a.value.$fetchedAt) || 0) - (Date.parse(b.value.$fetchedAt) || 0),
-      logLabel: "Instance cache cleanup",
+      targetSize: 160,
+      sortFn: (a, b) => (fetchedAtMs.get(a.key) ?? 0) - (fetchedAtMs.get(b.key) ?? 0),
+      logLabel: AppDebug.debug ? "Instance cache cleanup" : undefined,
     });
   }
 
