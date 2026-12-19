@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text;
@@ -27,14 +28,27 @@ sealed partial class LogWatcher
     private List<string?[]> _logList = [];
     private readonly Lock _logListLock = new();
     private bool _firstRun = true;
-    private bool _resetLog;
-    private bool _threadActive;
-    private Thread? _thread;
+    private volatile bool _resetLog;
+    private volatile bool _threadActive;
+    private volatile Thread? _thread;
     private DateTime _tillDate;
+    private string _cachedTimestampPrefix = string.Empty;
+    private DateTime _cachedTimestampUtc;
+    private string _cachedTimestampIso = string.Empty;
     public bool VrcClosedGracefully { get; set; }
     private readonly ConcurrentQueue<string> _logQueue = new();
     private static readonly Regex CleanId = MyRegex();
     private static readonly Regex CleanLocation = MyRegex1();
+    private static readonly SearchValues<string> FallbackLogMarkers = SearchValues.Create(
+    [
+        "nowplaying {",
+        "] Attempting to load String from URL '",
+        "] Attempting to load image from URL '",
+        "] Master is not sending any events! Moving to a new instance.",
+        "Attempted to play an untrusted URL",
+        "Maximum number (384) of shader global keywords exceeded",
+    ],
+    StringComparison.Ordinal);
 
     public void Init()
     {
@@ -142,7 +156,6 @@ sealed partial class LogWatcher
 
     private void UpdateLogFile(FileInfo fileInfo, HashSet<string> deletedNameSet)
     {
-        fileInfo.Refresh();
         if (!fileInfo.Exists)
         {
             return;
@@ -163,6 +176,12 @@ sealed partial class LogWatcher
             _logContextMap.Add(fileInfo.Name, logContext);
         }
 
+        if (fileInfo.Length < logContext.Position)
+        {
+            logContext.Position = 0;
+            logContext.Length = 0;
+        }
+
         if (logContext.Length == fileInfo.Length)
         {
             return;
@@ -175,26 +194,85 @@ sealed partial class LogWatcher
     private void ParseLog(FileInfo fileInfo, LogContext logContext)
     {
         string? line = string.Empty;
+        byte[] readBuffer = ArrayPool<byte>.Shared.Rent(65536);
+        var lineBuffer = new ArrayBufferWriter<byte>(512);
         try
         {
             using var stream = new FileStream(fileInfo.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 65536, FileOptions.SequentialScan);
-            stream.Position = logContext.Position;
-            using var streamReader = new StreamReader(stream, Encoding.UTF8);
-            while (true)
+            long position = logContext.Position;
+            if (position > stream.Length)
             {
-                line = streamReader.ReadLine();
-                if (line == null)
-                {
-                    logContext.Position = stream.Position;
-                    break;
-                }
+                position = 0;
+            }
 
-                ParseLogLine(fileInfo, logContext, line);
+            stream.Position = position;
+            int bytesRead;
+            while ((bytesRead = stream.Read(readBuffer, 0, readBuffer.Length)) > 0)
+            {
+                ProcessLogChunk(fileInfo, logContext, readBuffer.AsSpan(0, bytesRead), lineBuffer, ref position, ref line);
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FormatException or ArgumentException or InvalidOperationException or JsonException or IndexOutOfRangeException or RegexMatchTimeoutException)
         {
             Logger.Warn(ex, "Failed to parse log file: {0} {1} {2}", fileInfo.FullName, line, ex.Message);
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(readBuffer);
+        }
+    }
+
+    private void ProcessLogChunk(
+        FileInfo fileInfo,
+        LogContext logContext,
+        ReadOnlySpan<byte> chunk,
+        ArrayBufferWriter<byte> lineBuffer,
+        ref long position,
+        ref string? line)
+    {
+        int cursor = 0;
+        while (cursor < chunk.Length)
+        {
+            int newlineOffset = chunk[cursor..].IndexOf((byte)'\n');
+            if (newlineOffset < 0)
+            {
+                lineBuffer.Write(chunk[cursor..]);
+                return;
+            }
+
+            ReadOnlySpan<byte> segment = chunk.Slice(cursor, newlineOffset);
+            int consumed = newlineOffset + 1;
+            long lineStart = position;
+            int totalLineBytes;
+            ReadOnlySpan<byte> fullLineBytes;
+            if (lineBuffer.WrittenCount > 0)
+            {
+                lineBuffer.Write(segment);
+                fullLineBytes = lineBuffer.WrittenSpan;
+                totalLineBytes = lineBuffer.WrittenCount + 1;
+            }
+            else
+            {
+                fullLineBytes = segment;
+                totalLineBytes = consumed;
+            }
+
+            position += totalLineBytes;
+            if (fullLineBytes.Length > 0 && fullLineBytes[^1] == (byte)'\r')
+            {
+                fullLineBytes = fullLineBytes[..^1];
+            }
+
+            if (lineStart == 0 && fullLineBytes.Length >= 3 && fullLineBytes[0] == 0xEF && fullLineBytes[1] == 0xBB && fullLineBytes[2] == 0xBF)
+            {
+                fullLineBytes = fullLineBytes[3..];
+            }
+
+            line = fullLineBytes.Length == 0 ? string.Empty : Encoding.UTF8.GetString(fullLineBytes);
+            lineBuffer.ResetWrittenCount();
+            logContext.Position = position;
+            ParseLogLine(fileInfo, logContext, line);
+            cursor += consumed;
         }
     }
 
@@ -245,19 +323,31 @@ sealed partial class LogWatcher
 
     private bool IsLogLineInRange(string line)
     {
-        if (!DateTime.TryParseExact(
-                line.AsSpan(0, 19),
-                "yyyy.MM.dd HH:mm:ss",
-                CultureInfo.InvariantCulture,
-                DateTimeStyles.None,
-                out DateTime lineDate
-            ))
+        ReadOnlySpan<char> prefix = line.AsSpan(0, 19);
+        DateTime lineDate;
+        if (prefix.SequenceEqual(_cachedTimestampPrefix))
         {
-            Logger.Warn(CultureInfo.InvariantCulture, "Failed to parse log date: {0}", line);
-            return false;
+            lineDate = _cachedTimestampUtc;
         }
+        else
+        {
+            if (!DateTime.TryParseExact(
+                    prefix,
+                    "yyyy.MM.dd HH:mm:ss",
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.None,
+                    out DateTime parsed
+                ))
+            {
+                Logger.Warn(CultureInfo.InvariantCulture, "Failed to parse log date: {0}", line);
+                return false;
+            }
 
-        lineDate = lineDate.ToUniversalTime();
+            lineDate = parsed.ToUniversalTime();
+            _cachedTimestampPrefix = line[..19];
+            _cachedTimestampUtc = lineDate;
+            _cachedTimestampIso = lineDate.ToString("yyyy'-'MM'-'dd'T'HH':'mm':'ss'.'fff'Z'", CultureInfo.InvariantCulture);
+        }
 
         if (DateTime.Compare(lineDate, _tillDate) <= 0)
         {
@@ -275,45 +365,64 @@ sealed partial class LogWatcher
 
     private void ParseBracketedLogLine(FileInfo fileInfo, LogContext logContext, string line, int offset)
     {
-        _ = ParseLogOnPlayerJoinedOrLeft(fileInfo, line) ||
-            ParseLogLocation(fileInfo, logContext, line) ||
-            ParseLogLocationDestination(fileInfo, logContext, line) ||
-            ParseLogPortalSpawn(fileInfo, line) ||
-            ParseLogNotification(fileInfo, line, offset) ||
-            ParseLogAPIRequest(fileInfo, line, offset) ||
-            ParseLogAvatarChange(fileInfo, line, offset) ||
-            ParseLogJoinBlocked(fileInfo, line) ||
-            ParseLogAvatarPedestalChange(fileInfo, line, offset) ||
-            ParseLogVideoError(fileInfo, logContext, line, offset) ||
-            ParseLogVideoChange(fileInfo, line, offset) ||
-            ParseLogAVProVideoChange(fileInfo, line, offset) ||
-            ParseLogUsharpVideoPlay(fileInfo, line, offset) ||
-            ParseLogUsharpVideoSync(fileInfo, line, offset) ||
-            ParseLogWorldVRCX(fileInfo, line, offset) ||
-            ParseLogWorldDataVRCX(line, offset) ||
-            ParseLogOnAudioConfigurationChanged(fileInfo, logContext, line) ||
-            ParseLogScreenshot(fileInfo, line) ||
-            ParseLogStringDownload(fileInfo, line) ||
-            ParseLogImageDownload(fileInfo, line) ||
-            ParseVoteKick(fileInfo, line, offset) ||
-            ParseFailedToJoin(fileInfo, line, offset) ||
-            ParseInstanceResetWarning(fileInfo, line) ||
-            ParseVoteKickInitiation(fileInfo, line) ||
-            ParseVoteKickSuccess(fileInfo, line) ||
-            ParseStickerSpawn(fileInfo, line);
+        ReadOnlySpan<char> rest = line.AsSpan(offset);
+        int closeBracket = rest.IndexOf(']');
+        if (closeBracket <= 1)
+        {
+            _ = ParseFallbackLogLine(fileInfo, logContext, line, offset);
+            return;
+        }
+
+        ReadOnlySpan<char> tag = rest[1..closeBracket];
+        bool matched = tag switch
+        {
+            "Behaviour" => ParseBehaviourLogLine(fileInfo, logContext, line, offset),
+            "API" => ParseLogNotification(fileInfo, line, offset) || ParseLogAPIRequest(fileInfo, line, offset),
+            "Video Playback" => ParseLogVideoChange(fileInfo, line, offset) || ParseLogAVProVideoChange(fileInfo, line, offset) || ParseLogVideoError(fileInfo, logContext, line, offset),
+            "AVProVideo" => ParseLogVideoError(fileInfo, logContext, line, offset),
+            "USharpVideo" => ParseLogUsharpVideoPlay(fileInfo, line, offset) || ParseLogUsharpVideoSync(fileInfo, line, offset),
+            "VRC Camera" => ParseLogScreenshot(fileInfo, line),
+            "VRCX" => ParseLogWorldVRCX(fileInfo, line, offset),
+            "VRCX-World" => ParseLogWorldDataVRCX(line, offset),
+            "Always" => ParseLogOnAudioConfigurationChanged(fileInfo, logContext, line),
+            "Network Processing" => ParseLogAvatarPedestalChange(fileInfo, line, offset),
+            "ModerationManager" => ParseInstanceResetWarning(fileInfo, line) || ParseVoteKickInitiation(fileInfo, line) || ParseVoteKickSuccess(fileInfo, line),
+            "StickersManager" => ParseStickerSpawn(fileInfo, line),
+            _ => false,
+        };
+        if (!matched)
+        {
+            _ = ParseFallbackLogLine(fileInfo, logContext, line, offset);
+        }
     }
+
+    private bool ParseBehaviourLogLine(FileInfo fileInfo, LogContext logContext, string line, int offset) =>
+        ParseLogOnPlayerJoinedOrLeft(fileInfo, line) ||
+        ParseLogLocation(fileInfo, logContext, line) ||
+        ParseLogLocationDestination(fileInfo, logContext, line) ||
+        ParseLogPortalSpawn(fileInfo, line) ||
+        ParseLogAvatarChange(fileInfo, line, offset) ||
+        ParseVoteKick(fileInfo, line, offset) ||
+        ParseFailedToJoin(fileInfo, line, offset);
 
     private void ParseUnbracketedLogLine(FileInfo fileInfo, LogContext logContext, string line, int offset)
     {
-        _ = ParseLogNowPlaying(fileInfo, line, offset) ||
-            ParseLogShaderKeywordsLimit(fileInfo, logContext, line) ||
-            ParseLogSDK2VideoPlay(fileInfo, line, offset) ||
+        _ = ParseLogSDK2VideoPlay(fileInfo, line, offset) ||
             ParseApplicationQuit(fileInfo, line, offset) ||
             ParseOpenVRInit(fileInfo, line, offset) ||
             ParseDesktopMode(fileInfo, line, offset) ||
             ParseOscFailedToStart(fileInfo, line, offset) ||
-            ParseUntrustedUrl(fileInfo, logContext, line, offset);
+            ParseFallbackLogLine(fileInfo, logContext, line, offset);
     }
+
+    private bool ParseFallbackLogLine(FileInfo fileInfo, LogContext logContext, string line, int offset) =>
+        line.AsSpan(offset).ContainsAny(FallbackLogMarkers) &&
+        (ParseLogNowPlaying(fileInfo, line, offset) ||
+            ParseLogStringDownload(fileInfo, line) ||
+            ParseLogImageDownload(fileInfo, line) ||
+            ParseLogJoinBlocked(fileInfo, line) ||
+            ParseUntrustedUrl(fileInfo, logContext, line, offset) ||
+            ParseLogShaderKeywordsLimit(fileInfo, logContext, line));
 
     private void AppendLog(string?[] item)
     {
@@ -348,10 +457,14 @@ sealed partial class LogWatcher
         return logLines;
     }
 
-    private static string ConvertLogTimeToISO8601(string line)
+    private string ConvertLogTimeToISO8601(string line)
     {
+        if (line.Length >= 19 && line.AsSpan(0, 19).SequenceEqual(_cachedTimestampPrefix) && _cachedTimestampIso.Length > 0)
+        {
+            return _cachedTimestampIso;
+        }
 
-        if (DateTime.TryParseExact(
+        if (line.Length >= 19 && DateTime.TryParseExact(
                 line.AsSpan(0, 19),
                 "yyyy.MM.dd HH:mm:ss",
                 CultureInfo.InvariantCulture,
@@ -367,82 +480,6 @@ sealed partial class LogWatcher
         }
 
         return dt.ToString("yyyy'-'MM'-'dd'T'HH':'mm':'ss'.'fff'Z'", CultureInfo.InvariantCulture);
-    }
-
-    private bool ParseLogNotification(FileInfo fileInfo, string line, int offset)
-    {
-
-        if (string.Compare(line, offset, "[API] Received Notification: <", 0, 30, StringComparison.Ordinal) != 0)
-        {
-            return false;
-        }
-
-        int pos = line.LastIndexOf("> received at ", StringComparison.Ordinal);
-        if (pos < 0)
-        {
-            return false;
-        }
-
-        string data = line[(offset + 30)..pos];
-
-        AppendLog(
-        [
-            fileInfo.Name,
-            ConvertLogTimeToISO8601(line),
-            "notification",
-            data,
-        ]);
-
-        return true;
-    }
-
-    private bool ParseLogAPIRequest(FileInfo fileInfo, string line, int offset)
-    {
-
-        if (string.Compare(line, offset, "[API] [", 0, 7, StringComparison.Ordinal) != 0)
-        {
-            return false;
-        }
-
-        int pos = line.LastIndexOf("] Sending Get request to ", StringComparison.Ordinal);
-        if (pos < 0)
-        {
-            return false;
-        }
-
-        string data = line[(pos + 25)..];
-
-        AppendLog(
-        [
-            fileInfo.Name,
-            ConvertLogTimeToISO8601(line),
-            "api-request",
-            data,
-        ]);
-
-        return true;
-    }
-
-    private bool ParseLogUdonException(FileInfo fileInfo, string line)
-    {
-
-        int lineOffset = line.IndexOf(" ---> VRC.Udon.VM.UdonVMException: ", StringComparison.Ordinal);
-        if (lineOffset < 0)
-        {
-            return false;
-        }
-
-        string data = line[lineOffset..];
-
-        AppendLog(
-        [
-            fileInfo.Name,
-            ConvertLogTimeToISO8601(line),
-            "udon-exception",
-            data,
-        ]);
-
-        return true;
     }
 
     public string?[][] Get()

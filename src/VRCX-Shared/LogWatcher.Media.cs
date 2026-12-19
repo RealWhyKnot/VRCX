@@ -360,4 +360,76 @@ sealed partial class LogWatcher
         return false;
     }
 
+    private bool ParseLogNotification(FileInfo fileInfo, string line, int offset)
+    {
+        if (string.Compare(line, offset, "[API] Received Notification: <", 0, 30, StringComparison.Ordinal) != 0)
+        {
+            return false;
+        }
+
+        int pos = line.LastIndexOf("> received at ", StringComparison.Ordinal);
+        if (pos < 0)
+        {
+            return false;
+        }
+
+        string data = line[(offset + 30)..pos];
+
+        AppendLog(
+        [
+            fileInfo.Name,
+            ConvertLogTimeToISO8601(line),
+            "notification",
+            data,
+        ]);
+
+        return true;
+    }
+
+    private bool ParseLogAPIRequest(FileInfo fileInfo, string line, int offset)
+    {
+        if (string.Compare(line, offset, "[API] [", 0, 7, StringComparison.Ordinal) != 0)
+        {
+            return false;
+        }
+
+        int pos = line.LastIndexOf("] Sending Get request to ", StringComparison.Ordinal);
+        if (pos < 0)
+        {
+            return false;
+        }
+
+        string data = line[(pos + 25)..];
+
+        AppendLog(
+        [
+            fileInfo.Name,
+            ConvertLogTimeToISO8601(line),
+            "api-request",
+            data,
+        ]);
+
+        return true;
+    }
+
+    private bool ParseLogUdonException(FileInfo fileInfo, string line)
+    {
+        int lineOffset = line.IndexOf(" ---> VRC.Udon.VM.UdonVMException: ", StringComparison.Ordinal);
+        if (lineOffset < 0)
+        {
+            return false;
+        }
+
+        string data = line[lineOffset..];
+
+        AppendLog(
+        [
+            fileInfo.Name,
+            ConvertLogTimeToISO8601(line),
+            "udon-exception",
+            data,
+        ]);
+
+        return true;
+    }
 }

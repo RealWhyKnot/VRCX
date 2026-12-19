@@ -370,7 +370,10 @@ sealed partial class LogWatcher
         }
 
         string stringData = line[(lineOffset + check.Length)..];
-        stringData = stringData[..^1];
+        if (stringData.EndsWith('\''))
+        {
+            stringData = stringData[..^1];
+        }
 
         if (stringData.StartsWith("http://127.0.0.1:22500", StringComparison.Ordinal) || stringData.StartsWith("http://localhost:22500", StringComparison.Ordinal))
         {
@@ -403,7 +406,10 @@ sealed partial class LogWatcher
         }
 
         string imageData = line[(lineOffset + check.Length)..];
-        imageData = imageData[..^1];
+        if (imageData.EndsWith('\''))
+        {
+            imageData = imageData[..^1];
+        }
 
         if (imageData.StartsWith("http://127.0.0.1:22500", StringComparison.Ordinal) || imageData.StartsWith("http://localhost:22500", StringComparison.Ordinal))
         {
