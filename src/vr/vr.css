@@ -1,15 +1,9 @@
-@import "tailwindcss";
+@import "tailwindcss" source(".");
 @import "../styles/noty.user.css";
 @import "noty/lib/noty.css";
-@import "remixicon/fonts/remixicon.css";
 @import "../styles/flags.css";
 @import "../styles/fonts.css";
 @import "./vr-noty.user.css";
-
-@source not "../VRCX-Cef";
-@source not "../VRCX-Electron";
-@source not "../VRCX-Shared";
-@source not "../DBMerger";
 
 [data-loading] {
   animation: rotation 2s linear infinite;

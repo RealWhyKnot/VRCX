@@ -52,14 +52,14 @@ initNoty();
 
 const store = createGlobalStores();
 
-const coordinatorModules = import.meta.glob("./coordinators/*.ts", { eager: true });
+const coordinatorModules = import.meta.glob("./coordinators/*.ts");
 const coordinators = Object.fromEntries(
-  Object.entries(coordinatorModules).map(([path, module]) => [
+  Object.entries(coordinatorModules).map(([path, loadModule]) => [
     path
       .replace("./coordinators/", "")
       .replace("-coordinator.ts", "")
       .replace(/-(?<letter>[a-z])/gu, (_match: string, letter: string) => letter.toUpperCase()),
-    module,
+    loadModule,
   ])
 );
 
