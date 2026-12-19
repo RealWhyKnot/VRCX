@@ -37,7 +37,7 @@ import type {
   TableState,
   Updater,
 } from "@tanstack/vue-table";
-import { computed, ref, toValue, watch } from "vue";
+import { computed, getCurrentScope, nextTick, onScopeDispose, ref, toValue, watch } from "vue";
 import type { MaybeRefOrGetter, Ref } from "vue";
 import type { PersistedState } from "./table-persisted-state";
 import { isBooleanRecord, isNumberRecord, isSortingEntry, isStringArray, readPersistedState } from "./table-persisted-state";
@@ -136,14 +136,39 @@ export type VrcxTableOptions<TData extends RowData> = {
   tableOptions?: Partial<TableOptions<VrcxFeatures, TData>>;
 };
 
-function debounce<TArgs extends unknown[]>(fn: (...args: TArgs) => void, wait: number): (...args: TArgs) => void {
+function createMergedDebouncedWriter(fn: (patch: PersistedState) => void, wait: number) {
   let timer: ReturnType<typeof setTimeout> | null = null;
-  return (...args: TArgs) => {
-    if (timer) {
+  let pendingPatch: PersistedState | null = null;
+
+  const flush = () => {
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+    }
+    if (pendingPatch !== null) {
+      const patch = pendingPatch;
+      pendingPatch = null;
+      fn(patch);
+    }
+  };
+
+  const cancel = () => {
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+    }
+    pendingPatch = null;
+  };
+
+  const schedule = (patch: PersistedState) => {
+    pendingPatch = pendingPatch ? { ...pendingPatch, ...patch } : { ...patch };
+    if (timer !== null) {
       clearTimeout(timer);
     }
-    timer = setTimeout(() => fn(...args), wait);
+    timer = setTimeout(flush, wait);
   };
+
+  return { schedule, flush, cancel };
 }
 
 function setRef<T>(updaterOrValue: Updater<T>, targetRef: Ref<T>) {
@@ -397,14 +422,24 @@ export function useVrcxVueTable<TData extends RowData>(options: VrcxTableOptions
     { immediate: true }
   );
 
-  const persistWrite = debounce((payload: PersistedState) => writePersisted(payload), persistDebounceMs);
+  const persistWriter = createMergedDebouncedWriter((payload: PersistedState) => writePersisted(payload), persistDebounceMs);
+  let isResetting = false;
+
+  if (getCurrentScope()) {
+    onScopeDispose(() => {
+      persistWriter.flush();
+    });
+  }
 
   if (storageKey && persistColumnSizing) {
     watch(
       columnSizing,
       (value) => {
+        if (isResetting) {
+          return;
+        }
         const cols = table.getAllLeafColumns();
-        persistWrite({
+        persistWriter.schedule({
           columnSizing: filterSizingByColumns(value, cols),
         });
       },
@@ -416,8 +451,11 @@ export function useVrcxVueTable<TData extends RowData>(options: VrcxTableOptions
     watch(
       sorting,
       (value) => {
+        if (isResetting) {
+          return;
+        }
         const cols = table.getAllLeafColumns();
-        persistWrite({
+        persistWriter.schedule({
           sorting: filterSortingByColumns(value, cols),
         });
       },
@@ -429,8 +467,11 @@ export function useVrcxVueTable<TData extends RowData>(options: VrcxTableOptions
     watch(
       columnOrder,
       (value) => {
+        if (isResetting) {
+          return;
+        }
         const cols = table.getAllLeafColumns();
-        persistWrite({
+        persistWriter.schedule({
           columnOrder: filterOrderByColumns(value, cols),
         });
       },
@@ -442,8 +483,11 @@ export function useVrcxVueTable<TData extends RowData>(options: VrcxTableOptions
     watch(
       columnVisibility,
       (value) => {
+        if (isResetting) {
+          return;
+        }
         const cols = table.getAllLeafColumns();
-        persistWrite({
+        persistWriter.schedule({
           columnVisibility: filterVisibilityByColumns(value, cols),
         });
       },
@@ -455,8 +499,11 @@ export function useVrcxVueTable<TData extends RowData>(options: VrcxTableOptions
     watch(
       () => pagination.value.pageSize,
       (value) => {
+        if (isResetting) {
+          return;
+        }
         if (typeof value === "number" && value > 0) {
-          persistWrite({ pageSize: value });
+          persistWriter.schedule({ pageSize: value });
         }
       }
     );
@@ -464,11 +511,16 @@ export function useVrcxVueTable<TData extends RowData>(options: VrcxTableOptions
 
   if (storageKey) {
     watch(columnOrderLocked, (isLocked) => {
+      if (isResetting) {
+        return;
+      }
       writePersisted({ columnOrderLocked: isLocked });
     });
   }
 
   function resetAll() {
+    isResetting = true;
+    persistWriter.cancel();
     columnSizing.value = {};
     columnOrder.value = [];
 
@@ -481,8 +533,21 @@ export function useVrcxVueTable<TData extends RowData>(options: VrcxTableOptions
       }
     }
     columnVisibility.value = defaultHiddenVisibility;
+    sorting.value = initialSorting ?? [];
+    pagination.value = {
+      ...pagination.value,
+      pageIndex: 0,
+      pageSize: initialPagination?.pageSize ?? 50,
+    };
+    columnOrderLocked.value = false;
 
-    removePersisted(["columnSizing", "columnOrder", "columnVisibility"]);
+    removePersisted(["columnSizing", "columnOrder", "columnVisibility", "sorting", "pageSize", "columnOrderLocked"]);
+    void nextTick(() => {
+      isResetting = false;
+    }).catch((err: unknown) => {
+      isResetting = false;
+      console.error(err);
+    });
   }
 
   return {
