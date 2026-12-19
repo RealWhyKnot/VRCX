@@ -61,6 +61,11 @@ sealed class VRCXStorage
 
     public void Set(string key, string value)
     {
+        if (_storage.TryGetValue(key, out string? existing) && string.Equals(existing, value, StringComparison.Ordinal))
+        {
+            return;
+        }
+
         _storage[key] = value;
         ScheduleSave();
     }

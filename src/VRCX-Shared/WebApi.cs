@@ -1,7 +1,5 @@
-using System.Collections;
 using System.Net;
 using System.Net.Http.Headers;
-using System.Reflection;
 using System.Text;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -36,7 +34,7 @@ sealed class WebApi : IDisposable
     public static WebApi Instance { get; private set; } = new WebApi();
 
     public CookieContainer CookieContainer { get; private set; }
-    private bool _cookieDirty;
+    private volatile bool _cookieDirty;
     private readonly Timer _timer;
 
     private HttpClient? _httpClient;
@@ -66,13 +64,23 @@ sealed class WebApi : IDisposable
     public void Init()
     {
         SetProxy();
-        InitializeHttpClient();
         LoadCookies();
-        _timer.Change(1000, 1000);
+        if (_httpClient is null)
+        {
+            InitializeHttpClient();
+        }
+    }
+
+    private void MarkCookiesDirty()
+    {
+        _cookieDirty = true;
+        _timer.Change(1000, Timeout.Infinite);
     }
 
     private void InitializeHttpClient()
     {
+        HttpClient? previousClient = _httpClient;
+        SocketsHttpHandler? previousHandler = _httpHandler;
         _httpHandler = new SocketsHttpHandler
         {
             CookieContainer = CookieContainer,
@@ -90,6 +98,8 @@ sealed class WebApi : IDisposable
 
         _httpClient = new HttpClient(_httpHandler);
         _httpClient.DefaultRequestHeaders.Add("User-Agent", Program.Version);
+        previousClient?.Dispose();
+        previousHandler?.Dispose();
     }
 
     private static void SetProxy()
@@ -179,46 +189,21 @@ sealed class WebApi : IDisposable
 
     private List<Cookie> GetAllCookies()
     {
-        var cookieTable = (Hashtable?)CookieContainer.GetType().InvokeMember("m_domainTable",
-            BindingFlags.NonPublic |
-            BindingFlags.GetField |
-            BindingFlags.Instance,
-            binder: null,
-            CookieContainer,
-            [], culture: System.Globalization.CultureInfo.InvariantCulture);
-        if (cookieTable == null)
-        {
-            return [];
-        }
-
         var uniqueCookies = new Dictionary<string, Cookie>(StringComparer.Ordinal);
-        foreach (object? item in cookieTable.Keys)
+        foreach (Cookie cookie in CookieContainer.GetAllCookies())
         {
-            if (item is not string domain || string.IsNullOrEmpty(domain))
+            string domain = cookie.Domain.TrimStart('.');
+            if (string.IsNullOrEmpty(domain))
             {
                 continue;
             }
 
-            if (domain.StartsWith('.'))
+            string key = $"{domain}.{cookie.Name}";
+            if (!uniqueCookies.TryGetValue(key, out Cookie? value) ||
+                cookie.TimeStamp > value.TimeStamp)
             {
-                domain = domain[1..];
-            }
-
-            string address = $"http://{domain}/";
-            if (!Uri.TryCreate(address, UriKind.Absolute, out Uri? uri))
-            {
-                continue;
-            }
-
-            foreach (Cookie cookie in CookieContainer.GetCookies(uri))
-            {
-                string key = $"{domain}.{cookie.Name}";
-                if (!uniqueCookies.TryGetValue(key, out Cookie? value) ||
-                    cookie.TimeStamp > value.TimeStamp)
-                {
-                    cookie.Expires = DateTime.MaxValue;
-                    uniqueCookies[key] = cookie;
-                }
+                cookie.Expires = DateTime.MaxValue;
+                uniqueCookies[key] = cookie;
             }
         }
 
@@ -247,7 +232,7 @@ sealed class WebApi : IDisposable
 
             _cookieDirty = false;
         }
-        catch (Exception e) when (e is MemberAccessException or AmbiguousMatchException or InvalidCastException or ArgumentException or NotSupportedException or System.Text.Json.JsonException or System.Data.SQLite.SQLiteException)
+        catch (Exception e) when (e is InvalidCastException or ArgumentException or NotSupportedException or System.Text.Json.JsonException or System.Data.SQLite.SQLiteException)
         {
             Logger.Error(System.Globalization.CultureInfo.InvariantCulture, $"Failed to save cookies: {e.Message}");
         }
@@ -255,7 +240,7 @@ sealed class WebApi : IDisposable
 
     public string GetCookies()
     {
-        _cookieDirty = true;
+        MarkCookiesDirty();
 
         using var memoryStream = new MemoryStream();
         System.Text.Json.JsonSerializer.Serialize(memoryStream, GetAllCookies());
@@ -275,7 +260,7 @@ sealed class WebApi : IDisposable
             Logger.Error(System.Globalization.CultureInfo.InvariantCulture, $"Failed to set cookies: {e.Message}");
         }
 
-        _cookieDirty = true;
+        MarkCookiesDirty();
     }
 
     private static string RequireString(object? value, string name) => (string?)value ?? throw new ArgumentNullException(name);
@@ -518,7 +503,7 @@ sealed class WebApi : IDisposable
 
             if (response.Headers.Contains("Set-Cookie"))
             {
-                _cookieDirty = true;
+                MarkCookiesDirty();
             }
 
             return await ReadResponseAsync(response, cancellationToken).ConfigureAwait(false);

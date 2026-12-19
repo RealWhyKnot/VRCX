@@ -32,7 +32,19 @@ partial class AppApi
 
     public virtual int GetColourFromUserID(string userId)
     {
-        byte[] hash = CryptographicOperations.HashData(HashAlgorithmName.MD5, Encoding.UTF8.GetBytes(userId));
+        int maxBytes = Encoding.UTF8.GetMaxByteCount(userId.Length);
+        Span<byte> hash = stackalloc byte[16];
+        if (maxBytes <= 256)
+        {
+            Span<byte> utf8 = stackalloc byte[maxBytes];
+            int written = Encoding.UTF8.GetBytes(userId, utf8);
+            _ = CryptographicOperations.HashData(HashAlgorithmName.MD5, utf8[..written], hash);
+        }
+        else
+        {
+            _ = CryptographicOperations.HashData(HashAlgorithmName.MD5, Encoding.UTF8.GetBytes(userId), hash);
+        }
+
         return (hash[3] << 8) | hash[4];
     }
 
@@ -150,10 +162,10 @@ partial class AppApi
 
     public IDictionary<string, int> GetColourBulk(object[] userIds)
     {
-        var output = new Dictionary<string, int>(StringComparer.Ordinal);
+        var output = new Dictionary<string, int>(userIds.Length, StringComparer.Ordinal);
         foreach (string userId in userIds.Cast<string>())
         {
-            output.Add(userId, GetColourFromUserID(userId));
+            output[userId] = GetColourFromUserID(userId);
         }
 
         return output;
