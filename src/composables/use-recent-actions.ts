@@ -18,14 +18,33 @@ const TRACKED_ACTIONS = new Set([
 const RECENT_ACTIONS_PURGE_MS = 30000;
 let recentActionsPurgeTimer: number | null = null;
 
+export function stopRecentActionsPurge(): void {
+  if (recentActionsPurgeTimer === null) {
+    return;
+  }
+  workerTimers.clearInterval(recentActionsPurgeTimer);
+  recentActionsPurgeTimer = null;
+}
+
 function purgeExpiredRecentActions(): void {
+  const keys = Object.keys(recentActions.value);
+  if (keys.length === 0) {
+    stopRecentActionsPurge();
+    return;
+  }
   const cooldownMs = useGeneralSettingsStore().recentActionCooldownMinutes * 60 * 1000;
   const now = Date.now();
-  for (const key of Object.keys(recentActions.value)) {
+  let remaining = 0;
+  for (const key of keys) {
     const ts = recentActions.value[key];
     if (!ts || now - ts >= cooldownMs) {
       Reflect.deleteProperty(recentActions.value, key);
+    } else {
+      remaining++;
     }
+  }
+  if (remaining === 0) {
+    stopRecentActionsPurge();
   }
 }
 
@@ -49,7 +68,6 @@ export function isActionRecent(userId: string, actionType: string): boolean {
   if (!generalSettings.recentActionCooldownEnabled) {
     return false;
   }
-  ensureRecentActionsPurge();
   const key = `${userId}:${actionType}`;
   const ts = recentActions.value[key];
   if (!ts) {
@@ -57,13 +75,18 @@ export function isActionRecent(userId: string, actionType: string): boolean {
   }
   const cooldownMs = generalSettings.recentActionCooldownMinutes * 60 * 1000;
   if (Date.now() - ts < cooldownMs) {
+    ensureRecentActionsPurge();
     return true;
   }
 
   Reflect.deleteProperty(recentActions.value, key);
+  if (Object.keys(recentActions.value).length === 0) {
+    stopRecentActionsPurge();
+  }
   return false;
 }
 
 export function clearRecentActions(): void {
   recentActions.value = {};
+  stopRecentActionsPurge();
 }

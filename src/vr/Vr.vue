@@ -183,7 +183,7 @@ import { useI18n } from "vue-i18n";
 import MarqueeText from "vue-marquee-text-component";
 import { ArrowRight, Download, Loader2 } from "lucide-vue-next";
 
-import { changeHtmlLangAttribute } from "../shared/utils/base/ui";
+import { applyAppCjkFontPack, applyAppFontFamily, changeHtmlLangAttribute } from "../shared/utils/base/ui";
 import { loadLocalizedStrings } from "../plugins/i18n";
 
 import VrLocation from "./components/VrLocation.vue";
@@ -224,6 +224,12 @@ function configUpdate(json: string): void {
   vrState.hudTimeout = [];
   setDatetimeFormat().catch(logVrError);
   setAppLanguage(vrState.config.appLanguage).catch(logVrError);
+  if (vrState.config.appFontFamily !== undefined) {
+    applyAppFontFamily(vrState.config.appFontFamily, vrState.config.customFontFamily);
+  }
+  if (vrState.config.appCjkFontPack !== undefined) {
+    applyAppCjkFontPack(vrState.config.appCjkFontPack);
+  }
   updateFeedLength();
   if (vrState.config.vrOverlayCpuUsage !== vrState.cpuUsageEnabled || vrState.config.pcUptimeOnFeed !== vrState.pcUptimeEnabled) {
     vrState.cpuUsageEnabled = vrState.config.vrOverlayCpuUsage ?? false;

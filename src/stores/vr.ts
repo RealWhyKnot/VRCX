@@ -106,6 +106,9 @@ export const useVrStore = defineStore("Vr", () => {
       dtHour12: appearanceSettingsStore.dtHour12,
       pcUptimeOnFeed: wristOverlaySettingsStore.pcUptimeOnFeed,
       appLanguage: appearanceSettingsStore.appLanguage,
+      appFontFamily: appearanceSettingsStore.appFontFamily,
+      customFontFamily: appearanceSettingsStore.customFontFamily,
+      appCjkFontPack: appearanceSettingsStore.appCjkFontPack,
       notificationOpacity: advancedSettingsStore.notificationOpacity,
       isWristDisabled: !wristOverlaySettingsStore.overlayWrist,
     };

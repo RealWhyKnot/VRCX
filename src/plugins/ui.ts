@@ -35,12 +35,19 @@ export async function initUi() {
 
 export async function initUiForVrOverlay() {
   try {
-    const [language, fontFamily, customFontFamily, cjkFontPack] = await Promise.all([
-      configRepository.getString("VRCX_appLanguage", "en").then((value) => stringOr(value, "en")),
-      configRepository.getString("VRCX_fontFamily", APP_FONT_DEFAULT_KEY).then((value) => stringOr(value, APP_FONT_DEFAULT_KEY)),
-      configRepository.getString("VRCX_customFontFamily", "").then((value) => stringOr(value, "")),
-      configRepository.getString("VRCX_cjkFontPack", APP_CJK_FONT_PACK_DEFAULT_KEY).then((value) => stringOr(value, APP_CJK_FONT_PACK_DEFAULT_KEY)),
-    ]);
+    let language = "en";
+    let fontFamily = APP_FONT_DEFAULT_KEY;
+    let customFontFamily = "";
+    let cjkFontPack = APP_CJK_FONT_PACK_DEFAULT_KEY;
+
+    if (typeof DatabaseApi !== "undefined") {
+      [language, fontFamily, customFontFamily, cjkFontPack] = await Promise.all([
+        configRepository.getString("VRCX_appLanguage", "en").then((value) => stringOr(value, "en")),
+        configRepository.getString("VRCX_fontFamily", APP_FONT_DEFAULT_KEY).then((value) => stringOr(value, APP_FONT_DEFAULT_KEY)),
+        configRepository.getString("VRCX_customFontFamily", "").then((value) => stringOr(value, "")),
+        configRepository.getString("VRCX_cjkFontPack", APP_CJK_FONT_PACK_DEFAULT_KEY).then((value) => stringOr(value, APP_CJK_FONT_PACK_DEFAULT_KEY)),
+      ]);
+    }
 
     await loadLocalizedStrings(language);
     changeHtmlLangAttribute(language);

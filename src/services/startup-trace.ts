@@ -23,8 +23,10 @@ function reportStartup(): void {
     return;
   }
   isReported = true;
-  console.info("Startup timing (ms since page load):");
-  console.table(startupSteps());
+  const steps = startupSteps();
+  const summary = steps.map((step) => `${step.name}=${step.atMs}ms (+${step.stepMs}ms)`).join(", ");
+  console.info(`Startup timing (ms since page load): ${summary}`);
+  console.table(steps);
 }
 
 function resetStartupTrace(): void {

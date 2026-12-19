@@ -4,6 +4,9 @@ export type VrConfig = {
   isWristDisabled?: boolean;
   overlayNotifications?: boolean;
   appLanguage?: string;
+  appFontFamily?: string;
+  customFontFamily?: string;
+  appCjkFontPack?: string;
   vrOverlayCpuUsage?: boolean;
   pcUptimeOnFeed?: boolean;
   notificationOpacity?: number;
