@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { TabsContent, TabsIndicator, TabsList, TabsRoot, TabsTrigger } from "reka-ui";
-import { computed, nextTick, onMounted, onUpdated, ref, toRefs, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, toRefs, watch } from "vue";
 import { usePreferredReducedMotion, useResizeObserver } from "@vueuse/core";
 import { ChevronLeft, ChevronRight } from "lucide-vue-next";
 import { useI18n } from "vue-i18n";
@@ -159,11 +159,39 @@ function onTabFocus(event: FocusEvent) {
   }
 }
 
+let overflowFrameId: number | null = null;
+let shouldRevealAfterFrame = false;
+
+function scheduleOverflowUpdate(shouldReveal = false) {
+  if (shouldReveal) {
+    shouldRevealAfterFrame = true;
+  }
+  if (overflowFrameId !== null) {
+    return;
+  }
+  overflowFrameId = requestAnimationFrame(() => {
+    overflowFrameId = null;
+    const shouldReveal = shouldRevealAfterFrame;
+    shouldRevealAfterFrame = false;
+    updateOverflow();
+    if (shouldReveal) {
+      void nextTick(revealActiveTab).catch(logFailure("Failed to reveal active tab:"));
+    }
+  });
+}
+
 useResizeObserver([header, content], () => {
-  updateOverflow();
-  void nextTick(revealActiveTab).catch(logFailure("Failed to reveal active tab:"));
+  scheduleOverflowUpdate(true);
 });
-useResizeObserver(viewport, updateOverflow);
+useResizeObserver(viewport, () => {
+  scheduleOverflowUpdate(false);
+});
+onBeforeUnmount(() => {
+  if (overflowFrameId !== null) {
+    cancelAnimationFrame(overflowFrameId);
+    overflowFrameId = null;
+  }
+});
 onMounted(() => {
   updateOverflow();
   void nextTick(revealActiveTab).catch(logFailure("Failed to reveal active tab:"));

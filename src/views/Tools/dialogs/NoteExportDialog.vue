@@ -123,7 +123,8 @@ watch(
     if (isVisible) {
       initData();
     }
-  }
+  },
+  { immediate: true }
 );
 
 function initData() {

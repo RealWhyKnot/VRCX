@@ -90,7 +90,8 @@ watch(
     if (isVisible) {
       void updateRegistryBackupDialog().catch(logError);
     }
-  }
+  },
+  { immediate: true }
 );
 
 function isRegistryBackup(value: unknown): value is RegistryBackup {

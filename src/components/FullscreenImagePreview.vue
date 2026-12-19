@@ -285,7 +285,8 @@ watch(
       portalLayer.bringToFront();
       resetTransform();
     }
-  }
+  },
+  { immediate: true }
 );
 
 onBeforeUnmount(() => {

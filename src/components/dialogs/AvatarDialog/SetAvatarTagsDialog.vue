@@ -209,6 +209,7 @@ const loading = ref(false);
 const saving = ref(false);
 const saveProgress = ref(0);
 const saveTotal = ref(0);
+let fetchToken = 0;
 
 watch(
   () => props.setAvatarTagsDialog.visible,
@@ -216,7 +217,8 @@ watch(
     if (isVisible) {
       initDialog();
     }
-  }
+  },
+  { immediate: true }
 );
 
 function initDialog() {
@@ -241,8 +243,6 @@ function initDialog() {
 function getCachedOwnAvatars(): AvatarRef[] {
   return [...cachedAvatars.values()].filter((avatarRef) => avatarRef.authorId === currentUser.value.id);
 }
-
-let fetchToken = 0;
 
 function fetchOwnAvatars() {
   const token = ++fetchToken;

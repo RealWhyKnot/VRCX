@@ -218,7 +218,8 @@ watch(
         emit("update:avatarImportDialogInput", "");
       }
     }
-  }
+  },
+  { immediate: true }
 );
 
 async function processAvatarImportList() {

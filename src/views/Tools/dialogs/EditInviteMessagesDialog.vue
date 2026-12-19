@@ -111,7 +111,8 @@ watch(
       refreshInviteMessageTableData("requestResponse");
       refreshInviteMessageTableData("response");
     }
-  }
+  },
+  { immediate: true }
 );
 
 const emit = defineEmits<{

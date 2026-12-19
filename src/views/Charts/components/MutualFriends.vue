@@ -224,6 +224,8 @@
 <script setup lang="ts">
 import { useLocalStorage } from "@vueuse/core";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+
+defineOptions({ name: "ChartsMutual" });
 import Sheet from "@/components/ui/sheet/Sheet.vue";
 import SheetContent from "@/components/ui/sheet/SheetContent.vue";
 import SheetHeader from "@/components/ui/sheet/SheetHeader.vue";

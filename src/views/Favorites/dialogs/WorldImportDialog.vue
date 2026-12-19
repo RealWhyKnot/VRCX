@@ -218,7 +218,8 @@ watch(
         emit("update:worldImportDialogInput", "");
       }
     }
-  }
+  },
+  { immediate: true }
 );
 
 function resetWorldImport() {

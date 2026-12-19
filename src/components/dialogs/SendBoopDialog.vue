@@ -102,7 +102,8 @@ watch(
     if (isVisible && isLocalUserVrcPlusSupporter.value && emojiTable.value.length === 0) {
       refreshEmojiTable();
     }
-  }
+  },
+  { immediate: true }
 );
 
 function closeDialog() {

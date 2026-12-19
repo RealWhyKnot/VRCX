@@ -219,7 +219,8 @@ watch(
         emit("update:friendImportDialogInput", "");
       }
     }
-  }
+  },
+  { immediate: true }
 );
 
 function handleFriendImportGroupSelect(value: unknown) {

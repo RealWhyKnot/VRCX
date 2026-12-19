@@ -97,11 +97,15 @@ const lastLaunchArguments = ref("");
 
 const isLinux = computed(() => isLinuxHost());
 
-watch(isLaunchOptionsDialogVisible, async (isVisible) => {
-  if (isVisible) {
-    lastLaunchArguments.value = await window.AppApi.GetVRChatLaunchArguments().catch(() => "");
-  }
-});
+watch(
+  isLaunchOptionsDialogVisible,
+  async (isVisible) => {
+    if (isVisible) {
+      lastLaunchArguments.value = await window.AppApi.GetVRChatLaunchArguments().catch(() => "");
+    }
+  },
+  { immediate: true }
+);
 
 function init() {
   void configRepository

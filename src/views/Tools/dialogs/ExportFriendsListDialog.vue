@@ -72,7 +72,8 @@ watch(
     if (isOpen) {
       initExportFriendsListDialog();
     }
-  }
+  },
+  { immediate: true }
 );
 
 function initExportFriendsListDialog() {

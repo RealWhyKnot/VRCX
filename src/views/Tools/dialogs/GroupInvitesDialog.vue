@@ -114,7 +114,8 @@ watch(
     if (isVisible) {
       void loadGroups().catch(logError);
     }
-  }
+  },
+  { immediate: true }
 );
 
 watch(activeTab, () => {

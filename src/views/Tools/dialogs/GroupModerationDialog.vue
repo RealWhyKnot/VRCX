@@ -124,7 +124,8 @@ watch(
         console.error("Failed to load group join request counts:", error);
       });
     }
-  }
+  },
+  { immediate: true }
 );
 
 function isCurrentRequest(requestId: number): boolean {

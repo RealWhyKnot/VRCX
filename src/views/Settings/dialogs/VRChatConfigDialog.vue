@@ -238,7 +238,8 @@ watch(
       await readVRChatConfigFile();
       loading.value = false;
     }
-  }
+  },
+  { immediate: true }
 );
 
 const totalCacheSize = computed(() => {

@@ -84,7 +84,8 @@ watch(
     if (isOpen) {
       initExportAvatarsListDialog();
     }
-  }
+  },
+  { immediate: true }
 );
 
 function initExportAvatarsListDialog() {

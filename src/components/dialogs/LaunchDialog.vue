@@ -217,7 +217,8 @@ watch(
       getConfig();
       void initLaunchDialog().catch(logFailure("Preparing the launch dialog failed:"));
     }
-  }
+  },
+  { immediate: true }
 );
 
 getConfig();

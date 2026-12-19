@@ -86,7 +86,8 @@ watch(
     if (isVisible) {
       void loadGroups().catch(logError);
     }
-  }
+  },
+  { immediate: true }
 );
 
 function closeDialog() {

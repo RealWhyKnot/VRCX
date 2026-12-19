@@ -113,17 +113,18 @@ const modalStore = useModalStore();
 
 watch(
   () => inviteGroupDialog.value.visible,
-  async (isVisible) => {
+  async (isVisible, wasVisible) => {
     if (isVisible) {
       const lastGroupId = await configRepository.getString("inviteGroupLastGroup", "");
       if (!inviteGroupDialog.value.groupId) {
         inviteGroupDialog.value.groupId = lastGroupId;
       }
       initDialog();
-    } else {
+    } else if (wasVisible) {
       await configRepository.setString("inviteGroupLastGroup", inviteGroupDialog.value.groupId);
     }
-  }
+  },
+  { immediate: true }
 );
 
 const groupsWithInvitePermission = computed(() => {

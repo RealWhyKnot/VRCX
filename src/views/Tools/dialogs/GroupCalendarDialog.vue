@@ -227,7 +227,8 @@ watch(
       selectedDay.value = new Date();
       void updateCalenderData().catch(logError);
     }
-  }
+  },
+  { immediate: true }
 );
 
 watch(

@@ -4,30 +4,8 @@ import type { RouteRecordRaw } from "vue-router";
 
 import { watchState } from "../services/watch-state";
 
-import FavoritesAvatar from "./../views/Favorites/FavoritesAvatar.vue";
-import FavoritesFriend from "./../views/Favorites/FavoritesFriend.vue";
-import FavoritesWorld from "./../views/Favorites/FavoritesWorld.vue";
-import Feed from "./../views/Feed/Feed.vue";
-import FriendList from "./../views/FriendList/FriendList.vue";
-import FriendLog from "./../views/FriendLog/FriendLog.vue";
-import FriendsLocations from "./../views/FriendsLocations/FriendsLocations.vue";
-import Dashboard from "./../views/Dashboard/Dashboard.vue";
-import Gallery from "./../views/Tools/Gallery.vue";
-import GameLog from "./../views/GameLog/GameLog.vue";
-import InstanceBrowser from "./../views/Tools/InstanceBrowser.vue";
-import MyGroups from "./../views/Tools/MyGroups.vue";
-import PeoplePatterns from "./../views/Tools/PeoplePatterns.vue";
 import Login from "./../views/Login/Login.vue";
 import MainLayout from "../views/Layout/MainLayout.vue";
-import Moderation from "./../views/Moderation/Moderation.vue";
-import MyAvatars from "./../views/MyAvatars/MyAvatars.vue";
-import Notification from "./../views/Notifications/Notification.vue";
-import PlayerList from "./../views/PlayerList/PlayerList.vue";
-import ScreenshotMetadata from "./../views/Tools/ScreenshotMetadata.vue";
-import Search from "./../views/Search/Search.vue";
-import Settings from "./../views/Settings/Settings.vue";
-import Tools from "./../views/Tools/Tools.vue";
-import VRChatStore from "./../views/Tools/VRChatStore.vue";
 
 const routes: RouteRecordRaw[] = [
   {
@@ -42,65 +20,65 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true },
     children: [
       { path: "", redirect: { name: "feed" } },
-      { path: "feed", name: "feed", component: Feed },
+      { path: "feed", name: "feed", component: () => import("./../views/Feed/Feed.vue") },
       {
         path: "friends-locations",
         name: "friends-locations",
-        component: FriendsLocations,
+        component: () => import("./../views/FriendsLocations/FriendsLocations.vue"),
       },
-      { path: "game-log", name: "game-log", component: GameLog },
-      { path: "player-list", name: "player-list", component: PlayerList },
-      { path: "instance-browser", name: "instance-browser", component: InstanceBrowser },
-      { path: "search", name: "search", component: Search },
+      { path: "game-log", name: "game-log", component: () => import("./../views/GameLog/GameLog.vue") },
+      { path: "player-list", name: "player-list", component: () => import("./../views/PlayerList/PlayerList.vue") },
+      { path: "instance-browser", name: "instance-browser", component: () => import("./../views/Tools/InstanceBrowser.vue") },
+      { path: "search", name: "search", component: () => import("./../views/Search/Search.vue") },
       {
         path: "dashboard/:id",
         name: "dashboard",
-        component: Dashboard,
+        component: () => import("./../views/Dashboard/Dashboard.vue"),
         props: true,
         meta: { navKey: "dashboard" },
       },
       {
         path: "favorites/friends",
         name: "favorite-friends",
-        component: FavoritesFriend,
+        component: () => import("./../views/Favorites/FavoritesFriend.vue"),
       },
       {
         path: "favorites/worlds",
         name: "favorite-worlds",
-        component: FavoritesWorld,
+        component: () => import("./../views/Favorites/FavoritesWorld.vue"),
       },
       {
         path: "favorites/avatars",
         name: "favorite-avatars",
-        component: FavoritesAvatar,
+        component: () => import("./../views/Favorites/FavoritesAvatar.vue"),
       },
       {
         path: "social/friend-log",
         name: "friend-log",
-        component: FriendLog,
+        component: () => import("./../views/FriendLog/FriendLog.vue"),
       },
       {
         path: "social/moderation",
         name: "moderation",
-        component: Moderation,
+        component: () => import("./../views/Moderation/Moderation.vue"),
       },
       {
         path: "my-avatars",
         name: "my-avatars",
-        component: MyAvatars,
+        component: () => import("./../views/MyAvatars/MyAvatars.vue"),
       },
       {
         path: "notification",
         name: "notification",
-        component: Notification,
+        component: () => import("./../views/Notifications/Notification.vue"),
       },
       {
         path: "social/friend-list",
         name: "friend-list",
-        component: FriendList,
+        component: () => import("./../views/FriendList/FriendList.vue"),
       },
-      { path: "social/people-patterns", name: "people-patterns", component: PeoplePatterns },
-      { path: "social/my-groups", name: "my-groups", component: MyGroups },
+      { path: "social/people-patterns", name: "people-patterns", component: () => import("./../views/Tools/PeoplePatterns.vue") },
+      { path: "social/my-groups", name: "my-groups", component: () => import("./../views/Tools/MyGroups.vue") },
       {
         path: "charts",
         name: "charts",
@@ -121,7 +99,7 @@ const routes: RouteRecordRaw[] = [
         name: "charts-hot-worlds",
         component: () => import("./../views/Charts/components/HotWorlds.vue"),
       },
-      { path: "tools", name: "tools", component: Tools },
+      { path: "tools", name: "tools", component: () => import("./../views/Tools/Tools.vue") },
       {
         path: "tools/jams",
         name: "jams",
@@ -131,19 +109,19 @@ const routes: RouteRecordRaw[] = [
       {
         path: "tools/gallery",
         name: "gallery",
-        component: Gallery,
+        component: () => import("./../views/Tools/Gallery.vue"),
         meta: { navKeys: ["tool-gallery", "tools"] },
       },
       {
         path: "tools/screenshot-metadata",
         name: "screenshot-metadata",
-        component: ScreenshotMetadata,
+        component: () => import("./../views/Tools/ScreenshotMetadata.vue"),
         meta: { navKeys: ["tool-screenshot-metadata", "tools"] },
       },
       {
         path: "tools/vrchat-store",
         name: "vrchat-store",
-        component: VRChatStore,
+        component: () => import("./../views/Tools/VRChatStore.vue"),
         meta: { navKeys: ["tool-vrchat-store", "tools"] },
       },
       { path: "tools/instance-browser", redirect: (to) => ({ name: "instance-browser", query: to.query }) },
@@ -153,7 +131,7 @@ const routes: RouteRecordRaw[] = [
       {
         path: "settings",
         name: "settings",
-        component: Settings,
+        component: () => import("./../views/Settings/Settings.vue"),
         meta: { navKey: "manage", hidesActiveMenuItem: true },
       },
     ],

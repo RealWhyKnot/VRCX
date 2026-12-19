@@ -1,38 +1,23 @@
 import { defineAsyncComponent } from "vue";
 
-import Feed from "../../Feed/Feed.vue";
-import FavoritesAvatar from "../../Favorites/FavoritesAvatar.vue";
-import FavoritesFriend from "../../Favorites/FavoritesFriend.vue";
-import FavoritesWorld from "../../Favorites/FavoritesWorld.vue";
-import FriendList from "../../FriendList/FriendList.vue";
-import FriendLog from "../../FriendLog/FriendLog.vue";
-import FriendsLocations from "../../FriendsLocations/FriendsLocations.vue";
-import GameLog from "../../GameLog/GameLog.vue";
-import Moderation from "../../Moderation/Moderation.vue";
-import MyAvatars from "../../MyAvatars/MyAvatars.vue";
-import Notification from "../../Notifications/Notification.vue";
-import PlayerList from "../../PlayerList/PlayerList.vue";
-import Search from "../../Search/Search.vue";
-import Tools from "../../Tools/Tools.vue";
-
 export const panelComponentMap = {
-  feed: Feed,
-  "friends-locations": FriendsLocations,
-  "game-log": GameLog,
-  "player-list": PlayerList,
-  search: Search,
-  "favorite-friends": FavoritesFriend,
-  "favorite-worlds": FavoritesWorld,
-  "favorite-avatars": FavoritesAvatar,
-  "friend-log": FriendLog,
-  "friend-list": FriendList,
-  moderation: Moderation,
-  notification: Notification,
-  "my-avatars": MyAvatars,
+  feed: defineAsyncComponent(() => import("../../Feed/Feed.vue")),
+  "friends-locations": defineAsyncComponent(() => import("../../FriendsLocations/FriendsLocations.vue")),
+  "game-log": defineAsyncComponent(() => import("../../GameLog/GameLog.vue")),
+  "player-list": defineAsyncComponent(() => import("../../PlayerList/PlayerList.vue")),
+  search: defineAsyncComponent(() => import("../../Search/Search.vue")),
+  "favorite-friends": defineAsyncComponent(() => import("../../Favorites/FavoritesFriend.vue")),
+  "favorite-worlds": defineAsyncComponent(() => import("../../Favorites/FavoritesWorld.vue")),
+  "favorite-avatars": defineAsyncComponent(() => import("../../Favorites/FavoritesAvatar.vue")),
+  "friend-log": defineAsyncComponent(() => import("../../FriendLog/FriendLog.vue")),
+  "friend-list": defineAsyncComponent(() => import("../../FriendList/FriendList.vue")),
+  moderation: defineAsyncComponent(() => import("../../Moderation/Moderation.vue")),
+  notification: defineAsyncComponent(() => import("../../Notifications/Notification.vue")),
+  "my-avatars": defineAsyncComponent(() => import("../../MyAvatars/MyAvatars.vue")),
   "charts-instance": defineAsyncComponent(() => import("../../Charts/components/InstanceActivity.vue")),
   "charts-mutual": defineAsyncComponent(() => import("../../Charts/components/MutualFriends.vue")),
   "charts-hot-worlds": defineAsyncComponent(() => import("../../Charts/components/HotWorlds.vue")),
-  tools: Tools,
+  tools: defineAsyncComponent(() => import("../../Tools/Tools.vue")),
   "widget:feed": defineAsyncComponent(() => import("../widgets/FeedWidget.vue")),
   "widget:game-log": defineAsyncComponent(() => import("../widgets/GameLogWidget.vue")),
   "widget:instance": defineAsyncComponent(() => import("../widgets/InstanceWidget.vue")),

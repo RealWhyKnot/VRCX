@@ -60,7 +60,7 @@
             <template #default>
               <ResizablePanel v-show="!showCompactAside" :default-size="mainDefaultSize" :order="1">
                 <RouterView v-slot="{ Component }">
-                  <KeepAlive exclude="ChartsInstance, ChartsMutual">
+                  <KeepAlive :max="4" :exclude="['ChartsInstance', 'ChartsMutual', 'ChartsHotWorlds', 'DashboardView']">
                     <component :is="Component" />
                   </KeepAlive>
                 </RouterView>
@@ -104,31 +104,31 @@
     </div>
 
     <MainDialogContainer />
-    <InviteGroupDialog />
-    <GroupEditDialog />
-    <GroupEventEditDialog />
-    <FullscreenImagePreview />
-    <LaunchDialog />
-    <LaunchOptionsDialog />
-    <FriendImportDialog />
-    <WorldImportDialog />
-    <AvatarImportDialog />
-    <ChooseFavoriteGroupDialog />
-    <VRChatConfigDialog />
-    <PrimaryPasswordDialog />
-    <SendBoopDialog />
-    <InventoryBundleDialog />
-    <FreeStoreItemDialog />
-    <ModerationReportDialog />
+    <InviteGroupDialog v-if="hasOpenedInviteGroup" />
+    <GroupEditDialog v-if="hasOpenedGroupEdit" />
+    <GroupEventEditDialog v-if="hasOpenedGroupEventEdit" />
+    <FullscreenImagePreview v-if="hasOpenedFullscreenImage" />
+    <LaunchDialog v-if="hasOpenedLaunch" />
+    <LaunchOptionsDialog v-if="hasOpenedLaunchOptions" />
+    <FriendImportDialog v-if="hasOpenedFriendImport" />
+    <WorldImportDialog v-if="hasOpenedWorldImport" />
+    <AvatarImportDialog v-if="hasOpenedAvatarImport" />
+    <ChooseFavoriteGroupDialog v-if="hasOpenedFavoriteGroup" />
+    <VRChatConfigDialog v-if="hasOpenedVrchatConfig" />
+    <PrimaryPasswordDialog v-if="hasOpenedPrimaryPassword" />
+    <SendBoopDialog v-if="hasOpenedSendBoop" />
+    <InventoryBundleDialog v-if="hasOpenedInventoryBundle" />
+    <FreeStoreItemDialog v-if="hasOpenedFreeStoreItem" />
+    <ModerationReportDialog v-if="hasOpenedModerationReport" />
     <GlobalToolsDialogs />
-    <ChangelogDialog />
-    <WhatsNewDialog />
+    <ChangelogDialog v-if="hasOpenedChangelog" />
+    <WhatsNewDialog v-if="hasOpenedWhatsNew" />
     <SpotlightDialog />
   </template>
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onUnmounted, ref, watch } from "vue";
+import { computed, defineAsyncComponent, nextTick, onUnmounted, ref, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
@@ -143,39 +143,80 @@ import SidebarInset from "../../components/ui/sidebar/SidebarInset.vue";
 import SidebarProvider from "../../components/ui/sidebar/SidebarProvider.vue";
 import SidebarTrigger from "../../components/ui/sidebar/SidebarTrigger.vue";
 import { SIDEBAR_MOBILE_QUERY } from "../../components/ui/sidebar/utils";
+import { useLazyOpen } from "../../composables/use-lazy-open";
+import { useAdvancedSettingsStore } from "../../stores/settings/advanced";
 import { useAppearanceSettingsStore } from "../../stores/settings/appearance";
+import { useAuthStore } from "../../stores/auth";
+import { useFavoriteStore } from "../../stores/favorite";
+import { useGalleryStore } from "../../stores/gallery";
+import { useGroupStore } from "../../stores/group";
+import { useLaunchStore } from "../../stores/launch";
+import { useModerationStore } from "../../stores/moderation";
+import { useNotificationStore } from "../../stores/notification";
+import { useUserStore } from "../../stores/user";
+import { useVRCXUpdaterStore } from "../../stores/vrcx-updater";
 import { useMainLayoutResizable } from "../../composables/use-main-layout-resizable";
 import { watchState } from "../../services/watch-state";
 
-import AvatarImportDialog from "../Favorites/dialogs/AvatarImportDialog.vue";
-import ChangelogDialog from "../Settings/dialogs/ChangelogDialog.vue";
-import ChooseFavoriteGroupDialog from "../../components/dialogs/ChooseFavoriteGroupDialog.vue";
-import FreeStoreItemDialog from "../../components/dialogs/FreeStoreItemDialog.vue";
-import FriendImportDialog from "../Favorites/dialogs/FriendImportDialog.vue";
-import FullscreenImagePreview from "../../components/FullscreenImagePreview.vue";
 import GlobalToolsDialogs from "../Tools/components/GlobalToolsDialogs.vue";
-import GroupEditDialog from "../../components/dialogs/GroupDialog/GroupEditDialog.vue";
-import GroupEventEditDialog from "../../components/dialogs/GroupDialog/GroupEventEditDialog.vue";
-import InventoryBundleDialog from "../../components/dialogs/InventoryBundleDialog.vue";
-import InviteGroupDialog from "../../components/dialogs/InviteGroupDialog.vue";
-import LaunchDialog from "../../components/dialogs/LaunchDialog.vue";
-import LaunchOptionsDialog from "../Settings/dialogs/LaunchOptionsDialog.vue";
 import MainDialogContainer from "../../components/dialogs/MainDialogContainer.vue";
-import ModerationReportDialog from "../../components/dialogs/ModerationReportDialog.vue";
 import NavMenu from "../../components/nav-menu/NavMenu.vue";
-import PrimaryPasswordDialog from "../Settings/dialogs/PrimaryPasswordDialog.vue";
-import SendBoopDialog from "../../components/dialogs/SendBoopDialog.vue";
 import Sidebar from "../Sidebar/Sidebar.vue";
 import StatusBar from "../../components/StatusBar.vue";
-import VRChatConfigDialog from "../Settings/dialogs/VRChatConfigDialog.vue";
-import WorldImportDialog from "../Favorites/dialogs/WorldImportDialog.vue";
-import WhatsNewDialog from "../../components/onboarding/WhatsNewDialog.vue";
-import SpotlightDialog from "../../components/onboarding/SpotlightDialog.vue";
+
+const AvatarImportDialog = defineAsyncComponent(() => import("../Favorites/dialogs/AvatarImportDialog.vue"));
+const ChangelogDialog = defineAsyncComponent(() => import("../Settings/dialogs/ChangelogDialog.vue"));
+const ChooseFavoriteGroupDialog = defineAsyncComponent(() => import("../../components/dialogs/ChooseFavoriteGroupDialog.vue"));
+const FreeStoreItemDialog = defineAsyncComponent(() => import("../../components/dialogs/FreeStoreItemDialog.vue"));
+const FriendImportDialog = defineAsyncComponent(() => import("../Favorites/dialogs/FriendImportDialog.vue"));
+const FullscreenImagePreview = defineAsyncComponent(() => import("../../components/FullscreenImagePreview.vue"));
+const GroupEditDialog = defineAsyncComponent(() => import("../../components/dialogs/GroupDialog/GroupEditDialog.vue"));
+const GroupEventEditDialog = defineAsyncComponent(() => import("../../components/dialogs/GroupDialog/GroupEventEditDialog.vue"));
+const InventoryBundleDialog = defineAsyncComponent(() => import("../../components/dialogs/InventoryBundleDialog.vue"));
+const InviteGroupDialog = defineAsyncComponent(() => import("../../components/dialogs/InviteGroupDialog.vue"));
+const LaunchDialog = defineAsyncComponent(() => import("../../components/dialogs/LaunchDialog.vue"));
+const LaunchOptionsDialog = defineAsyncComponent(() => import("../Settings/dialogs/LaunchOptionsDialog.vue"));
+const ModerationReportDialog = defineAsyncComponent(() => import("../../components/dialogs/ModerationReportDialog.vue"));
+const PrimaryPasswordDialog = defineAsyncComponent(() => import("../Settings/dialogs/PrimaryPasswordDialog.vue"));
+const SendBoopDialog = defineAsyncComponent(() => import("../../components/dialogs/SendBoopDialog.vue"));
+const VRChatConfigDialog = defineAsyncComponent(() => import("../Settings/dialogs/VRChatConfigDialog.vue"));
+const WorldImportDialog = defineAsyncComponent(() => import("../Favorites/dialogs/WorldImportDialog.vue"));
+const WhatsNewDialog = defineAsyncComponent(() => import("../../components/onboarding/WhatsNewDialog.vue"));
+const SpotlightDialog = defineAsyncComponent(() => import("../../components/onboarding/SpotlightDialog.vue"));
 
 const router = useRouter();
 const { t } = useI18n();
 
 const appearanceSettingsStore = useAppearanceSettingsStore();
+const advancedSettingsStore = useAdvancedSettingsStore();
+const authStore = useAuthStore();
+const favoriteStore = useFavoriteStore();
+const galleryStore = useGalleryStore();
+const groupStore = useGroupStore();
+const launchStore = useLaunchStore();
+const moderationStore = useModerationStore();
+const notificationStore = useNotificationStore();
+const userStore = useUserStore();
+const vrcxUpdaterStore = useVRCXUpdaterStore();
+
+const hasOpenedInviteGroup = useLazyOpen(() => groupStore.inviteGroupDialog.visible);
+const hasOpenedGroupEdit = useLazyOpen(() => groupStore.groupEditDialog.visible);
+const hasOpenedGroupEventEdit = useLazyOpen(() => groupStore.groupEventEditDialog.visible);
+const hasOpenedFullscreenImage = useLazyOpen(() => galleryStore.fullscreenImageDialog.visible);
+const hasOpenedLaunch = useLazyOpen(() => launchStore.launchDialogData.visible);
+const hasOpenedLaunchOptions = useLazyOpen(() => launchStore.isLaunchOptionsDialogVisible);
+const hasOpenedFriendImport = useLazyOpen(() => favoriteStore.friendImportDialogVisible);
+const hasOpenedWorldImport = useLazyOpen(() => favoriteStore.worldImportDialogVisible);
+const hasOpenedAvatarImport = useLazyOpen(() => favoriteStore.avatarImportDialogVisible);
+const hasOpenedFavoriteGroup = useLazyOpen(() => favoriteStore.favoriteDialog.visible);
+const hasOpenedVrchatConfig = useLazyOpen(() => advancedSettingsStore.isVRChatConfigDialogVisible);
+const hasOpenedPrimaryPassword = useLazyOpen(() => authStore.enablePrimaryPasswordDialog.visible);
+const hasOpenedSendBoop = useLazyOpen(() => userStore.sendBoopDialog.visible);
+const hasOpenedInventoryBundle = useLazyOpen(() => notificationStore.inventoryBundleDialog.visible);
+const hasOpenedFreeStoreItem = useLazyOpen(() => notificationStore.freeStoreItemDialog.visible);
+const hasOpenedModerationReport = useLazyOpen(() => moderationStore.moderationReportDialog.visible);
+const hasOpenedChangelog = useLazyOpen(() => vrcxUpdaterStore.changeLogDialog.visible);
+const hasOpenedWhatsNew = useLazyOpen(() => vrcxUpdaterStore.whatsNewDialog.visible);
 const { navWidth, isNavCollapsed } = storeToRefs(appearanceSettingsStore);
 
 const sidebarOpen = computed(() => !isNavCollapsed.value);

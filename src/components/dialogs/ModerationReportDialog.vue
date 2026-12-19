@@ -142,7 +142,8 @@ watch(
       reason.value = "";
       description.value = "";
     }
-  }
+  },
+  { immediate: true }
 );
 
 function setCategory(nextCategory: unknown) {

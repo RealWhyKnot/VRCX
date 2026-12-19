@@ -125,7 +125,8 @@ watch(
     if (isVisible) {
       void loadReports(true).catch(logError);
     }
-  }
+  },
+  { immediate: true }
 );
 
 function closeDialog() {

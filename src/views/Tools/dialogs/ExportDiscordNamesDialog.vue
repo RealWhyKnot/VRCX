@@ -43,20 +43,21 @@ const props = withDefaults(
   }
 );
 
+const emit = defineEmits<{
+  "update:discordNamesDialogVisible": [value: boolean];
+}>();
+
+const discordNamesContent = ref("");
+
 watch(
   () => props.discordNamesDialogVisible,
   (isVisible) => {
     if (isVisible) {
       void showDiscordNamesContent().catch(logError);
     }
-  }
+  },
+  { immediate: true }
 );
-
-const emit = defineEmits<{
-  "update:discordNamesDialogVisible": [value: boolean];
-}>();
-
-const discordNamesContent = ref("");
 
 async function showDiscordNamesContent() {
   const { friends } = currentUser.value;

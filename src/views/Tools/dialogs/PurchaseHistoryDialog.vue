@@ -204,7 +204,8 @@ watch(
     if (isVisible) {
       loadActiveTab();
     }
-  }
+  },
+  { immediate: true }
 );
 
 watch(activeTab, (tab) => {

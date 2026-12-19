@@ -46,8 +46,9 @@ const props = withDefaults(
 
 const containerRef = ref<HTMLDivElement | null>(null);
 const observedWidth = ref(0);
+const observeTarget = computed(() => (props.size > 0 ? null : containerRef.value));
 
-useResizeObserver(containerRef, (entries) => {
+useResizeObserver(observeTarget, (entries) => {
   const entry = entries[0];
   if (entry) {
     observedWidth.value = entry.contentRect.width;

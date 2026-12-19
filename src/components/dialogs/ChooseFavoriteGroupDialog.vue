@@ -134,7 +134,8 @@ watch(
     if (isOpen) {
       initFavoriteDialog();
     }
-  }
+  },
+  { immediate: true }
 );
 
 function initFavoriteDialog() {

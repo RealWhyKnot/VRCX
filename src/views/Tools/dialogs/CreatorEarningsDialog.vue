@@ -81,7 +81,8 @@ watch(
     if (isVisible) {
       reload();
     }
-  }
+  },
+  { immediate: true }
 );
 
 function reload() {
