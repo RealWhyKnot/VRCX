@@ -13,6 +13,8 @@ import type {
   Notification,
   Region,
   UpdateInstanceRequest,
+  UpdateUserRequest,
+  UpdateWorldRequest,
   User,
   UserState,
   UserStatus,
@@ -118,6 +120,15 @@ export type VrcxUser = {
   UserFallbacks &
   Partial<Omit<Json<CurrentUser>, keyof Json<User> | "fallbackAvatar">>;
 
+export type SaveCurrentUserParams = UpdateUserRequest & {
+  ageVerificationStatus?: AgeVerificationStatus;
+};
+
+export type SaveWorldParams = UpdateWorldRequest & {
+  id: string;
+  aiDisclosure?: string;
+};
+
 export type VrcxGroup = {
   initialRoleIds: string[];
   $memberId: string;
@@ -179,7 +190,7 @@ export type VrcxUpdateInstanceRequest = {
 export type MarketplaceAvatarSearchParams = {
   n: number;
   offset: number;
-  search: string;
+  search?: string | undefined;
   releaseStatus: string;
   order: string;
   marketplace: string;
@@ -195,6 +206,7 @@ export type MarketplaceAvatarSearchParams = {
 };
 
 export type VrcxWorld = {
+  aiDisclosure: string;
   $isLabs: boolean;
   slimInstances?: unknown[];
 } & Omit<Json<World>, "slimInstances">;

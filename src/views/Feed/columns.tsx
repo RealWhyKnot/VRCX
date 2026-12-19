@@ -5,7 +5,7 @@ import Button from "../../components/ui/button/Button.vue";
 import Tooltip from "../../components/ui/tooltip/Tooltip.vue";
 import TooltipContent from "../../components/ui/tooltip/TooltipContent.vue";
 import TooltipTrigger from "../../components/ui/tooltip/TooltipTrigger.vue";
-import { ArrowDown, ArrowRight, ArrowUpDown, ChevronDown, ChevronRight } from "lucide-vue-next";
+import { ArrowDown, ArrowRight, ArrowUpDown, ChevronDown, ChevronRight, Info } from "lucide-vue-next";
 import { formatDateFilter } from "../../coordinators/date-coordinator";
 import { getFaviconUrl } from "../../shared/utils/url-utils";
 import { openExternalLink } from "../../shared/utils/app-actions";
@@ -142,6 +142,10 @@ export const expandedRow = ({ row }: { row: { original: FeedRow } }) => {
   const links = getBioLinksDifference(toLinkList(original.previousBioLinks), toLinkList(original.bioLinks));
   return (
     <div class="pl-5 text-sm">
+      <div class="mb-2 flex w-fit items-center gap-1.5 rounded-md bg-muted/50 px-2 py-1 text-xs text-muted-foreground">
+        <Info class="size-3.5 shrink-0" />
+        <span>{t("view.feed.bio_time_inaccurate")}</span>
+      </div>
       <pre
         class="text-xs leading-5.5 whitespace-pre-wrap font-[inherit]"
         innerHTML={formatDifference(replaceBioSymbols(original.previousBio), replaceBioSymbols(original.bio))}

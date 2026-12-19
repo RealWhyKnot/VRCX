@@ -23,6 +23,15 @@
           <span v-if="listing.duration" class="block truncate text-xs text-muted-foreground" v-text="`${listing.duration} ${listing.durationType ?? ''}`" />
           <span class="block text-xs [text-wrap:auto]" v-text="replaceBioSymbols(listing.description)" />
         </div>
+        <Button
+          size="sm"
+          variant="outline"
+          class="flex-none ml-2"
+          :disabled="isListingOwned(listing) || !canPurchaseListing(listing)"
+          @click="purchaseListing(listing)"
+        >
+          {{ isListingOwned(listing) ? t("view.tools.marketplace.owned") : t("view.tools.marketplace.buy") }}
+        </Button>
       </div>
     </div>
     <DataTableEmpty v-else-if="!isLoading" type="nodata" />
@@ -36,19 +45,65 @@ import DataTableEmpty from "@/components/ui/data-table/DataTableEmpty.vue";
 import Spinner from "@/components/ui/spinner/Spinner.vue";
 import { ref } from "vue";
 import { storeToRefs } from "pinia";
+import { toast } from "vue-sonner";
+import { useI18n } from "vue-i18n";
 import type { ProductListing } from "vrchat";
 
 import { useGalleryStore } from "../../../stores/gallery";
+import { useModalStore } from "../../../stores/modal";
+import { useUserStore } from "../../../stores/user";
 import { useWorldStore } from "../../../stores/world";
 import { AppDebug } from "@/services/app-config";
 import { commaNumber, replaceBioSymbols } from "../../../shared/utils/base/string";
+import { marketplaceRequest } from "../../../api/marketplace";
 import { miscRequest } from "../../../api/misc";
 import type { Json } from "../../../types/vrcx";
 
+const { t } = useI18n();
 const { worldDialog } = storeToRefs(useWorldStore());
 const { showFullscreenImageDialog } = useGalleryStore();
+const userStore = useUserStore();
+const { currentUserCredits, ownedListingIds, ownedProductIds } = storeToRefs(userStore);
+const modalStore = useModalStore();
 
 const isLoading = ref(false);
+
+function isListingOwned(listing: Json<ProductListing>) {
+  if (ownedListingIds.value.has(listing.id)) {
+    return true;
+  }
+  const productIds = listing.productIds;
+  return productIds.length > 0 && productIds.every((id) => ownedProductIds.value.has(id));
+}
+
+function canPurchaseListing(listing: Json<ProductListing>) {
+  return currentUserCredits.value !== null && currentUserCredits.value >= listing.priceTokens;
+}
+
+async function purchaseListing(listing: Json<ProductListing>) {
+  const { ok } = await modalStore.confirm({
+    title: t("confirm.title"),
+    description: t("dialog.avatar.info.purchase_confirm", {
+      name: listing.displayName,
+      price: commaNumber(listing.priceTokens),
+    }),
+  });
+  if (!ok) {
+    return;
+  }
+  try {
+    await marketplaceRequest.purchaseListing({
+      listingId: listing.id,
+      totalPrice: listing.priceTokens,
+      quantity: 1,
+    });
+    toast.success(t("dialog.avatar.info.purchase_success"));
+  } catch (error) {
+    console.error("Failed to purchase listing", error);
+  } finally {
+    await userStore.getAllProductPurchases();
+  }
+}
 
 function getListingImageUrl(listing: Json<ProductListing>) {
   if (listing.imageUrl) {

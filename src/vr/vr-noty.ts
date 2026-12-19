@@ -74,6 +74,8 @@ function buildNotyText(noty: VrFeedItem, message: string): string | undefined {
       return `<strong>${displayName}</strong> trust level is now ${String(noty.trustLevel)}`;
     case "DisplayName":
       return `<strong>${String(noty.previousDisplayName)}</strong> changed their name to ${displayName}`;
+    case "Bio":
+      return `<strong>${displayName}</strong> updated their bio`;
     case "boop":
       return noty.message;
     case "groupChange":

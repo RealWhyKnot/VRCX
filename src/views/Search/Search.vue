@@ -324,7 +324,7 @@ import ItemHeader from "@/components/ui/item/ItemHeader.vue";
 import ItemMedia from "@/components/ui/item/ItemMedia.vue";
 import ItemTitle from "@/components/ui/item/ItemTitle.vue";
 
-import { computed, onUnmounted, ref } from "vue";
+import { computed, onUnmounted, ref, watch } from "vue";
 import { useMagicKeys, whenever } from "@vueuse/core";
 import { toast } from "vue-sonner";
 import Button from "@/components/ui/button/Button.vue";
@@ -438,6 +438,12 @@ const {
   moreSearchMarketplace,
   clearMarketplaceSearch,
 } = useSearchMarketplace();
+
+watch(activeSearchTab, (tab) => {
+  if (tab === "marketplace" && !searchText.value && !searchMarketplaceResults.value.length && !isSearchMarketplaceLoading.value) {
+    runSearchTask(searchMarketplace());
+  }
+});
 
 const pageSize = 60;
 const paginationConfig = computed(() => {

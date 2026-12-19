@@ -15,12 +15,11 @@ import type {
   SearchUsers,
   UpdateProfileRequest,
   UpdateUserClientConfigRequest,
-  UpdateUserRequest,
   User,
   UserClientConfig,
   UserNote,
 } from "vrchat";
-import type { Json, VrcxUser } from "../types/vrcx";
+import type { Json, SaveCurrentUserParams, VrcxUser } from "../types/vrcx";
 import type { CurrentUserState } from "../stores/user-state";
 import { patchAndRefetchActiveQuery } from "../queries/entity-cache";
 import { queryKeys } from "../queries/keys";
@@ -119,7 +118,7 @@ const userRequest = {
     });
   },
 
-  saveCurrentUser(params: UpdateUserRequest): Promise<{ json: Json<CurrentUser>; ref: CurrentUserState; params: UpdateUserRequest }> {
+  saveCurrentUser(params: SaveCurrentUserParams): Promise<{ json: Json<CurrentUser>; ref: CurrentUserState; params: SaveCurrentUserParams }> {
     return requestJson<Json<CurrentUser>>(`users/${getCurrentUserId()}`, {
       method: "PUT",
       params,

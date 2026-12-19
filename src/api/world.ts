@@ -1,5 +1,5 @@
-import type { File, LimitedWorld, SearchWorlds, UpdateWorldRequest, World } from "vrchat";
-import type { Json, WorldRating, WorldRatingValue } from "../types/vrcx";
+import type { File, LimitedWorld, SearchWorlds, World } from "vrchat";
+import type { Json, SaveWorldParams, WorldRating, WorldRatingValue } from "../types/vrcx";
 import { patchAndRefetchActiveQuery } from "../queries/entity-cache";
 import { queryKeys } from "../queries/keys";
 import { request } from "../services/request";
@@ -77,9 +77,7 @@ const worldRequest = {
     });
   },
 
-  saveWorld(
-    params: UpdateWorldRequest & { id: string }
-  ): Promise<{ json: Json<World>; params: UpdateWorldRequest & { id: string }; ref: ReturnType<typeof applyWorld> }> {
+  saveWorld(params: SaveWorldParams): Promise<{ json: Json<World>; params: SaveWorldParams; ref: ReturnType<typeof applyWorld> }> {
     const endpoint = `worlds/${params.id}`;
     return request(endpoint, {
       method: "PUT",

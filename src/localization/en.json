@@ -185,6 +185,8 @@
     "search_no_results": "No results found",
     "search_min_chars": "Type at least 2 characters",
     "search_categories": "Search for...",
+    "search_recent": "Recent",
+    "search_clear_history": "Clear history",
     "search_scope_all": "Name, memo & note",
     "search_scope_avatars": "Own & favorites",
     "search_scope_worlds": "Own & favorites",
@@ -279,6 +281,7 @@
     "feed": {
       "favorites_only_tooltip": "Filter favorites only",
       "search_placeholder": "Search",
+      "bio_time_inaccurate": "Bio changes are detected when VRCXtra next refreshes this user, so the time shown may not match when the bio was actually changed.",
       "filters": {
         "GPS": "GPS",
         "Online": "Online",
@@ -548,6 +551,9 @@
         },
         "twitchdrop": {
           "fulfilled": "Twitch Drop Fulfilled"
+        },
+        "hypetrain": {
+          "reward": "Hype Train Reward"
         },
         "votetokick": "Vote to Kick"
       }
@@ -1230,6 +1236,8 @@
           "notification_alarm_sound_preview": "Preview",
           "notification_alarm_sound_stop": "Stop",
           "notification_alarm_volume": "Alarm Volume",
+          "notification_alarm_repeat": "Repeat Alarm",
+          "notification_alarm_repeat_description": "Keep playing the alarm until VRCXtra is focused (up to 1 minute). Preview plays once.",
           "notification_alarm_sound_invalid": "Unsupported or invalid audio file (max 50 MB)",
           "test_notification": "Send Test Notification",
           "test_message": "Test notification.",
@@ -1702,6 +1710,7 @@
         "open_previous_instance": "Open Previous Instances",
         "show_mutual_friends": "Show Mutual Friends",
         "show_discord_connections": "Show Discord Connections",
+        "display_age_verification": "Display Age Verification",
         "reduced_profile_animations": "Reduced Profile Animations",
         "instance_minimum_avatar_performance": "Minimum Avatar Performance",
         "current_instance": "Current Instance",
@@ -2740,6 +2749,12 @@
       "content_adult": "Adult",
       "content_sex": "Sexual",
       "default_content_settings": "Default Content Settings",
+      "ai_tags": "AI Tags",
+      "ai_assets": "AI Assets",
+      "ai_code": "AI Code",
+      "ai_other": "AI Other",
+      "ai_none": "No AI",
+      "ai_disclosure": "AI Disclosure",
       "cancel": "Cancel",
       "save": "Save"
     },
@@ -3639,6 +3654,7 @@
     "unfriend": "is no longer your friend",
     "trust_level": "Trust level is now {trustLevel}",
     "display_name": "changed their name to {displayName}",
+    "bio": "updated their bio",
     "group_announcement_title": "Group Announcement",
     "group_event_created_title": "Group Event Created",
     "group_event_starting_title": "Group Event Starting",

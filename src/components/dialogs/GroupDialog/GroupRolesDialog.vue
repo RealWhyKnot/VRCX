@@ -11,7 +11,7 @@
     <div class="flex-1 min-h-0 flex gap-4 mt-2">
       <div class="w-80 shrink-0 flex flex-col min-h-0 border-r pr-4">
         <div class="flex items-center gap-2 mb-2">
-          <Button size="sm" :disabled="!canManage || groupRolesDialog.loading" @click="newRole">
+          <Button size="sm" :disabled="!canManage || groupRolesDialog.loading || isAtMaxRoles" @click="newRole">
             <Plus />
             {{ t("dialog.group_roles.new_role") }}
           </Button>
@@ -239,6 +239,7 @@ import { storeToRefs } from "pinia";
 import { toast } from "vue-sonner";
 import { useI18n } from "vue-i18n";
 
+import { useAuthStore } from "../../../stores/auth";
 import { useGroupStore } from "../../../stores/group";
 import { useModalStore } from "../../../stores/modal";
 import { useUserStore } from "../../../stores/user";
@@ -283,6 +284,7 @@ const { t } = useI18n();
 const modalStore = useModalStore();
 const { groupRolesDialog } = storeToRefs(useGroupStore());
 const { currentUser } = storeToRefs(useUserStore());
+const { cachedConfig } = storeToRefs(useAuthStore());
 
 const form = ref<RoleForm>(createBlankForm());
 const listKey = ref(0);
@@ -305,6 +307,8 @@ const roleSections = computed(() =>
 );
 
 const canManage = computed(() => hasGroupPermission(groupRolesDialog.value.groupRef, "group-roles-manage"));
+const maxRoles = computed(() => cachedConfig.value.constants?.GROUPS?.MAX_ROLES ?? 50);
+const isAtMaxRoles = computed(() => groupRolesDialog.value.roles.length >= maxRoles.value);
 const canAssignRoles = computed(() => hasGroupPermission(groupRolesDialog.value.groupRef, "group-roles-assign"));
 const canManageDefaultRole = computed(() => hasGroupPermission(groupRolesDialog.value.groupRef, "group-default-role-manage"));
 const myHighestRoleOrder = computed(() => {

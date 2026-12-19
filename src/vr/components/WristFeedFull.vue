@@ -185,6 +185,14 @@
         </span>
       </div>
     </div>
+    <div v-else-if="feed.type === 'Bio'" class="x-friend-item" :class="{ friend: feed.isFriend, favorite: feed.isFavorite }">
+      <div class="detail">
+        <span class="extra">
+          <span class="time">{{ formatDate(feed.created_at) }}</span>
+          <span class="name" v-text="feed.displayName"></span> updated their bio
+        </span>
+      </div>
+    </div>
     <div v-else-if="feed.type === 'TrustLevel'" class="x-friend-item" :class="{ friend: feed.isFriend, favorite: feed.isFavorite }">
       <div class="detail">
         <span class="extra">

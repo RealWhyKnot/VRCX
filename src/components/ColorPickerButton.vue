@@ -93,7 +93,7 @@ function clear() {
       </slot>
     </PopoverTrigger>
 
-    <PopoverContent class="w-auto p-0 z-10000" align="start">
+    <PopoverContent class="w-auto p-0" align="start">
       <div class="color-picker-popover" :class="[{ 'disable-alpha': disableAlpha }]">
         <div v-if="hasPresets" class="mt-3 pl-3 pb-3 grid gap-2 border-b grid-cols-(--preset-columns)" :style="gridStyle">
           <button

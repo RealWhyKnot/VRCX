@@ -1,4 +1,4 @@
-import { ref } from "vue";
+import { onScopeDispose, ref } from "vue";
 import { toast } from "vue-sonner";
 import type { useI18n } from "vue-i18n";
 
@@ -10,6 +10,8 @@ type ActiveAlarmChime = {
   ctx: AudioContext;
   master: GainNode;
 };
+
+const ALARM_REPEAT_MAX_MS = 60_000;
 
 const audioMimeTypes = new Map<string, string>([
   [".mp3", "audio/mpeg"],
@@ -83,8 +85,11 @@ export function createNotificationAlarm(deps: {
 
   const notificationAlarmSound = ref("");
   const notificationAlarmVolume = ref(100);
+  const notificationAlarmRepeat = ref(false);
   let notificationAlarmAudio: HTMLAudioElement | null = null;
   let activeAlarmChime: ActiveAlarmChime | null = null;
+  let alarmRepeatTimer: ReturnType<typeof setTimeout> | null = null;
+  let alarmChimeDelayTimer: ReturnType<typeof setTimeout> | null = null;
   const isNotificationAlarmPlaying = ref(false);
   const playbackGuard = createLatestRequestGuard();
   const persistNotificationAlarmVolume = debounce((value: number) => {
@@ -119,15 +124,29 @@ export function createNotificationAlarm(deps: {
     saveSetting(configRepository.remove("VRCX_notificationAlarmSound"));
   }
 
+  function hasAlarmAudio(): boolean {
+    return notificationAlarmAudio !== null;
+  }
+
   function startAlarmChime(volume: number, playbackId: number) {
     const chime = playAlarmChime(
       volume,
       () => {
-        if (activeAlarmChime === chime) {
-          activeAlarmChime = null;
-          if (playbackGuard.isCurrent(playbackId)) {
-            isNotificationAlarmPlaying.value = false;
-          }
+        if (activeAlarmChime !== chime) {
+          return;
+        }
+        if (alarmRepeatTimer !== null && playbackGuard.isCurrent(playbackId)) {
+          alarmChimeDelayTimer = setTimeout(() => {
+            alarmChimeDelayTimer = null;
+            if (activeAlarmChime === chime && playbackGuard.isCurrent(playbackId)) {
+              startAlarmChime(notificationAlarmVolume.value / 100, playbackId);
+            }
+          }, 1000);
+          return;
+        }
+        activeAlarmChime = null;
+        if (playbackGuard.isCurrent(playbackId)) {
+          isNotificationAlarmPlaying.value = false;
         }
       },
       logRejection
@@ -139,28 +158,37 @@ export function createNotificationAlarm(deps: {
     isNotificationAlarmPlaying.value = true;
   }
 
-  async function playNotificationAlarm() {
-    stopNotificationAlarm();
+  async function playNotificationAlarm(options: { repeat?: boolean } = {}) {
+    const { repeat = false } = options;
     const playbackId = playbackGuard.next();
     const path = notificationAlarmSound.value;
-    if (path && !notificationAlarmAudio) {
+    if (path && !hasAlarmAudio()) {
       const audio = await loadAlarmAudio(path);
+      if (path === notificationAlarmSound.value && !hasAlarmAudio()) {
+        notificationAlarmAudio = audio;
+      }
       if (!playbackGuard.isCurrent(playbackId)) {
         return;
       }
-      if (path === notificationAlarmSound.value) {
-        notificationAlarmAudio = audio;
-      }
     }
+    stopNotificationAlarm({ keepGuard: true });
     if (!playbackGuard.isCurrent(playbackId)) {
       return;
     }
     const volume = notificationAlarmVolume.value / 100;
+    const isUnfocused = typeof document !== "undefined" && !document.hasFocus();
+    if (repeat && notificationAlarmRepeat.value && isUnfocused) {
+      alarmRepeatTimer = setTimeout(() => stopNotificationAlarm(), ALARM_REPEAT_MAX_MS);
+      if (typeof window !== "undefined") {
+        window.addEventListener("focus", handleWindowFocus);
+      }
+    }
     if (!path || !notificationAlarmAudio) {
       startAlarmChime(volume, playbackId);
       return;
     }
     notificationAlarmAudio.volume = volume;
+    notificationAlarmAudio.loop = alarmRepeatTimer !== null;
     notificationAlarmAudio.onended = () => {
       if (playbackGuard.isCurrent(playbackId)) {
         isNotificationAlarmPlaying.value = false;
@@ -174,18 +202,45 @@ export function createNotificationAlarm(deps: {
     });
   }
 
-  function stopNotificationAlarm() {
-    playbackGuard.invalidate();
+  function handleWindowFocus() {
+    stopNotificationAlarm();
+  }
+
+  function stopNotificationAlarm(options: { keepGuard?: boolean } = {}) {
+    if (!options.keepGuard) {
+      playbackGuard.invalidate();
+    }
+    if (alarmRepeatTimer !== null) {
+      clearTimeout(alarmRepeatTimer);
+      alarmRepeatTimer = null;
+    }
+    if (alarmChimeDelayTimer !== null) {
+      clearTimeout(alarmChimeDelayTimer);
+      alarmChimeDelayTimer = null;
+    }
+    if (typeof window !== "undefined") {
+      window.removeEventListener("focus", handleWindowFocus);
+    }
     if (activeAlarmChime) {
       activeAlarmChime.ctx.close().catch(logRejection("Closing alarm audio context failed:"));
       activeAlarmChime = null;
     }
     if (notificationAlarmAudio) {
+      notificationAlarmAudio.loop = false;
       notificationAlarmAudio.pause();
       notificationAlarmAudio.currentTime = 0;
     }
     isNotificationAlarmPlaying.value = false;
   }
+
+  function setNotificationAlarmRepeat() {
+    notificationAlarmRepeat.value = !notificationAlarmRepeat.value;
+    saveSetting(configRepository.setBool("VRCX_notificationAlarmRepeat", notificationAlarmRepeat.value));
+  }
+
+  onScopeDispose(() => {
+    stopNotificationAlarm();
+  });
 
   function setNotificationAlarmVolume(value: number) {
     notificationAlarmVolume.value = value;
@@ -202,11 +257,13 @@ export function createNotificationAlarm(deps: {
   return {
     notificationAlarmSound,
     notificationAlarmVolume,
+    notificationAlarmRepeat,
     isNotificationAlarmPlaying,
     browseNotificationAlarmSound,
     clearNotificationAlarmSound,
     playNotificationAlarm,
     stopNotificationAlarm,
     setNotificationAlarmVolume,
+    setNotificationAlarmRepeat,
   };
 }

@@ -226,7 +226,7 @@ export function createNotyPlayback(deps: NotyPlaybackDeps) {
       return;
     }
     lastAlarmAt = now;
-    void notificationsSettingsStore.playNotificationAlarm().catch(logError);
+    void notificationsSettingsStore.playNotificationAlarm({ repeat: true }).catch(logError);
     AppApi.FlashWindow().catch(logError);
   }
 

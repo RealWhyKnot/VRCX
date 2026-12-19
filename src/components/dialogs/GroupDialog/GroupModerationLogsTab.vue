@@ -78,7 +78,7 @@
     </div>
     <DataTableLayout auto-height :table="tanstackTable" :loading="loading" :page-sizes="pageSizes" :total-items="totalItems" :on-page-change="handlePageChange">
       <template #row-context-menu="{ row }">
-        <ContextMenuContent class="z-12000">
+        <ContextMenuContent>
           <ContextMenuItem :disabled="!row.original.actorId" @click="setActor(row.original.actorId, row.original.actorDisplayName)">
             <UserSearch class="size-4" />
             {{ t("dialog.group_member_moderation.show_moderator_actions") }}

@@ -23,4 +23,5 @@ export const notificationFilterTypes = [
   "instance.closed",
   "economy.alert",
   "twitchdrop.fulfilled",
+  "hypetrain.reward",
 ] as const;

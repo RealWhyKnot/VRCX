@@ -7,6 +7,7 @@ import { useChartsStore } from "../../../stores/charts";
 import { useFriendStore } from "../../../stores/friend";
 import { useModalStore } from "../../../stores/modal";
 import { useUserStore } from "../../../stores/user";
+import { userRequest } from "../../../api/user";
 import { database } from "../../../services/database";
 import { watchState } from "../../../services/watch-state";
 import { firstNonEmpty } from "./mutual-graph-labels";
@@ -49,7 +50,7 @@ export function useMutualGraphData({ t, graphMeta, contextMenuNodeId, applyGraph
   const isRefreshingNode = ref(false);
   const totalFriends = computed(() => friends.value.size);
   const isOptOut = computed(() => currentUser.value.hasSharedConnectionsOptOut);
-  const fetchButtonDisabled = computed(() => isFetching.value || isOptOut.value || totalFriends.value === 0 || isLoadingSnapshot.value);
+  const fetchButtonDisabled = computed(() => isFetching.value || totalFriends.value === 0 || isLoadingSnapshot.value);
   const fetchButtonLabel = computed(() =>
     hasFetched.value ? t("view.charts.mutual_friend.actions.fetch_again") : t("view.charts.mutual_friend.actions.start_fetch")
   );
@@ -96,7 +97,9 @@ export function useMutualGraphData({ t, graphMeta, contextMenuNodeId, applyGraph
           return;
         }
         if (isOptOut.value) {
-          promptEnableMutualFriendsSharing();
+          if (await promptEnableMutualFriendsSharing()) {
+            promptInitialFetch();
+          }
           return;
         }
         promptInitialFetch();
@@ -139,24 +142,26 @@ export function useMutualGraphData({ t, graphMeta, contextMenuNodeId, applyGraph
       .catch(logFailure("Showing the mutual friends prompt failed:"));
   }
 
-  function promptEnableMutualFriendsSharing() {
-    void modalStore
-      .confirm({
-        description: t("view.charts.mutual_friend.enable_sharing_prompt.message"),
-        title: t("view.charts.mutual_friend.enable_sharing_prompt.title"),
-        confirmText: t("view.charts.mutual_friend.enable_sharing_prompt.confirm"),
-        cancelText: t("view.charts.mutual_friend.enable_sharing_prompt.cancel"),
-      })
-      .then(({ ok }) => {
-        if (!ok) return;
-        void userStore.toggleSharedConnectionsOptOut().catch(logFailure("Toggling the shared connections opt-out failed:"));
-        promptInitialFetch();
-      })
-      .catch(logFailure("Showing the mutual friends sharing prompt failed:"));
+  async function promptEnableMutualFriendsSharing(): Promise<boolean> {
+    const { ok } = await modalStore.confirm({
+      description: t("view.charts.mutual_friend.enable_sharing_prompt.message"),
+      title: t("view.charts.mutual_friend.enable_sharing_prompt.title"),
+      confirmText: t("view.charts.mutual_friend.enable_sharing_prompt.confirm"),
+      cancelText: t("view.charts.mutual_friend.enable_sharing_prompt.cancel"),
+    });
+    if (!ok) return false;
+    try {
+      await userRequest.saveCurrentUser({ hasSharedConnectionsOptOut: false });
+      return true;
+    } catch (err) {
+      console.error("[MutualNetworkGraph] Failed to enable mutual friends sharing", err);
+      return false;
+    }
   }
 
   async function startFetch() {
-    if (isFetching.value || isOptOut.value) return;
+    if (isFetching.value) return;
+    if (isOptOut.value && !(await promptEnableMutualFriendsSharing())) return;
     const mutualMap = await chartsStore.fetchMutualGraph();
     if (!mutualMap) return;
     try {

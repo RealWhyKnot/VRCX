@@ -22,6 +22,7 @@ export function createDefaultWorldRef(json: WorldPatch = {}): WorldRef {
     id: "",
     name: "",
     description: "",
+    aiDisclosure: "",
     defaultContentSettings: {},
     disabledPropAbilities: [],
     authorId: "",

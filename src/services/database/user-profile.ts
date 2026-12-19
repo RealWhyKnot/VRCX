@@ -52,8 +52,8 @@ const userProfile = {
     return rows.map(parseRow);
   },
 
-  setUserProfile(profile: UserProfileWriteEntry): void {
-    void sqliteService.run(DatabaseApi.SetUserProfile(profile.id, profile.bio, JSON.stringify(profile.bioLinks), new Date().toJSON())).catch(logDatabaseError);
+  setUserProfile(profile: UserProfileWriteEntry): Promise<void> {
+    return sqliteService.run(DatabaseApi.SetUserProfile(profile.id, profile.bio, JSON.stringify(profile.bioLinks), new Date().toJSON()));
   },
 
   deleteUserProfile(userId: string): void {

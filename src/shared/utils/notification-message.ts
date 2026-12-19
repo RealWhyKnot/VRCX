@@ -130,6 +130,8 @@ export function getNotificationMessage(
           displayName: noty.displayName,
         }),
       };
+    case "Bio":
+      return { title: name, body: t("notifications.bio") };
     case "boop":
       return { title: pick(displayNameOverride, notificationName(noty, "boopingUserDisplayName") ?? sender), body: noty.message };
     case "votetokick": {

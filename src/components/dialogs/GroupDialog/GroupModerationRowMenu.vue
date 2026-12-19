@@ -1,5 +1,5 @@
 <template>
-  <ContextMenuContent class="z-12000">
+  <ContextMenuContent>
     <ContextMenuItem :disabled="!hasGroupPermission(groupRef, 'group-audit-view')" @click="emit('show-history', userId, displayName)">
       <History class="size-4" />
       {{ t("dialog.group_member_moderation.group_history") }}

@@ -416,6 +416,16 @@ export const useUserStore = defineStore("User", () => {
     });
   }
 
+  async function toggleAgeVerificationVisibility() {
+    const isHidden = currentUser.value.ageVerificationStatus === "hidden";
+    if (!(await confirmCurrentUserToggle(t("dialog.user.info.display_age_verification"), isHidden))) {
+      return;
+    }
+    await userRequest.saveCurrentUser({
+      ageVerificationStatus: isHidden ? "18+" : "hidden",
+    });
+  }
+
   async function toggleReducedProfileAnimations() {
     const isAccessReduceDecorAnim = !currentUserClientConfig.value.accessReduceDecorAnim;
     if (!(await confirmCurrentUserToggle(t("dialog.user.info.reduced_profile_animations"), isAccessReduceDecorAnim))) {
@@ -540,6 +550,7 @@ export const useUserStore = defineStore("User", () => {
     checkNote,
     toggleSharedConnectionsOptOut,
     toggleDiscordFriendsOptOut,
+    toggleAgeVerificationVisibility,
     toggleAllowBooping,
     toggleReducedProfileAnimations,
     toggleAvatarCopying,

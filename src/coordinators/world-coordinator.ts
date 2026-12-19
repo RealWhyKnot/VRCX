@@ -221,7 +221,7 @@ export function applyWorld(json: WorldPatch & { id: string }) {
   const instanceStore = useInstanceStore();
   const userStore = useUserStore();
 
-  sanitizeEntityJson(json, ["name", "description"]);
+  sanitizeEntityJson(json, ["name", "description", "aiDisclosure"]);
   const cached = worldStore.cachedWorlds.get(json.id);
   const ref = cached ?? createDefaultWorldRef(json);
   if (cached === undefined) {

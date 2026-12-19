@@ -22,10 +22,10 @@
         <Button v-if="notificationAlarmSound" size="sm" variant="outline" @click="clearNotificationAlarmSound">{{
           t("view.settings.notifications.notifications.notification_alarm_sound_reset")
         }}</Button>
-        <Button v-if="isNotificationAlarmPlaying" size="sm" variant="outline" @click="stopNotificationAlarm"
+        <Button v-if="isNotificationAlarmPlaying" size="sm" variant="outline" @click="stopNotificationAlarm()"
           ><Square />{{ t("view.settings.notifications.notifications.notification_alarm_sound_stop") }}</Button
         >
-        <Button v-else size="sm" variant="outline" @click="playNotificationAlarm"
+        <Button v-else size="sm" variant="outline" @click="playNotificationAlarm()"
           ><Play />{{ t("view.settings.notifications.notifications.notification_alarm_sound_preview") }}</Button
         >
       </SettingsItem>
@@ -34,6 +34,18 @@
         <div class="w-75 max-w-full pt-1">
           <Slider v-model="notificationAlarmVolumeValue" :min="0" :max="100" />
         </div>
+      </SettingsItem>
+
+      <SettingsItem
+        :label="t('view.settings.notifications.notifications.notification_alarm_repeat')"
+        :description="t('view.settings.notifications.notifications.notification_alarm_repeat_description')"
+        toggle
+      >
+        <Switch
+          :model-value="notificationAlarmRepeat"
+          :aria-label="t('view.settings.notifications.notifications.notification_alarm_repeat')"
+          @update:model-value="setNotificationAlarmRepeat"
+        />
       </SettingsItem>
 
       <SettingsItem :label="t('view.settings.notifications.notifications.test_notification')">
@@ -192,6 +204,7 @@ const {
   afkDesktopToast,
   notificationAlarmSound,
   notificationAlarmVolume,
+  notificationAlarmRepeat,
   isNotificationAlarmPlaying,
   notificationTTS,
   notificationTTSNickName,
@@ -210,6 +223,7 @@ const {
   playNotificationAlarm,
   stopNotificationAlarm,
   setNotificationAlarmVolume,
+  setNotificationAlarmRepeat,
   setNotificationTTSNickName,
   setInventoryBundleNotifications,
   setFreeStoreItemNotifications,

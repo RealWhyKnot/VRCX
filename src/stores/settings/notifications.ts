@@ -75,12 +75,14 @@ export const useNotificationsSettingsStore = defineStore("NotificationsSettings"
   const {
     notificationAlarmSound,
     notificationAlarmVolume,
+    notificationAlarmRepeat,
     isNotificationAlarmPlaying,
     browseNotificationAlarmSound,
     clearNotificationAlarmSound,
     playNotificationAlarm,
     stopNotificationAlarm,
     setNotificationAlarmVolume,
+    setNotificationAlarmRepeat,
   } = createNotificationAlarm({ t, logRejection, saveSetting });
   const notificationTTS = ref("Never");
   const notificationTTSNickName = ref(false);
@@ -96,6 +98,7 @@ export const useNotificationsSettingsStore = defineStore("NotificationsSettings"
       Offline: "VIP",
       GPS: "Off",
       Status: "Off",
+      Bio: "Off",
       invite: "Friends",
       requestInvite: "Friends",
       inviteResponse: "Friends",
@@ -140,6 +143,7 @@ export const useNotificationsSettingsStore = defineStore("NotificationsSettings"
       Offline: "Friends",
       GPS: "Friends",
       Status: "Friends",
+      Bio: "Off",
       invite: "Friends",
       requestInvite: "Friends",
       inviteResponse: "Friends",
@@ -198,6 +202,7 @@ export const useNotificationsSettingsStore = defineStore("NotificationsSettings"
       isQueueReadyAlarmConfig,
       notificationAlarmSoundConfig,
       notificationAlarmVolumeConfig,
+      isNotificationAlarmRepeatConfig,
       notificationTTSConfig,
       isNotificationTTSNickNameConfig,
       isInventoryBundleNotificationsConfig,
@@ -219,6 +224,7 @@ export const useNotificationsSettingsStore = defineStore("NotificationsSettings"
       configRepository.getBool("VRCX_queueReadyAlarm"),
       configRepository.getString("VRCX_notificationAlarmSound", ""),
       configRepository.getInt("VRCX_notificationAlarmVolume", 100),
+      configRepository.getBool("VRCX_notificationAlarmRepeat", false),
       configRepository.getString("VRCX_notificationTTS", "Never"),
       configRepository.getBool("VRCX_notificationTTSNickName", false),
       configRepository.getBool("VRCX_inventoryBundleNotifications", true),
@@ -240,6 +246,7 @@ export const useNotificationsSettingsStore = defineStore("NotificationsSettings"
     afkDesktopToast.value = isAfkDesktopToastConfig;
     notificationAlarmSound.value = notificationAlarmSoundConfig;
     notificationAlarmVolume.value = notificationAlarmVolumeConfig;
+    notificationAlarmRepeat.value = isNotificationAlarmRepeatConfig;
     notificationTTS.value = notificationTTSConfig;
     notificationTTSNickName.value = isNotificationTTSNickNameConfig;
     inventoryBundleNotifications.value = isInventoryBundleNotificationsConfig;
@@ -388,6 +395,12 @@ export const useNotificationsSettingsStore = defineStore("NotificationsSettings"
       }
       saveSetting(configRepository.remove("VRCX_queueReadyAlarm"));
     }
+    if (!sharedFeedFilters.value.noty["Bio"]) {
+      sharedFeedFilters.value.noty["Bio"] = "Off";
+      sharedFeedFilters.value.wrist["Bio"] = "Off";
+      sharedFeedFilters.value.alarm["Bio"] = "Off";
+      shouldSaveSharedFeedFilters = true;
+    }
     if (shouldSaveSharedFeedFilters) {
       saveSetting(configRepository.setString("sharedFeedFilters", JSON.stringify(sharedFeedFilters.value)));
     }
@@ -516,6 +529,7 @@ export const useNotificationsSettingsStore = defineStore("NotificationsSettings"
     afkDesktopToast,
     notificationAlarmSound,
     notificationAlarmVolume,
+    notificationAlarmRepeat,
     isNotificationAlarmPlaying,
     notificationTTS,
     notificationTTSNickName,
@@ -543,6 +557,7 @@ export const useNotificationsSettingsStore = defineStore("NotificationsSettings"
     playNotificationAlarm,
     stopNotificationAlarm,
     setNotificationAlarmVolume,
+    setNotificationAlarmRepeat,
     setNotificationTTS,
     setNotificationTTSNickName,
     setInventoryBundleNotifications,

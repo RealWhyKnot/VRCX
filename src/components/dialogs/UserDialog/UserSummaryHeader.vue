@@ -455,7 +455,14 @@ const props = defineProps<{
 const { t } = useI18n();
 
 const { userDialog, currentUser, currentUserClientConfig } = storeToRefs(useUserStore());
-const { toggleSharedConnectionsOptOut, toggleDiscordFriendsOptOut, toggleAvatarCopying, toggleAllowBooping, toggleReducedProfileAnimations } = useUserStore();
+const {
+  toggleSharedConnectionsOptOut,
+  toggleDiscordFriendsOptOut,
+  toggleAgeVerificationVisibility,
+  toggleAvatarCopying,
+  toggleAllowBooping,
+  toggleReducedProfileAnimations,
+} = useUserStore();
 
 const { showFullscreenImageDialog } = useGalleryStore();
 const { userStatusClass } = useUserDisplay();
@@ -467,6 +474,15 @@ const profilePreferences = computed(() => [
   { label: t("dialog.user.info.booping"), enabled: currentUser.value.isBoopingEnabled, toggle: toggleAllowBooping },
   { label: t("dialog.user.info.show_mutual_friends"), enabled: !currentUser.value.hasSharedConnectionsOptOut, toggle: toggleSharedConnectionsOptOut },
   { label: t("dialog.user.info.show_discord_connections"), enabled: !currentUser.value.hasDiscordFriendsOptOut, toggle: toggleDiscordFriendsOptOut },
+  ...(currentUser.value.ageVerified
+    ? [
+        {
+          label: t("dialog.user.info.display_age_verification"),
+          enabled: currentUser.value.ageVerificationStatus !== "hidden",
+          toggle: toggleAgeVerificationVisibility,
+        },
+      ]
+    : []),
   {
     label: t("dialog.user.info.reduced_profile_animations"),
     enabled: currentUserClientConfig.value.accessReduceDecorAnim,

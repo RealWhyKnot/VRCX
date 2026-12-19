@@ -79,13 +79,27 @@ export function applyPublicProfile(json: Json<PublicProfile> & { id: string }) {
   return ref;
 }
 
+const pendingProfileUpdates = new Set<string>();
+
 async function updateUserProfile(ref: Json<PublicProfile>) {
-  if (!ref.id || !hasBioAndName(ref)) {
+  const userId = ref.id;
+  if (!userId || !hasBioAndName(ref) || pendingProfileUpdates.has(userId)) {
     return;
   }
-  const existing = await database.getUserProfile(ref.id);
+  pendingProfileUpdates.add(userId);
+  try {
+    await applyUserProfileUpdate(userId, ref);
+  } catch (err) {
+    console.error("Failed to update user profile", err);
+  } finally {
+    pendingProfileUpdates.delete(userId);
+  }
+}
+
+async function applyUserProfileUpdate(userId: string, ref: Json<PublicProfile> & { bio: string; displayName: string }) {
+  const existing = await database.getUserProfile(userId);
   if (!existing) {
-    database.setUserProfile({ id: ref.id, bio: ref.bio, bioLinks: ref.bioLinks ?? [] });
+    await database.setUserProfile({ id: userId, bio: ref.bio, bioLinks: ref.bioLinks ?? [] });
     return;
   }
   if (existing.bio === ref.bio && arraysMatch(existing.bioLinks, ref.bioLinks)) {
@@ -94,7 +108,7 @@ async function updateUserProfile(ref: Json<PublicProfile>) {
   const feed: BioFeed = {
     created_at: new Date().toJSON(),
     type: "Bio",
-    userId: ref.id,
+    userId,
     displayName: ref.displayName,
     bio: ref.bio,
     previousBio: existing.bio,
@@ -107,7 +121,7 @@ async function updateUserProfile(ref: Json<PublicProfile>) {
   if (persistedFeed) {
     useFeedStore().addFeedEntry(persistedFeed);
   }
-  database.setUserProfile({ id: ref.id, bio: ref.bio, bioLinks: ref.bioLinks ?? [] });
+  await database.setUserProfile({ id: userId, bio: ref.bio, bioLinks: ref.bioLinks ?? [] });
 }
 
 const PROFILE_REFRESH_INTERVAL = 7 * 24 * 60 * 60 * 1000;

@@ -1,11 +1,21 @@
 <script setup lang="ts">
 import { nextTick, watch } from "vue";
+import { injectListboxRootContext } from "reka-ui";
 import { useCommand } from "@/components/ui/command";
 
 import { useQuickSearchStore } from "../stores/quick-search";
 
 const { filterState, allItems, allGroups } = useCommand();
+const { highlightedElement } = injectListboxRootContext();
 const quickSearchStore = useQuickSearchStore();
+
+if (quickSearchStore.historyResults.length > 0) {
+  const stop = watch(highlightedElement, (el) => {
+    if (!el) return;
+    stop();
+    highlightedElement.value = null;
+  });
+}
 
 function overrideFilter() {
   for (const id of allItems.value.keys()) {

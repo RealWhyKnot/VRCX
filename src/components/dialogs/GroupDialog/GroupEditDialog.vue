@@ -159,7 +159,7 @@
                 <Button
                   variant="outline"
                   size="sm"
-                  :disabled="groupEditDialog.loading || groupEditDialog.links.length >= 3"
+                  :disabled="groupEditDialog.loading || groupEditDialog.links.length >= maxLinks"
                   @click="groupEditDialog.links.push('')"
                 >
                   {{ t("dialog.group_edit.add_link") }}
@@ -273,6 +273,7 @@ import { groupRequest } from "../../../api/group";
 import { applyGroup } from "../../../coordinators/group-coordinator";
 import { showGroupDialog } from "../../../coordinators/group-dialog-coordinator";
 import { getFaviconUrl } from "../../../shared/utils/url-utils";
+import { useAuthStore } from "../../../stores/auth";
 import { useGroupStore } from "../../../stores/group";
 import { useUserStore } from "../../../stores/user";
 import GallerySelectDialog from "./GallerySelectDialog.vue";
@@ -281,6 +282,10 @@ import type { GallerySelectDialogState, GallerySelectionPayload } from "./group-
 const { t } = useI18n();
 const { groupEditDialog } = storeToRefs(useGroupStore());
 const { subsetOfLanguages } = storeToRefs(useUserStore());
+const { cachedConfig } = storeToRefs(useAuthStore());
+
+const maxLinks = computed(() => cachedConfig.value.constants?.GROUPS?.MAX_LINKS ?? 3);
+const maxLanguages = computed(() => cachedConfig.value.constants?.GROUPS?.MAX_LANGUAGES ?? 3);
 
 type GalleryTarget = "banner" | "icon";
 
@@ -378,7 +383,7 @@ function handleLanguagesChange(value: AcceptableValue | AcceptableValue[]) {
       }
     }
   }
-  groupEditDialog.value.languages = languages.slice(0, 3);
+  groupEditDialog.value.languages = languages.slice(0, maxLanguages.value);
 }
 
 function showGallerySelectDialog(target: GalleryTarget) {
@@ -449,7 +454,7 @@ async function saveGroup() {
       const args = await groupRequest.editGroup({
         id: D.groupId,
         ...commonParams,
-        languages: D.languages.slice(0, 3),
+        languages: D.languages.slice(0, maxLanguages.value),
         rules: (D.rules ?? "").trim(),
         links: D.links.map((link) => link.trim()).filter(Boolean),
         allowGroupJoinPrompt: D.allowGroupJoinPrompt,

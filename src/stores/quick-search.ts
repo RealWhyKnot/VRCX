@@ -16,9 +16,18 @@ type FriendResultItem = FriendSearchResult & {
   ref: VrcxUser | undefined;
 };
 
+type SearchHistoryEntry = {
+  id: string;
+  type: string;
+  name: string;
+  imageUrl: string;
+};
+
 type SearchSelection = {
   type: string;
   id: string;
+  name?: string | undefined;
+  imageUrl?: string | undefined;
 };
 
 function isSearchWorkerResponse(value: unknown): value is SearchWorkerResponse {
@@ -78,6 +87,30 @@ export const useQuickSearchStore = defineStore("QuickSearch", () => {
       ownGroupResults.value.length > 0 ||
       joinedGroupResults.value.length > 0
   );
+
+  const historyLimit = 10;
+  const history = ref<SearchHistoryEntry[]>([]);
+
+  const historyResults = computed(() => history.value.map((item) => (item.type === "friend" ? { ...item, ref: friendStore.friends.get(item.id)?.ref } : item)));
+
+  function addToHistory(item: SearchSelection) {
+    if (!item.name) return;
+    const entry: SearchHistoryEntry = {
+      id: item.id,
+      type: item.type,
+      name: item.name,
+      imageUrl: item.imageUrl ?? "",
+    };
+    history.value = [entry, ...history.value.filter((h) => h.id !== item.id)].slice(0, historyLimit);
+  }
+
+  function removeFromHistory(id: string) {
+    history.value = history.value.filter((h) => h.id !== id);
+  }
+
+  function clearHistory() {
+    history.value = [];
+  }
 
   const currentUserId = computed(() => userStore.currentUser.id);
 
@@ -212,6 +245,7 @@ export const useQuickSearchStore = defineStore("QuickSearch", () => {
   function selectResult(item: SearchSelection | null | undefined) {
     if (!item) return;
 
+    addToHistory(item);
     close();
 
     switch (item.type) {
@@ -241,10 +275,13 @@ export const useQuickSearchStore = defineStore("QuickSearch", () => {
     ownGroupResults,
     joinedGroupResults,
     hasResults,
+    historyResults,
 
     open,
     close,
     setQuery,
     selectResult,
+    removeFromHistory,
+    clearHistory,
   };
 });

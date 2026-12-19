@@ -9,7 +9,7 @@ import DialogContent from "@/components/ui/dialog/DialogContent.vue";
 import DialogDescription from "@/components/ui/dialog/DialogDescription.vue";
 import DialogHeader from "@/components/ui/dialog/DialogHeader.vue";
 import DialogTitle from "@/components/ui/dialog/DialogTitle.vue";
-import { Globe, Image, Users } from "lucide-vue-next";
+import { Globe, History, Image, Trash2, Users, X } from "lucide-vue-next";
 import { storeToRefs } from "pinia";
 import { useI18n } from "vue-i18n";
 
@@ -31,9 +31,17 @@ const {
   ownGroupResults,
   joinedGroupResults,
   hasResults,
+  historyResults,
 } = storeToRefs(quickSearchStore);
-const { selectResult } = quickSearchStore;
+const { selectResult, removeFromHistory, clearHistory } = quickSearchStore;
 const { t } = useI18n();
+
+const typeIcons = new Map<string, typeof Users>([
+  ["friend", Users],
+  ["avatar", Image],
+  ["world", Globe],
+  ["group", Users],
+]);
 
 function handleSelect(item: Parameters<typeof selectResult>[0]) {
   selectResult(item);
@@ -47,11 +55,47 @@ function handleSelect(item: Parameters<typeof selectResult>[0]) {
         <DialogTitle>{{ t("side_panel.search_placeholder") }}</DialogTitle>
         <DialogDescription>{{ t("side_panel.search_placeholder") }}</DialogDescription>
       </DialogHeader>
-      <Command>
+      <Command highlight-on-hover>
         <QuickSearchSync />
         <CommandInput :placeholder="t('side_panel.search_placeholder')" />
         <CommandList class="max-h-[min(400px,50vh)] overflow-y-auto overflow-x-hidden">
           <template v-if="!query || query.length < 2">
+            <CommandGroup v-if="historyResults.length > 0" :heading="t('side_panel.search_recent')">
+              <CommandItem
+                v-for="item in historyResults"
+                :key="item.id"
+                :value="'history ' + item.name + ' ' + item.id"
+                class="gap-3"
+                @select="handleSelect(item)"
+              >
+                <img
+                  v-if="('ref' in item && item.ref) || item.imageUrl"
+                  :src="'ref' in item && item.ref ? userImage(item.ref) : item.imageUrl"
+                  :class="item.type === 'friend' ? 'rounded-full' : 'rounded'"
+                  class="size-6 object-cover"
+                  loading="lazy"
+                />
+                <component :is="typeIcons.get(item.type) || History" v-else class="size-4" />
+                <span
+                  class="flex-1 truncate [color:var(--user-colour,inherit)]"
+                  :style="{ '--user-colour': 'ref' in item ? item.ref?.$userColour : undefined }"
+                >
+                  {{ item.name }}
+                </span>
+                <button
+                  type="button"
+                  class="cursor-pointer rounded-sm p-0.5 text-muted-foreground opacity-60 hover:opacity-100"
+                  @pointerdown.stop
+                  @click.stop="removeFromHistory(item.id)"
+                >
+                  <X class="size-3.5" />
+                </button>
+              </CommandItem>
+              <CommandItem :value="'history-clear'" class="gap-3 text-muted-foreground" @select="clearHistory">
+                <Trash2 class="size-4" />
+                <span>{{ t("side_panel.search_clear_history") }}</span>
+              </CommandItem>
+            </CommandGroup>
             <CommandGroup :heading="t('side_panel.search_categories')">
               <CommandItem :value="'hint-friends'" disabled class="gap-3 opacity-70">
                 <Users class="size-4" />
