@@ -152,6 +152,9 @@ export async function runUpdateFriendFlow(
     }
     ctx.pendingOffline = false;
     pendingOfflineMap.delete(id);
+    if (pendingOfflineMap.size === 0) {
+      friendStore.stopPendingOfflineWorker();
+    }
   }
   const isVIP = localFavoriteFriends.has(id);
   let location = "";
@@ -220,6 +223,7 @@ export async function runUpdateFriendFlow(
       previousLocationAt: locationAt,
     });
     ctx.pendingOffline = true;
+    friendStore.startPendingOfflineWorker();
     friendStore.reindexSortedFriend(ctx);
     return;
   }
@@ -262,5 +266,8 @@ export async function runPendingOfflineTickFlow({ now = Date.now, nowIso = () =>
       pendingOfflineMap.delete(id);
       await runUpdateFriendDelayedCheckFlow(ctx, pending.newState, pending.previousLocation, pending.previousLocationAt, { now, nowIso });
     }
+  }
+  if (pendingOfflineMap.size === 0) {
+    friendStore.stopPendingOfflineWorker();
   }
 }

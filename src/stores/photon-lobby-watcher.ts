@@ -45,6 +45,18 @@ export function createPhotonLobbyWatcher(deps: CreatePhotonLobbyWatcherDeps) {
     getUserIdFromPhotonId,
   } = deps;
 
+  let watcherTimer: ReturnType<typeof setTimeout> | null = null;
+
+  function scheduleNextTick() {
+    if (watcherTimer !== null) {
+      clearTimeout(watcherTimer);
+    }
+    watcherTimer = setTimeout(() => {
+      watcherTimer = null;
+      photonLobbyWatcher();
+    }, 500);
+  }
+
   function startLobbyWatcherLoop() {
     if (!state.photonLobbyWatcherLoop) {
       state.photonLobbyWatcherLoop = true;
@@ -54,7 +66,13 @@ export function createPhotonLobbyWatcher(deps: CreatePhotonLobbyWatcherDeps) {
 
   function photonLobbyWatcherLoopStop() {
     state.photonLobbyWatcherLoop = false;
-    photonLobbyTimeout.value = [];
+    if (watcherTimer !== null) {
+      clearTimeout(watcherTimer);
+      watcherTimer = null;
+    }
+    if (photonLobbyTimeout.value.length > 0) {
+      photonLobbyTimeout.value = [];
+    }
     AppApi.ExecuteVrOverlayFunction("updateHudTimeout", "[]").catch(logPhotonError);
   }
 
@@ -71,9 +89,9 @@ export function createPhotonLobbyWatcher(deps: CreatePhotonLobbyWatcherDeps) {
     if (dtNow > bias2 || locationStore.lastLocation.playerList.size <= 1) {
       if (photonLobbyTimeout.value.length > 0) {
         AppApi.ExecuteVrOverlayFunction("updateHudTimeout", "[]").catch(logPhotonError);
+        photonLobbyTimeout.value = [];
       }
-      photonLobbyTimeout.value = [];
-      setTimeout(() => photonLobbyWatcher(), 500);
+      scheduleNextTick();
       return;
     }
     const hudTimeout: PhotonHudTimeout[] = [];
@@ -126,7 +144,7 @@ export function createPhotonLobbyWatcher(deps: CreatePhotonLobbyWatcherDeps) {
       photonLobbyTimeout.value = hudTimeout;
       instanceStore.getCurrentInstanceUserList();
     }
-    setTimeout(() => photonLobbyWatcher(), 500);
+    scheduleNextTick();
   }
 
   return {

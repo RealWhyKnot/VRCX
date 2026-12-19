@@ -103,35 +103,77 @@ export function createFriendDerived(deps: FriendDerivedDeps) {
     return set;
   });
 
-  const allFavoriteOnlineFriends = computed(() => {
+  function isSameFriendList(prev: readonly FriendContext[] | undefined, next: readonly FriendContext[]): boolean {
+    if (prev?.length !== next.length) {
+      return false;
+    }
+    for (let i = 0; i < prev.length; i++) {
+      if (prev[i] !== next[i]) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  const partitionedFriends = computed(() => {
+    const vip: FriendContext[] = [];
+    const online: FriendContext[] = [];
+    const active: FriendContext[] = [];
+    const offline: FriendContext[] = [];
+    const allOnline: FriendContext[] = [];
+
+    for (const friend of sortedFriends.value) {
+      if (friend.state === "online") {
+        allOnline.push(friend);
+        if (friend.isVIP) {
+          vip.push(friend);
+        } else {
+          online.push(friend);
+        }
+      } else if (friend.state === "active") {
+        active.push(friend);
+      } else {
+        offline.push(friend);
+      }
+    }
+
+    return { vip, online, active, offline, allOnline };
+  });
+
+  const allFavoriteOnlineFriends = computed<FriendContext[]>((previous) => {
     const favoriteIds = allFavoriteFriendIds.value;
-    const result = sortedFriends.value.filter((f) => f.state === "online" && favoriteIds.has(f.id));
+    const result: FriendContext[] = [];
+    for (const friend of partitionedFriends.value.allOnline) {
+      if (favoriteIds.has(friend.id)) {
+        result.push(friend);
+      }
+    }
     trackDerivedDebug("allFavoriteOnlineFriends", result.length);
-    return result;
+    return previous && isSameFriendList(previous, result) ? previous : result;
   });
 
-  const vipFriends = computed(() => {
-    const result = sortedFriends.value.filter((f) => f.state === "online" && f.isVIP);
+  const vipFriends = computed<FriendContext[]>((previous) => {
+    const result = partitionedFriends.value.vip;
     trackDerivedDebug("vipFriends", result.length);
-    return result;
+    return previous && isSameFriendList(previous, result) ? previous : result;
   });
 
-  const onlineFriends = computed(() => {
-    const result = sortedFriends.value.filter((f) => f.state === "online" && !f.isVIP);
+  const onlineFriends = computed<FriendContext[]>((previous) => {
+    const result = partitionedFriends.value.online;
     trackDerivedDebug("onlineFriends", result.length);
-    return result;
+    return previous && isSameFriendList(previous, result) ? previous : result;
   });
 
-  const activeFriends = computed(() => {
-    const result = sortedFriends.value.filter((f) => f.state === "active");
+  const activeFriends = computed<FriendContext[]>((previous) => {
+    const result = partitionedFriends.value.active;
     trackDerivedDebug("activeFriends", result.length);
-    return result;
+    return previous && isSameFriendList(previous, result) ? previous : result;
   });
 
-  const offlineFriends = computed(() => {
-    const result = sortedFriends.value.filter((f) => f.state === "offline" || !f.state);
+  const offlineFriends = computed<FriendContext[]>((previous) => {
+    const result = partitionedFriends.value.offline;
     trackDerivedDebug("offlineFriends", result.length);
-    return result;
+    return previous && isSameFriendList(previous, result) ? previous : result;
   });
 
   const friendsInSameInstance = computed(() => {

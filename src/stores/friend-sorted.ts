@@ -15,19 +15,33 @@ export type SortedFriends = {
 
 export function createSortedFriends(friends: ReadonlyMap<string, FriendContext>, getSortMethods: () => readonly string[]): SortedFriends {
   const list = shallowRef<FriendContext[]>([]);
+  const indexById = new Map<string, number>();
   let batchDepth = 0;
   let isRebuildPending = false;
+
+  function syncIndexMap(items: readonly FriendContext[], startIndex = 0): void {
+    for (let i = startIndex; i < items.length; i++) {
+      const item = items[i];
+      if (item) {
+        indexById.set(item.id, i);
+      }
+    }
+  }
 
   function getComparator(): (a: unknown, b: unknown) => number {
     return getFriendsSortFunction(getSortMethods());
   }
 
   function rebuild(): void {
-    list.value = Array.from(friends.values()).sort(getComparator());
+    const next = Array.from(friends.values()).sort(getComparator());
+    indexById.clear();
+    syncIndexMap(next);
+    list.value = next;
     isRebuildPending = false;
   }
 
   function reset(): void {
+    indexById.clear();
     list.value = [];
     isRebuildPending = false;
   }
@@ -60,12 +74,14 @@ export function createSortedFriends(friends: ReadonlyMap<string, FriendContext>,
       isRebuildPending = true;
       return;
     }
-    const index = list.value.findIndex((friend) => friend.id === id);
-    if (index === -1) {
+    const index = indexById.get(id);
+    if (index === undefined) {
       return;
     }
     const next = list.value.slice();
     next.splice(index, 1);
+    indexById.delete(id);
+    syncIndexMap(next, index);
     list.value = next;
   }
 
@@ -80,7 +96,7 @@ export function createSortedFriends(friends: ReadonlyMap<string, FriendContext>,
     }
     const compare = getComparator();
     const current = list.value;
-    const existingIndex = current.findIndex((friend) => friend.id === ctx.id);
+    const existingIndex = indexById.get(ctx.id) ?? -1;
     if (existingIndex !== -1) {
       const prev = existingIndex > 0 ? current[existingIndex - 1] : undefined;
       const nextItem = existingIndex + 1 < current.length ? current[existingIndex + 1] : undefined;
@@ -105,6 +121,8 @@ export function createSortedFriends(friends: ReadonlyMap<string, FriendContext>,
       }
     }
     next.splice(low, 0, ctx);
+    const dirtyStart = existingIndex === -1 ? low : Math.min(existingIndex, low);
+    syncIndexMap(next, dirtyStart);
     list.value = next;
   }
 

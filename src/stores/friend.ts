@@ -1,4 +1,4 @@
-import { reactive, ref, watch } from "vue";
+import { onScopeDispose, reactive, ref, watch } from "vue";
 import { defineStore } from "pinia";
 import { useRouter } from "vue-router";
 
@@ -164,14 +164,9 @@ export const useFriendStore = defineStore("Friend", () => {
       groupStore.clearGroupInstances();
       onlineFriendCount.value = 0;
       pendingOfflineMap.clear();
+      stopPendingOfflineWorker();
       if (isLoggedIn) {
         runInitFriendsListFlow(i18n.global.t).catch(logFailure);
-        pendingOfflineWorkerFunction();
-      } else {
-        if (pendingOfflineWorker !== null) {
-          clearInterval(pendingOfflineWorker);
-          pendingOfflineWorker = null;
-        }
       }
     },
     { flush: "sync" }
@@ -228,11 +223,29 @@ export const useFriendStore = defineStore("Friend", () => {
     });
   }
 
-  function pendingOfflineWorkerFunction(): void {
+  function startPendingOfflineWorker(): void {
+    if (pendingOfflineWorker !== null || pendingOfflineMap.size === 0) {
+      return;
+    }
     pendingOfflineWorker = setInterval(() => {
+      if (pendingOfflineMap.size === 0) {
+        stopPendingOfflineWorker();
+        return;
+      }
       runPendingOfflineTickFlow().catch(logFailure);
     }, 1000);
   }
+
+  function stopPendingOfflineWorker(): void {
+    if (pendingOfflineWorker !== null) {
+      clearInterval(pendingOfflineWorker);
+      pendingOfflineWorker = null;
+    }
+  }
+
+  onScopeDispose(() => {
+    stopPendingOfflineWorker();
+  });
 
   function deleteFriend(id: string): void {
     const ctx = friends.get(id);
@@ -472,6 +485,8 @@ export const useFriendStore = defineStore("Friend", () => {
     friendLogTable,
     pendingOfflineMap,
     pendingOfflineDelay,
+    startPendingOfflineWorker,
+    stopPendingOfflineWorker,
 
     updateLocalFavoriteFriends,
     updateSidebarFavorites,
