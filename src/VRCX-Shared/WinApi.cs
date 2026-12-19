@@ -14,6 +14,8 @@ internal static partial class WinApi
 
     private const int ProcessQueryLimitedInformation = 0x1000;
     private const int ProcessCommandLineInformation = 60;
+    private const uint Th32csSnapProcess = 0x00000002;
+    private static readonly IntPtr InvalidHandleValue = new(-1);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct UnicodeString
@@ -21,6 +23,21 @@ internal static partial class WinApi
         public ushort Length;
         public ushort MaximumLength;
         public IntPtr Buffer;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private unsafe struct ProcessEntry32W
+    {
+        public uint DwSize;
+        public uint CntUsage;
+        public uint Th32ProcessId;
+        public nuint Th32DefaultHeapId;
+        public uint Th32ModuleId;
+        public uint CntThreads;
+        public uint Th32ParentProcessId;
+        public int PcPriClassBase;
+        public uint DwFlags;
+        public fixed char SzExeFile[260];
     }
 
     [LibraryImport("ntdll.dll")]
@@ -60,6 +77,81 @@ internal static partial class WinApi
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool CloseHandle(IntPtr hObject);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static partial IntPtr CreateToolhelp32Snapshot(uint dwFlags, uint th32ProcessId);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static unsafe partial bool Process32FirstW(IntPtr hSnapshot, ProcessEntry32W* lppe);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static unsafe partial bool Process32NextW(IntPtr hSnapshot, ProcessEntry32W* lppe);
+
+    internal static Dictionary<string, List<int>> FindProcessIdsByNames(HashSet<string> targetNames)
+    {
+        var matches = new Dictionary<string, List<int>>(StringComparer.OrdinalIgnoreCase);
+        if (targetNames.Count == 0)
+        {
+            return matches;
+        }
+
+        IntPtr snapshot = CreateToolhelp32Snapshot(Th32csSnapProcess, 0);
+        if (snapshot == IntPtr.Zero || snapshot == InvalidHandleValue)
+        {
+            return matches;
+        }
+
+        try
+        {
+            HashSet<string>.AlternateLookup<ReadOnlySpan<char>> lookup = targetNames.GetAlternateLookup<ReadOnlySpan<char>>();
+            unsafe
+            {
+                var entry = new ProcessEntry32W
+                {
+                    DwSize = (uint)sizeof(ProcessEntry32W),
+                };
+
+                if (!Process32FirstW(snapshot, &entry))
+                {
+                    return matches;
+                }
+
+                do
+                {
+                    ReadOnlySpan<char> fullName = new(entry.SzExeFile, 260);
+                    int nullIndex = fullName.IndexOf('\0');
+                    ReadOnlySpan<char> exeName = nullIndex >= 0 ? fullName[..nullIndex] : fullName;
+                    if (exeName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                    {
+                        exeName = exeName[..^4];
+                    }
+
+                    if (lookup.TryGetValue(exeName, out string? matchedName))
+                    {
+                        if (!matches.TryGetValue(matchedName, out List<int>? ids))
+                        {
+                            ids = [];
+                            matches[matchedName] = ids;
+                        }
+
+                        ids.Add((int)entry.Th32ProcessId);
+                    }
+                }
+                while (Process32NextW(snapshot, &entry));
+            }
+        }
+        finally
+        {
+            _ = CloseHandle(snapshot);
+        }
+
+        return matches;
+    }
 
     internal static bool HasProcessExited(int processId)
     {

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Timers;
 using NLog;
 using Timer = System.Timers.Timer;
@@ -11,6 +12,7 @@ internal sealed class ProcessMonitor : IDisposable
     private const int PollIdle = 0;
     private const int PollActive = 1;
     private const int PollStopped = 2;
+    private readonly Lock _stateLock = new();
     private readonly Dictionary<string, MonitoredProcess> _monitoredProcesses = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<int, MonitoredProcess> _vrchatProcesses = [];
     private readonly Timer _monitorProcessTimer;
@@ -61,10 +63,21 @@ internal sealed class ProcessMonitor : IDisposable
 
     private void ClearMonitoredProcesses()
     {
-        _monitoredProcesses.Values.ToList().ForEach(process => process.ProcessExited());
-        _vrchatProcesses.Values.ToList().ForEach(process => process.ProcessExited());
-        _vrchatProcesses.Clear();
-        _isVrchatRunning = false;
+        lock (_stateLock)
+        {
+            foreach (MonitoredProcess process in _monitoredProcesses.Values)
+            {
+                process.ProcessExited();
+            }
+
+            foreach (MonitoredProcess process in _vrchatProcesses.Values)
+            {
+                process.ProcessExited();
+            }
+
+            _vrchatProcesses.Clear();
+            _isVrchatRunning = false;
+        }
     }
 
     private void MonitorProcessTimer_Elapsed(object? sender, ElapsedEventArgs e)
@@ -78,8 +91,7 @@ internal sealed class ProcessMonitor : IDisposable
         {
             if (_monitorProcessTimer.Enabled)
             {
-                PollOtherProcesses();
-                PollVrchatProcesses();
+                PollAllProcesses();
             }
         }
         finally
@@ -91,28 +103,119 @@ internal sealed class ProcessMonitor : IDisposable
         }
     }
 
-    private void PollVrchatProcesses()
+    private void PollAllProcesses()
     {
-        Process[] processes = Process.GetProcessesByName(VrchatProcessName);
-        HashSet<int> processIds = [.. processes.Select(process => process.Id)];
-        foreach ((int processId, MonitoredProcess monitoredProcess) in _vrchatProcesses.ToArray())
+        var startedEvents = new List<(MonitoredProcess Process, bool NotifySubscribers)>();
+        var exitedEvents = new List<(MonitoredProcess Process, bool NotifySubscribers)>();
+        var processesNeedingUpdate = new List<MonitoredProcess>();
+        var targetNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { VrchatProcessName };
+
+        lock (_stateLock)
         {
-            if (processIds.Contains(processId) && !WinApi.HasProcessExited(processId))
+            foreach (KeyValuePair<string, MonitoredProcess> keyValuePair in _monitoredProcesses)
+            {
+                MonitoredProcess monitoredProcess = keyValuePair.Value;
+                if (monitoredProcess.IsRunning)
+                {
+                    if (monitoredProcess.Process == null || HasProcessExitedSafe(monitoredProcess.Process))
+                    {
+                        monitoredProcess.ProcessExited();
+                        exitedEvents.Add((monitoredProcess, true));
+                    }
+                }
+                else
+                {
+                    processesNeedingUpdate.Add(monitoredProcess);
+                    _ = targetNames.Add(monitoredProcess.ProcessName);
+                }
+            }
+        }
+
+        Dictionary<string, List<int>> matchingIds = SnapshotMatchingProcessIds(targetNames);
+
+        lock (_stateLock)
+        {
+            UpdateMonitoredProcessesLocked(processesNeedingUpdate, matchingIds, startedEvents);
+            UpdateVrchatProcessesLocked(matchingIds, startedEvents, exitedEvents);
+        }
+
+        foreach ((MonitoredProcess process, bool notifySubscribers) in exitedEvents)
+        {
+            DispatchProcessExited(process, notifySubscribers);
+        }
+
+        foreach ((MonitoredProcess process, bool notifySubscribers) in startedEvents)
+        {
+            DispatchProcessStarted(process, notifySubscribers);
+        }
+    }
+
+    private void UpdateMonitoredProcessesLocked(
+        List<MonitoredProcess> processesNeedingUpdate,
+        Dictionary<string, List<int>> matchingIds,
+        List<(MonitoredProcess Process, bool NotifySubscribers)> startedEvents)
+    {
+        foreach (MonitoredProcess monitoredProcess in processesNeedingUpdate)
+        {
+            if (!_monitoredProcesses.TryGetValue(monitoredProcess.ProcessName, out MonitoredProcess? current) ||
+                !ReferenceEquals(current, monitoredProcess) ||
+                monitoredProcess.IsRunning)
             {
                 continue;
             }
 
-            _vrchatProcesses.Remove(processId);
+            if (!matchingIds.TryGetValue(monitoredProcess.ProcessName, out List<int>? candidateIds))
+            {
+                continue;
+            }
+
+            foreach (int processId in candidateIds)
+            {
+                Process? process = TryOpenRunningProcess(processId);
+                if (process == null)
+                {
+                    continue;
+                }
+
+                monitoredProcess.ProcessStarted(process);
+                startedEvents.Add((monitoredProcess, true));
+                break;
+            }
+        }
+    }
+
+    private void UpdateVrchatProcessesLocked(
+        Dictionary<string, List<int>> matchingIds,
+        List<(MonitoredProcess Process, bool NotifySubscribers)> startedEvents,
+        List<(MonitoredProcess Process, bool NotifySubscribers)> exitedEvents)
+    {
+        HashSet<int> activeVrchatIds = matchingIds.TryGetValue(VrchatProcessName, out List<int>? vrchatIds)
+            ? [.. vrchatIds]
+            : [];
+
+        foreach ((int processId, MonitoredProcess monitoredProcess) in _vrchatProcesses.ToArray())
+        {
+            if (activeVrchatIds.Contains(processId) && monitoredProcess.Process != null && !HasProcessExitedSafe(monitoredProcess.Process))
+            {
+                continue;
+            }
+
+            _ = _vrchatProcesses.Remove(processId);
+            monitoredProcess.ProcessExited();
             _isVrchatRunning = _vrchatProcesses.Count > 0;
-            ReportProcessExited(monitoredProcess, !_isVrchatRunning);
+            exitedEvents.Add((monitoredProcess, !_isVrchatRunning));
         }
 
-        foreach (Process process in processes)
+        foreach (int processId in activeVrchatIds)
         {
-            int processId = process.Id;
             if (_vrchatProcesses.ContainsKey(processId))
             {
-                process.Dispose();
+                continue;
+            }
+
+            Process? process = TryOpenRunningProcess(processId);
+            if (process == null)
+            {
                 continue;
             }
 
@@ -126,52 +229,92 @@ internal sealed class ProcessMonitor : IDisposable
             bool didGameStart = _vrchatProcesses.Count == 0;
             _vrchatProcesses.Add(processId, monitoredProcess);
             _isVrchatRunning = true;
-            ReportProcessStarted(monitoredProcess, didGameStart);
+            startedEvents.Add((monitoredProcess, didGameStart));
         }
     }
 
-    private void PollOtherProcesses()
+    private static Dictionary<string, List<int>> SnapshotMatchingProcessIds(HashSet<string> targetNames)
     {
-        var processesNeedingUpdate = new List<MonitoredProcess>();
-
-        foreach (KeyValuePair<string, MonitoredProcess> keyValuePair in _monitoredProcesses)
+        if (OperatingSystem.IsWindows())
         {
-            MonitoredProcess monitoredProcess = keyValuePair.Value;
+            return WinApi.FindProcessIdsByNames(targetNames);
+        }
 
-            if (monitoredProcess.IsRunning)
+        var matches = new Dictionary<string, List<int>>(StringComparer.OrdinalIgnoreCase);
+        Process[] processes = Process.GetProcesses();
+        foreach (Process process in processes)
+        {
+            try
             {
-                if (monitoredProcess.Process == null || WinApi.HasProcessExited(monitoredProcess.Process.Id))
+                string name = process.ProcessName;
+                if (targetNames.Contains(name))
                 {
-                    ReportProcessExited(monitoredProcess);
+                    if (!matches.TryGetValue(name, out List<int>? ids))
+                    {
+                        ids = [];
+                        matches[name] = ids;
+                    }
+
+                    ids.Add(process.Id);
                 }
             }
-            else
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
             {
-                processesNeedingUpdate.Add(monitoredProcess);
+                Logger.Debug(ex, CultureInfo.InvariantCulture, "Skipped transient process during snapshot");
+            }
+            finally
+            {
+                process.Dispose();
             }
         }
 
-        if (processesNeedingUpdate.Count == 0)
+        return matches;
+    }
+
+    private static Process? TryOpenRunningProcess(int processId)
+    {
+        if (OperatingSystem.IsWindows() && WinApi.HasProcessExited(processId))
         {
-            return;
+            return null;
         }
 
-        Process[] processes = Process.GetProcesses();
-        foreach (MonitoredProcess monitoredProcess in processesNeedingUpdate)
+        try
         {
-            Process? process = processes.FirstOrDefault(p => string.Equals(p.ProcessName, monitoredProcess.ProcessName, StringComparison.OrdinalIgnoreCase));
-
-            if (process == null || WinApi.HasProcessExited(process.Id))
+            var process = Process.GetProcessById(processId);
+            if (OperatingSystem.IsWindows() && WinApi.HasProcessExited(process.Id))
             {
-                continue;
+                process.Dispose();
+                return null;
             }
 
-            monitoredProcess.ProcessStarted(process);
-            ReportProcessStarted(monitoredProcess);
+            return process;
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            Logger.Debug(ex, CultureInfo.InvariantCulture, "Process {0} exited before handle could be opened", processId);
+            return null;
         }
     }
 
-    private void ReportProcessStarted(MonitoredProcess monitoredProcess, bool notifySubscribers = true)
+    private static bool HasProcessExitedSafe(Process process)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return WinApi.HasProcessExited(process.Id);
+        }
+
+        try
+        {
+            return process.HasExited;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            Logger.Debug(ex, CultureInfo.InvariantCulture, "Treated unreadable process state as exited");
+            return true;
+        }
+    }
+
+    private void DispatchProcessStarted(MonitoredProcess monitoredProcess, bool notifySubscribers = true)
     {
         var args = new MonitoredProcessEventArgs(monitoredProcess);
         ProcessStateChanged?.Invoke(this, args);
@@ -180,12 +323,11 @@ internal sealed class ProcessMonitor : IDisposable
             ProcessStarted?.Invoke(this, args);
         }
 
-        Logger.Info(System.Globalization.CultureInfo.InvariantCulture, $"Monitored process {monitoredProcess.ProcessName} (PID: {monitoredProcess.ProcessId}) started.");
+        Logger.Info(CultureInfo.InvariantCulture, "Monitored process {0} (PID: {1}) started.", monitoredProcess.ProcessName, monitoredProcess.ProcessId);
     }
 
-    private void ReportProcessExited(MonitoredProcess monitoredProcess, bool notifySubscribers = true)
+    private void DispatchProcessExited(MonitoredProcess monitoredProcess, bool notifySubscribers = true)
     {
-        monitoredProcess.ProcessExited();
         var args = new MonitoredProcessEventArgs(monitoredProcess);
         ProcessStateChanged?.Invoke(this, args);
         if (notifySubscribers)
@@ -193,19 +335,32 @@ internal sealed class ProcessMonitor : IDisposable
             ProcessExited?.Invoke(this, args);
         }
 
-        Logger.Info(System.Globalization.CultureInfo.InvariantCulture, $"Monitored process {monitoredProcess.ProcessName} (PID: {monitoredProcess.ProcessId}) exited.");
+        Logger.Info(CultureInfo.InvariantCulture, "Monitored process {0} (PID: {1}) exited.", monitoredProcess.ProcessName, monitoredProcess.ProcessId);
     }
 
     public bool IsProcessRunning(string processName, bool ensureCheck = false)
     {
-        return string.Equals(processName, VrchatProcessName, StringComparison.OrdinalIgnoreCase)
-            ? _isVrchatRunning || (ensureCheck && HasProcess(processName))
-            : _monitoredProcesses.TryGetValue(processName, out MonitoredProcess? process) &&
+        if (string.Equals(processName, VrchatProcessName, StringComparison.OrdinalIgnoreCase))
+        {
+            return _isVrchatRunning || (ensureCheck && HasProcess(processName));
+        }
+
+        lock (_stateLock)
+        {
+            return _monitoredProcesses.TryGetValue(processName, out MonitoredProcess? process) &&
                 (ensureCheck && process.Process == null ? HasProcess(processName) : process.IsRunning);
+        }
     }
 
     private static bool HasProcess(string processName)
     {
+        if (OperatingSystem.IsWindows())
+        {
+            var targets = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { processName };
+            Dictionary<string, List<int>> found = WinApi.FindProcessIdsByNames(targets);
+            return found.TryGetValue(processName, out List<int>? ids) && ids.Count > 0;
+        }
+
         Process[] processes = Process.GetProcessesByName(processName);
         foreach (Process process in processes)
         {
@@ -218,30 +373,45 @@ internal sealed class ProcessMonitor : IDisposable
     public void AddProcess(Process process)
     {
         string processName = process.ProcessName;
-        if (_monitoredProcesses.ContainsKey(processName))
+        lock (_stateLock)
         {
-            return;
+            if (_monitoredProcesses.ContainsKey(processName))
+            {
+                return;
+            }
+
+            _monitoredProcesses.Add(processName, new MonitoredProcess(process));
         }
 
-        _monitoredProcesses.Add(processName, new MonitoredProcess(process));
-        Logger.Debug(System.Globalization.CultureInfo.InvariantCulture, $"Added process {processName} to process monitor.");
+        Logger.Debug(CultureInfo.InvariantCulture, "Added process {0} to process monitor.", processName);
     }
 
     public void AddProcess(string processName)
     {
-        if (_monitoredProcesses.ContainsKey(processName))
+        lock (_stateLock)
         {
-            return;
+            if (_monitoredProcesses.ContainsKey(processName))
+            {
+                return;
+            }
+
+            _monitoredProcesses.Add(processName, new MonitoredProcess(processName));
         }
 
-        _monitoredProcesses.Add(processName, new MonitoredProcess(processName));
-        Logger.Debug(System.Globalization.CultureInfo.InvariantCulture, $"Added process {processName} to process monitor.");
+        Logger.Debug(CultureInfo.InvariantCulture, "Added process {0} to process monitor.", processName);
     }
 
     public void RemoveProcess(string processName)
     {
-        _monitoredProcesses.Remove(processName);
-        Logger.Debug(System.Globalization.CultureInfo.InvariantCulture, $"Removed process {processName} from process monitor.");
+        lock (_stateLock)
+        {
+            if (_monitoredProcesses.Remove(processName, out MonitoredProcess? removed))
+            {
+                removed.ProcessExited();
+            }
+        }
+
+        Logger.Debug(CultureInfo.InvariantCulture, "Removed process {0} from process monitor.", processName);
     }
 
     void IDisposable.Dispose() => _monitorProcessTimer.Dispose();

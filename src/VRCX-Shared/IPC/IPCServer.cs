@@ -1,11 +1,15 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.IO.Pipes;
+using NLog;
 
 namespace VRCX.IPC;
 
 internal sealed class IPCServer
 {
+    private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
     public static readonly ConcurrentDictionary<IPCClient, byte> Clients = new();
+    private static readonly ConcurrentDictionary<IPCClient, byte> PendingListeners = new();
 
     public static void Init() => new IPCServer().CreateIPCServer();
 
@@ -29,8 +33,24 @@ internal sealed class IPCServer
 
     public void CreateIPCServer()
     {
-        var ipcClient = new IPCClient(new(GetIpcName(), PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte, PipeOptions.Asynchronous));
-        ipcClient.BeginAccept(DoAccept);
+        IPCClient? ipcClient = null;
+        try
+        {
+            var pipeStream = new NamedPipeServerStream(GetIpcName(), PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+            ipcClient = new IPCClient(pipeStream);
+            _ = PendingListeners.TryAdd(ipcClient, 0);
+            ipcClient.BeginAccept(DoAccept);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ObjectDisposedException or InvalidOperationException)
+        {
+            if (ipcClient is not null)
+            {
+                _ = PendingListeners.TryRemove(ipcClient, out _);
+                ipcClient.Dispose();
+            }
+
+            Logger.Warn(ex, CultureInfo.InvariantCulture, "Failed to create IPC server listener");
+        }
     }
 
     private void DoAccept(IAsyncResult asyncResult)
@@ -40,16 +60,21 @@ internal sealed class IPCServer
             return;
         }
 
+        _ = PendingListeners.TryRemove(ipcClient, out _);
+
         try
         {
             ipcClient.EndAccept(asyncResult);
         }
-        catch (Exception e) when (e is IOException or ObjectDisposedException or InvalidOperationException or ArgumentException)
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException or ArgumentException)
         {
-            Console.WriteLine(e);
+            Logger.Debug(ex, CultureInfo.InvariantCulture, "IPC client disconnected before accept completed");
+            ipcClient.Disconnect();
+            CreateIPCServer();
+            return;
         }
 
-        Clients.TryAdd(ipcClient, 0);
+        _ = Clients.TryAdd(ipcClient, 0);
         ipcClient.BeginRead();
         CreateIPCServer();
     }
