@@ -2,6 +2,7 @@ import { defineStore } from "pinia";
 import { ref } from "vue";
 import { watch } from "vue";
 
+import { createLatestRequestGuard } from "../shared/utils/async-sequence";
 import { compareByCreatedAt } from "../shared/utils/compare";
 import { getGroupName } from "../shared/utils/group";
 import { getWorldName } from "../shared/utils/world";
@@ -56,46 +57,53 @@ export const useSharedFeedStore = defineStore("SharedFeed", () => {
   const notificationStore = useNotificationStore();
 
   const onPlayerJoining = ref<SharedFeedEntry[]>([]);
+  const joiningGuard = createLatestRequestGuard();
+  const loadGuard = createLatestRequestGuard();
 
   async function rebuildOnPlayerJoining() {
+    const requestId = joiningGuard.next();
     const wristFilter = notificationsSettingsStore.sharedFeedFilters.wrist["OnPlayerJoining"];
     const newOnPlayerJoining: SharedFeedEntry[] = [];
-    const travelers: Iterable<SharedFeedTraveler> = userStore.currentTravelers.values();
-    for (const traveler of travelers) {
-      if (!wristFilter || wristFilter === "Off") {
-        break;
-      }
-      const isFavorite = friendStore.localFavoriteFriends.has(traveler.id);
-      if (locationStore.lastLocation.playerList.has(traveler.id) || (wristFilter === "VIP" && !isFavorite)) {
-        continue;
-      }
-      if (traveler.$location.tag === locationStore.lastLocation.location) {
+    if (wristFilter && wristFilter !== "Off") {
+      const travelers: Iterable<SharedFeedTraveler> = userStore.currentTravelers.values();
+      for (const traveler of travelers) {
+        const isFavorite = friendStore.localFavoriteFriends.has(traveler.id);
+        if (locationStore.lastLocation.playerList.has(traveler.id) || (wristFilter === "VIP" && !isFavorite)) {
+          continue;
+        }
+        if (traveler.$location.tag === locationStore.lastLocation.location) {
+          const feedEntry = {
+            ...traveler,
+            isFavorite,
+            isFriend: true,
+            type: "OnPlayerJoining",
+          };
+          newOnPlayerJoining.unshift(feedEntry);
+          continue;
+        }
+        const [worldName, groupName] = await Promise.all([getWorldName(traveler.$location.worldId), getGroupName(traveler.$location.groupId)]);
+        if (!joiningGuard.isCurrent(requestId)) {
+          return;
+        }
         const feedEntry = {
-          ...traveler,
+          created_at: traveler.created_at,
+          type: "GPS",
+          userId: traveler.id,
+          displayName: traveler.displayName,
+          location: traveler.$location.tag,
+          worldName,
+          groupName,
+          previousLocation: "",
           isFavorite,
+          time: 0,
           isFriend: true,
-          type: "OnPlayerJoining",
+          isTraveling: true,
         };
         newOnPlayerJoining.unshift(feedEntry);
-        continue;
       }
-      const worldName = await getWorldName(traveler.$location.worldId);
-      const groupName = await getGroupName(traveler.$location.groupId);
-      const feedEntry = {
-        created_at: traveler.created_at,
-        type: "GPS",
-        userId: traveler.id,
-        displayName: traveler.displayName,
-        location: traveler.$location.tag,
-        worldName,
-        groupName,
-        previousLocation: "",
-        isFavorite,
-        time: 0,
-        isFriend: true,
-        isTraveling: true,
-      };
-      newOnPlayerJoining.unshift(feedEntry);
+    }
+    if (!joiningGuard.isCurrent(requestId)) {
+      return;
     }
     onPlayerJoining.value = newOnPlayerJoining;
 
@@ -108,9 +116,20 @@ export const useSharedFeedStore = defineStore("SharedFeed", () => {
   }
 
   watch(
-    () => userStore.currentTravelers,
-    () => rebuildOnPlayerJoining(),
-    { deep: true }
+    () => {
+      const travelers: unknown = userStore.currentTravelers;
+      if (!(travelers instanceof Map)) {
+        return "";
+      }
+      let signature = "";
+      for (const traveler of userStore.currentTravelers.values()) {
+        signature += `${traveler.id}:${traveler.$location.tag ?? ""}:${traveler.displayName}|`;
+      }
+      return signature;
+    },
+    () => {
+      void rebuildOnPlayerJoining().catch((err: unknown) => console.error(err));
+    }
   );
 
   watch(
@@ -128,7 +147,7 @@ export const useSharedFeedStore = defineStore("SharedFeed", () => {
   const maxEntries = 25;
 
   async function loadSharedFeed() {
-    let newFeed: SharedFeedEntry[] = [];
+    const requestId = loadGuard.next();
     const wristFilter: Record<string, string | undefined> = notificationsSettingsStore.sharedFeedFilters.wrist;
 
     const vipList = Array.from(friendStore.localFavoriteFriends.values());
@@ -141,36 +160,29 @@ export const useSharedFeedStore = defineStore("SharedFeed", () => {
       (key) => wristFilter[key] === "Friends" || wristFilter[key] === "On" || wristFilter[key] === "Everyone"
     );
 
+    const queries: Promise<SharedFeedEntry[]>[] = [];
     if (vipFilters.length) {
-      const vipFeedRows = await database.lookupFeedDatabase(vipFilters, vipList, maxEntries);
-      newFeed = newFeed.concat(vipFeedRows);
+      queries.push(database.lookupFeedDatabase(vipFilters, vipList, maxEntries));
+      queries.push(database.lookupGameLogDatabase(vipFilters, vipList, maxEntries));
+      queries.push(database.lookupNotificationDatabase("", vipFilters, vipList, maxEntries));
     }
     if (everyoneAndFriendsFilters.length) {
-      const friendsFeedRows = await database.lookupFeedDatabase(everyoneAndFriendsFilters, [], maxEntries);
-      newFeed = newFeed.concat(friendsFeedRows);
-    }
-
-    if (vipFilters.length) {
-      const vipGameLogRows = await database.lookupGameLogDatabase(vipFilters, vipList, maxEntries);
-      newFeed = newFeed.concat(vipGameLogRows);
+      queries.push(database.lookupFeedDatabase(everyoneAndFriendsFilters, [], maxEntries));
+      queries.push(database.lookupNotificationDatabase("", everyoneAndFriendsFilters, [], maxEntries));
     }
     if (friendsFilters.length) {
-      const friendsGameLogRows = await database.lookupGameLogDatabase(friendsFilters, friendList, maxEntries);
-      newFeed = newFeed.concat(friendsGameLogRows);
+      queries.push(database.lookupGameLogDatabase(friendsFilters, friendList, maxEntries));
     }
     if (everyoneFilters.length) {
-      const everyoneGameLogRows = await database.lookupGameLogDatabase(everyoneFilters, [], maxEntries);
-      newFeed = newFeed.concat(everyoneGameLogRows);
+      queries.push(database.lookupGameLogDatabase(everyoneFilters, [], maxEntries));
     }
 
-    if (vipFilters.length) {
-      const vipNotificationRows = await database.lookupNotificationDatabase("", vipFilters, vipList, maxEntries);
-      newFeed = newFeed.concat(vipNotificationRows);
+    const queryResults = await Promise.all(queries);
+    if (!loadGuard.isCurrent(requestId)) {
+      return;
     }
-    if (everyoneAndFriendsFilters.length) {
-      const friendsNotificationRows = await database.lookupNotificationDatabase("", everyoneAndFriendsFilters, [], maxEntries);
-      newFeed = newFeed.concat(friendsNotificationRows);
-    }
+
+    let newFeed: SharedFeedEntry[] = queryResults.flat();
 
     if (wristOverlaySettingsStore.hidePrivateFromFeed) {
       newFeed = newFeed.filter((ctx) => !(ctx.type === "GPS" && ctx.location === "private"));
@@ -181,6 +193,8 @@ export const useSharedFeedStore = defineStore("SharedFeed", () => {
     newFeed.sort(compareByCreatedAt);
     newFeed.splice(maxEntries);
 
+    const instanceNameLookups = new Map<string, Promise<string | null | undefined>>();
+    const pendingNameAssignments: Promise<void>[] = [];
     for (const entry of newFeed) {
       const userId = pickTruthy(entry.userId, entry.senderUserId);
       entry.isFriend = false;
@@ -194,7 +208,23 @@ export const useSharedFeedStore = defineStore("SharedFeed", () => {
 
       const location = pickTruthy(entry.location, entry.details?.location);
       if (location) {
-        entry.instanceDisplayName = await instanceStore.getInstanceName(location);
+        let lookup = instanceNameLookups.get(location);
+        if (!lookup) {
+          lookup = instanceStore.getInstanceName(location);
+          instanceNameLookups.set(location, lookup);
+        }
+        const resolvedLookup = lookup;
+        pendingNameAssignments.push(
+          resolvedLookup.then((name) => {
+            entry.instanceDisplayName = name;
+          })
+        );
+      }
+    }
+    if (pendingNameAssignments.length > 0) {
+      await Promise.all(pendingNameAssignments);
+      if (!loadGuard.isCurrent(requestId)) {
+        return;
       }
     }
     sharedFeedData.value = newFeed;
