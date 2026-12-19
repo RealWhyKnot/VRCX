@@ -1,6 +1,7 @@
 using System.Globalization;
 using CefSharp;
 using CefSharp.WinForms;
+using Microsoft.Win32;
 using NLog;
 using Timer = System.Windows.Forms.Timer;
 
@@ -56,6 +57,7 @@ internal sealed partial class MainForm : WinformBase
         _requestHandler = new CefCustomRequestHandler(startUrl, TimeProvider.System);
         Browser = CreateBrowser(startUrl, _requestHandler);
         SubscribeBrowserEvents();
+        SystemEvents.DisplaySettingsChanged += SystemEvents_DisplaySettingsChanged;
 
         JavascriptBindings.ApplyAppJavascriptBindings(Browser.JavascriptObjectRepository);
         Controls.Add(Browser);
@@ -128,7 +130,7 @@ internal sealed partial class MainForm : WinformBase
     {
         Browser.IsBrowserInitializedChanged += (_, _) =>
         {
-            if (Program.LaunchDebug)
+            if (Program.LaunchDebug && !Browser.IsDisposed)
             {
                 Browser.ShowDevTools();
             }
@@ -154,7 +156,7 @@ internal sealed partial class MainForm : WinformBase
         };
         Browser.GotFocus += (_, _) =>
         {
-            if (Browser != null && !Browser.IsLoading && Browser.CanExecuteJavascriptInMainFrame)
+            if (Browser is { IsDisposed: false, IsLoading: false, CanExecuteJavascriptInMainFrame: true })
             {
                 Browser.ExecuteScriptAsync("window?.$pinia?.vrcx?.onBrowserFocus();");
             }
@@ -162,11 +164,73 @@ internal sealed partial class MainForm : WinformBase
         Activated += (_, _) => _requestHandler.ResumeIfReloadingStopped(Browser);
         Deactivate += (_, _) =>
         {
-            if (Browser != null && !Browser.IsLoading && Browser.CanExecuteJavascriptInMainFrame)
+            if (Browser is { IsDisposed: false, IsLoading: false, CanExecuteJavascriptInMainFrame: true })
             {
                 Browser.ExecuteScriptAsync("window?.$pinia?.vrcx?.onBrowserBlur();");
             }
         };
+    }
+
+    private void SystemEvents_DisplaySettingsChanged(object? sender, EventArgs args)
+    {
+        Logger.Info(CultureInfo.InvariantCulture, "Display settings changed ({0} screens)", Screen.AllScreens.Length);
+        if (IsDisposed || !IsHandleCreated)
+        {
+            return;
+        }
+
+        try
+        {
+            _ = BeginInvoke(EnsureWindowOnVisibleScreen);
+        }
+        catch (Exception ex) when (ex is ObjectDisposedException or InvalidOperationException)
+        {
+            Logger.Debug(ex, CultureInfo.InvariantCulture, "Skipped display recovery for closing window");
+        }
+    }
+
+    private void EnsureWindowOnVisibleScreen()
+    {
+        if (IsDisposed || !Visible || WindowState == FormWindowState.Minimized)
+        {
+            return;
+        }
+
+        Rectangle bounds = Bounds;
+        bool intersectsAny = false;
+        foreach (Screen screen in Screen.AllScreens)
+        {
+            var overlap = Rectangle.Intersect(screen.WorkingArea, bounds);
+            if (overlap.Width >= 80 && overlap.Height >= 80)
+            {
+                intersectsAny = true;
+                break;
+            }
+        }
+
+        if (!intersectsAny && Screen.PrimaryScreen is { } primary)
+        {
+            Rectangle area = primary.WorkingArea;
+            if (WindowState == FormWindowState.Maximized)
+            {
+                WindowState = FormWindowState.Normal;
+                Location = area.Location;
+                WindowState = FormWindowState.Maximized;
+            }
+            else
+            {
+                int width = Math.Min(Math.Max(Width, MinimumSize.Width), area.Width);
+                int height = Math.Min(Math.Max(Height, MinimumSize.Height), area.Height);
+                Bounds = new Rectangle(area.Left + Math.Max(0, (area.Width - width) / 2), area.Top + Math.Max(0, (area.Height - height) / 2), width, height);
+            }
+
+            Logger.Info(CultureInfo.InvariantCulture, "Moved window back onto primary display after display change");
+        }
+
+        if (!Browser.IsDisposed)
+        {
+            Browser.Invalidate();
+        }
     }
 
     private void MainForm_Load(object sender, EventArgs e)
@@ -316,13 +380,26 @@ internal sealed partial class MainForm : WinformBase
             WindowState = _lastWindowStateToRestore;
         }
 
+        EnsureWindowOnVisibleScreen();
         Activate();
         _requestHandler.ResumeIfReloadingStopped(Browser);
     }
 
-    private void TrayMenu_DevTools_Click(object sender, EventArgs e) => Browser.ShowDevTools();
+    private void TrayMenu_DevTools_Click(object sender, EventArgs e)
+    {
+        if (!Browser.IsDisposed)
+        {
+            Browser.ShowDevTools();
+        }
+    }
 
-    private void TrayMenu_ForceCrash_Click(object sender, EventArgs e) => Browser.LoadUrl("chrome://crash");
+    private void TrayMenu_ForceCrash_Click(object sender, EventArgs e)
+    {
+        if (!Browser.IsDisposed)
+        {
+            Browser.LoadUrl("chrome://crash");
+        }
+    }
 
     private void TrayMenu_Quit_Click(object sender, EventArgs e) => Quit();
 

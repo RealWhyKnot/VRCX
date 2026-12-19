@@ -5,13 +5,15 @@ using NLog;
 
 namespace VRCX.Cef;
 
-internal sealed class CefCustomRequestHandler : IRequestHandler
+internal sealed class CefCustomRequestHandler : IRequestHandler, IDisposable
 {
     private readonly Logger _logger = LogManager.GetCurrentClassLogger();
     private readonly Lock _crashLock = new();
     private readonly RenderProcessCrashPolicy _crashPolicy;
     private readonly string _safeUrl;
+    private CancellationTokenSource? _recoveryCts;
     private bool _isReloadingStopped;
+    private bool _isDisposed;
 
     public CefCustomRequestHandler(string startUrl, TimeProvider timeProvider)
     {
@@ -113,20 +115,42 @@ internal sealed class CefCustomRequestHandler : IRequestHandler
             return;
         }
 
-        _ = RecoverAfterDelayAsync(chromiumWebBrowser, recovery, CancellationToken.None);
+        ScheduleDelayedRecovery(chromiumWebBrowser, recovery);
+    }
+
+    private void ScheduleDelayedRecovery(IWebBrowser chromiumWebBrowser, RenderProcessRecovery recovery)
+    {
+        CancellationToken token;
+        lock (_crashLock)
+        {
+            if (_isDisposed)
+            {
+                return;
+            }
+
+            _recoveryCts?.Cancel();
+            _recoveryCts?.Dispose();
+            _recoveryCts = new CancellationTokenSource();
+            token = _recoveryCts.Token;
+        }
+
+        _ = RecoverAfterDelayAsync(chromiumWebBrowser, recovery, token);
     }
 
     public void ResumeIfReloadingStopped(IWebBrowser chromiumWebBrowser)
     {
         lock (_crashLock)
         {
-            if (!_isReloadingStopped)
+            if (_isDisposed || !_isReloadingStopped)
             {
                 return;
             }
 
             _isReloadingStopped = false;
             _crashPolicy.Reset();
+            _recoveryCts?.Cancel();
+            _recoveryCts?.Dispose();
+            _recoveryCts = null;
         }
 
         if (chromiumWebBrowser.IsDisposed)
@@ -138,11 +162,38 @@ internal sealed class CefCustomRequestHandler : IRequestHandler
         chromiumWebBrowser.LoadUrl(_safeUrl);
     }
 
+    public void Dispose()
+    {
+        lock (_crashLock)
+        {
+            if (_isDisposed)
+            {
+                return;
+            }
+
+            _isDisposed = true;
+            _recoveryCts?.Cancel();
+            _recoveryCts?.Dispose();
+            _recoveryCts = null;
+        }
+    }
+
     private async Task RecoverAfterDelayAsync(IWebBrowser chromiumWebBrowser, RenderProcessRecovery recovery, CancellationToken cancellationToken)
     {
         _logger.Info(CultureInfo.InvariantCulture, "Waiting {Delay} before recovering the browser", recovery.Delay);
-        await Task.Delay(recovery.Delay, cancellationToken);
-        Recover(chromiumWebBrowser, recovery);
+        try
+        {
+            await Task.Delay(recovery.Delay, cancellationToken).ConfigureAwait(false);
+            Recover(chromiumWebBrowser, recovery);
+        }
+        catch (OperationCanceledException)
+        {
+            _logger.Debug(CultureInfo.InvariantCulture, "Canceled delayed browser recovery");
+        }
+        catch (Exception ex) when (ex is ObjectDisposedException or InvalidOperationException)
+        {
+            _logger.Debug(ex, CultureInfo.InvariantCulture, "Skipped browser recovery after disposal");
+        }
     }
 
     private void Recover(IWebBrowser chromiumWebBrowser, RenderProcessRecovery recovery)

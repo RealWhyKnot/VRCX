@@ -1,4 +1,5 @@
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace VRCX;
 
@@ -49,9 +50,31 @@ partial class AppApi
 
     public void WriteConfigFile(string json)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(json);
+        _ = JToken.Parse(json);
+
         string path = GetVRChatAppDataLocation();
         Directory.CreateDirectory(path);
         string configFile = Path.Join(path, "config.json");
-        File.WriteAllText(configFile, json);
+        string tempFile = Path.Join(path, $"config.{Guid.NewGuid():N}.tmp");
+        try
+        {
+            File.WriteAllText(tempFile, json);
+            File.Move(tempFile, configFile, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(tempFile))
+            {
+                try
+                {
+                    File.Delete(tempFile);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    Logger.Debug(ex, System.Globalization.CultureInfo.InvariantCulture, "Failed to remove temporary config file: {0}", tempFile);
+                }
+            }
+        }
     }
 }

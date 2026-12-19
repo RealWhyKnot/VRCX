@@ -2,6 +2,7 @@ using System;
 using System.ComponentModel;
 using System.Drawing;
 using System.Windows.Forms;
+using Microsoft.Win32;
 
 namespace VRCX.Cef
 {
@@ -13,6 +14,8 @@ namespace VRCX.Cef
         {
             if (disposing)
             {
+                SystemEvents.DisplaySettingsChanged -= SystemEvents_DisplaySettingsChanged;
+                _requestHandler.Dispose();
                 components?.Dispose();
                 Browser.Dispose();
                 _saveTimer.Dispose();

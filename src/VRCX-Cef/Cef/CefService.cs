@@ -37,13 +37,15 @@ internal static class CefService
     {
         string logDirectory = Path.Join(Program.AppDataDirectory, "logs");
         Directory.CreateDirectory(logDirectory);
+        string logFileName = isOverlay ? "cef.overlay.log" : "cef.log";
+        RotatePreviousLog(logDirectory, logFileName);
         var cefSettings = new CefSettings
         {
             RootCachePath = userDataDir,
             CachePath = Path.Join(userDataDir, "cache"),
             LogSeverity = Program.LaunchDebug ? LogSeverity.Verbose : LogSeverity.Error,
             LogFile = Path.Join(logDirectory, isOverlay ? "cef.overlay.log" : "cef.log"),
-            WindowlessRenderingEnabled = true,
+            WindowlessRenderingEnabled = isOverlay,
             PersistSessionCookies = true,
             UserAgent = Program.Version,
             BrowserSubprocessPath = Environment.ProcessPath,
@@ -79,6 +81,17 @@ internal static class CefService
 
         cefSettings.CefCommandLineArgs.Add("unsafely-disable-devtools-self-xss-warnings");
         cefSettings.CefCommandLineArgs.Add("do-not-de-elevate");
+        string crashDumpsDir = Path.Join(Program.AppDataDirectory, "logs", "crashes");
+        try
+        {
+            Directory.CreateDirectory(crashDumpsDir);
+            cefSettings.CefCommandLineArgs.Add("enable-crash-reporter");
+            cefSettings.CefCommandLineArgs["crash-dumps-dir"] = crashDumpsDir;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Logger.Warn(ex, CultureInfo.InvariantCulture, "Failed to prepare CEF crash dumps directory");
+        }
 
         if (WebApi.ProxySet)
         {
@@ -100,6 +113,32 @@ internal static class CefService
         if (Program.LaunchDebug && !isOverlay)
         {
             AddDevToolsExtensions(cefSettings);
+        }
+    }
+
+    private static void RotatePreviousLog(string logDirectory, string logFileName)
+    {
+        string currentPath = Path.Join(logDirectory, logFileName);
+        if (!File.Exists(currentPath))
+        {
+            return;
+        }
+
+        try
+        {
+            var info = new FileInfo(currentPath);
+            if (info.Length == 0)
+            {
+                return;
+            }
+
+            string previousName = Path.GetFileNameWithoutExtension(logFileName) + ".prev" + Path.GetExtension(logFileName);
+            string previousPath = Path.Join(logDirectory, previousName);
+            File.Move(currentPath, previousPath, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Logger.Warn(ex, CultureInfo.InvariantCulture, "Failed to rotate previous CEF log file: {0}", logFileName);
         }
     }
 

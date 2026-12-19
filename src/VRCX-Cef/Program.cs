@@ -154,7 +154,9 @@ internal static class Program
         };
         TaskScheduler.UnobservedTaskException += (_, exception) =>
             Logger.Error(exception.Exception, CultureInfo.InvariantCulture, "Unobserved task exception");
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
         Application.ThreadException += (_, threadException) => HandleUnhandledException(threadException.Exception);
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => LogManager.Flush();
         BrowserSubprocess.Start();
         if (Wine.GetIfWine())
         {

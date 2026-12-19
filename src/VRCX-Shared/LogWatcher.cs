@@ -7,6 +7,7 @@ using NLog;
 
 #if !LINUX
 using CefSharp;
+using CefSharp.WinForms;
 using VRCX.Cef;
 #endif
 
@@ -203,6 +204,7 @@ sealed partial class LogWatcher
             ParseLogUdonException(fileInfo, line) ||
             line.Length <= 36 ||
             line[31] != '-' ||
+            !HasTimestampPrefix(line) ||
             !IsLogLineInRange(line))
         {
             return;
@@ -219,10 +221,32 @@ sealed partial class LogWatcher
         }
     }
 
+    private static bool HasTimestampPrefix(string line) =>
+        line.Length >= 19 &&
+        line[4] == '.' &&
+        line[7] == '.' &&
+        line[10] == ' ' &&
+        line[13] == ':' &&
+        line[16] == ':' &&
+        char.IsAsciiDigit(line[0]) &&
+        char.IsAsciiDigit(line[1]) &&
+        char.IsAsciiDigit(line[2]) &&
+        char.IsAsciiDigit(line[3]) &&
+        char.IsAsciiDigit(line[5]) &&
+        char.IsAsciiDigit(line[6]) &&
+        char.IsAsciiDigit(line[8]) &&
+        char.IsAsciiDigit(line[9]) &&
+        char.IsAsciiDigit(line[11]) &&
+        char.IsAsciiDigit(line[12]) &&
+        char.IsAsciiDigit(line[14]) &&
+        char.IsAsciiDigit(line[15]) &&
+        char.IsAsciiDigit(line[17]) &&
+        char.IsAsciiDigit(line[18]);
+
     private bool IsLogLineInRange(string line)
     {
         if (!DateTime.TryParseExact(
-                line[..19],
+                line.AsSpan(0, 19),
                 "yyyy.MM.dd HH:mm:ss",
                 CultureInfo.InvariantCulture,
                 DateTimeStyles.None,
@@ -301,9 +325,10 @@ sealed partial class LogWatcher
 #if LINUX
                 _logQueue.Enqueue(logLine);
 #else
-                if (MainForm.Instance != null && MainForm.Instance.Browser != null)
+                ChromiumWebBrowser? browser = MainForm.Instance?.Browser;
+                if (browser is { IsDisposed: false, CanExecuteJavascriptInMainFrame: true })
                 {
-                    MainForm.Instance.Browser.ExecuteScriptAsync("window?.$bridge?.addGameLogEvent", logLine);
+                    browser.ExecuteScriptAsync("window?.$bridge?.addGameLogEvent", logLine);
                 }
 #endif
             }
@@ -327,7 +352,7 @@ sealed partial class LogWatcher
     {
 
         if (DateTime.TryParseExact(
-                line[..19],
+                line.AsSpan(0, 19),
                 "yyyy.MM.dd HH:mm:ss",
                 CultureInfo.InvariantCulture,
                 DateTimeStyles.None,
