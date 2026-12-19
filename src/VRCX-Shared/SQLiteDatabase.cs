@@ -4,6 +4,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using NLog;
 
 namespace VRCX;
 
@@ -15,6 +16,7 @@ internal
 sealed class SQLiteDatabase : IDisposable
 {
     public static SQLiteDatabase Instance { get; private set; } = new SQLiteDatabase();
+    private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
 
     private readonly ReaderWriterLockSlim _connectionLock;
     private SQLiteConnection? _connection;
@@ -32,9 +34,7 @@ sealed class SQLiteDatabase : IDisposable
 
     public void Init()
     {
-#if LINUX
         Instance = this;
-#endif
         string dataSource = Program.ConfigLocation ?? string.Empty;
         string jsonDataSource = VRCXStorage.Instance.Get("VRCX_DatabaseLocation");
         if (!string.IsNullOrEmpty(jsonDataSource))
@@ -64,13 +64,37 @@ sealed class SQLiteDatabase : IDisposable
 
     public void Exit()
     {
-        Connection.Close();
-        Connection.Dispose();
+        _connectionLock.EnterWriteLock();
+        try
+        {
+            if (_connection is not { } connection)
+            {
+                return;
+            }
+
+            try
+            {
+                using var checkpoint = new SQLiteCommand("PRAGMA wal_checkpoint(TRUNCATE)", connection);
+                _ = checkpoint.ExecuteNonQuery();
+            }
+            catch (SQLiteException ex)
+            {
+                Logger.Debug(ex, CultureInfo.InvariantCulture, "Skipped WAL checkpoint on database exit");
+            }
+
+            connection.Close();
+            connection.Dispose();
+            _connection = null;
+        }
+        finally
+        {
+            _connectionLock.ExitWriteLock();
+        }
     }
 
-    internal string ExecuteJson(string sql, IReadOnlyDictionary<string, object?>? args = null)
+    internal string ExecuteJson(string sql, ReadOnlySpan<(string Name, object? Value)> args = default)
     {
-        var buffer = new ArrayBufferWriter<byte>();
+        var buffer = new ArrayBufferWriter<byte>(4096);
         _connectionLock.EnterReadLock();
         try
         {
@@ -99,7 +123,7 @@ sealed class SQLiteDatabase : IDisposable
         return Encoding.UTF8.GetString(buffer.WrittenSpan);
     }
 
-    internal string ExecuteWriteJson(string sql, IReadOnlyDictionary<string, object?>? args = null)
+    internal string ExecuteWriteJson(string sql, ReadOnlySpan<(string Name, object? Value)> args = default)
     {
         _connectionLock.EnterWriteLock();
         try
@@ -112,7 +136,7 @@ sealed class SQLiteDatabase : IDisposable
         }
     }
 
-    internal object[][] Execute(string sql, IReadOnlyDictionary<string, object?>? args = null)
+    internal object[][] Execute(string sql, ReadOnlySpan<(string Name, object? Value)> args = default)
     {
         _connectionLock.EnterReadLock();
         try
@@ -139,7 +163,7 @@ sealed class SQLiteDatabase : IDisposable
         }
     }
 
-    internal int ExecuteNonQuery(string sql, IReadOnlyDictionary<string, object?>? args = null)
+    internal int ExecuteNonQuery(string sql, ReadOnlySpan<(string Name, object? Value)> args = default)
     {
         _connectionLock.EnterWriteLock();
         try
@@ -181,7 +205,7 @@ sealed class SQLiteDatabase : IDisposable
         }
     }
 
-    internal long ExecuteInsert(string sql, IReadOnlyDictionary<string, object?>? args = null)
+    internal long ExecuteInsert(string sql, ReadOnlySpan<(string Name, object? Value)> args = default)
     {
         _connectionLock.EnterWriteLock();
         try
@@ -196,15 +220,12 @@ sealed class SQLiteDatabase : IDisposable
     }
 
     [SuppressMessage("Security", "CA2100:Review SQL queries for security vulnerabilities", Justification = "Query text is built inside this assembly and every value is bound as a parameter.")]
-    private SQLiteCommand CreateCommand(string sql, IReadOnlyDictionary<string, object?>? args)
+    private SQLiteCommand CreateCommand(string sql, ReadOnlySpan<(string Name, object? Value)> args)
     {
         var command = new SQLiteCommand(sql, Connection);
-        if (args != null)
+        foreach ((string name, object? value) in args)
         {
-            foreach (KeyValuePair<string, object?> arg in args)
-            {
-                command.Parameters.Add(new SQLiteParameter(arg.Key, arg.Value));
-            }
+            command.Parameters.Add(new SQLiteParameter(name, value));
         }
 
         return command;

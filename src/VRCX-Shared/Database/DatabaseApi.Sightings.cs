@@ -134,7 +134,7 @@ sealed partial class DatabaseApi
         object[][] rows = Store.Execute($"""
             SELECT (SELECT id FROM {sightings} ORDER BY id DESC LIMIT 1 OFFSET @keep)
             WHERE (SELECT MAX(id) FROM {sightings}) - (SELECT MIN(id) FROM {sightings}) >= @keep
-            """, ToArguments([("@keep", keep)]));
+            """, [("@keep", keep)]);
         return rows.Length > 0 && rows[0][0] is long oldest ? oldest : null;
     }
 
@@ -170,7 +170,7 @@ sealed partial class DatabaseApi
         string sightings = UserTable("instance_sightings");
         string people = UserTable("instance_sighting_people");
         _ = Run($"CREATE TABLE IF NOT EXISTS {sightings} (id INTEGER PRIMARY KEY, created_at TEXT NOT NULL, location TEXT NOT NULL, world_id TEXT NOT NULL DEFAULT '', world_name TEXT NOT NULL DEFAULT '', creator_id TEXT NOT NULL DEFAULT '', creator_name TEXT NOT NULL DEFAULT '', user_count INTEGER NOT NULL DEFAULT 0, capacity INTEGER NOT NULL DEFAULT 0, source TEXT NOT NULL DEFAULT '')");
-        if (Store.Execute("SELECT 1 FROM pragma_table_info(@table) WHERE name = 'source'", ToArguments([("@table", sightings)])).Length == 0)
+        if (Store.Execute("SELECT 1 FROM pragma_table_info(@table) WHERE name = 'source'", [("@table", sightings)]).Length == 0)
         {
             _ = Run($"ALTER TABLE {sightings} ADD COLUMN source TEXT NOT NULL DEFAULT ''");
         }

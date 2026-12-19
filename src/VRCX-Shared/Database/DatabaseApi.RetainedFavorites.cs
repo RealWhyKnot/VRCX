@@ -18,7 +18,7 @@ sealed partial class DatabaseApi
         bool isPrint = string.Equals(kind, "print", StringComparison.Ordinal);
         string groupCondition = isPrint ? string.Empty : " AND group_name IS @group";
         (string Name, object? Value)[] itemArgs = isPrint ? [("@item", item)] : [("@item", item), ("@group", group)];
-        object[][] existing = Store.Execute($"SELECT created_at FROM {table} WHERE {itemColumn} = @item{groupCondition}", ToArguments(itemArgs));
+        object[][] existing = Store.Execute($"SELECT created_at FROM {table} WHERE {itemColumn} = @item{groupCondition}", itemArgs);
         if (add == (existing.Length != 0))
         {
             return name;
@@ -30,7 +30,7 @@ sealed partial class DatabaseApi
             object[][] prior = Store.Execute("""
                 SELECT created_at, name FROM retained_favorite_origin
                 WHERE account = @account AND kind = @kind AND item_id = @item AND group_name = @group
-                """, ToArguments([("@account", _userPrefix), ("@kind", kind), ("@item", item), ("@group", group)]));
+                """, [("@account", _userPrefix), ("@kind", kind), ("@item", item), ("@group", group)]);
             if (prior.Length > 0)
             {
                 original = prior[0][0] is string savedAt ? savedAt : original;
@@ -81,7 +81,7 @@ sealed partial class DatabaseApi
         Store.ExecuteTransaction(() =>
         {
             foreach (object[] row in Store.Execute($"SELECT {itemColumn}, created_at FROM {table} WHERE group_name = @group",
-                ToArguments([("@group", group)])))
+                [("@group", group)]))
             {
                 if (row[0] is not string item)
                 {

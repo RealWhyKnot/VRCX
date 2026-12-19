@@ -109,7 +109,7 @@ sealed partial class DatabaseApi
             """;
         (string Name, object? Value)[] args = [("@account", account), ("@subject", subject), ("@location", location)];
         object[][] previous = matchSubject is null
-            ? Store.Execute(RecentSubject, ToArguments(args))
+            ? Store.Execute(RecentSubject, args)
             : Store.Execute($"""
                 SELECT * FROM ({RecentSubject})
                 UNION ALL
@@ -120,7 +120,7 @@ sealed partial class DatabaseApi
                     ORDER BY id DESC LIMIT 1
                 )
                 ORDER BY id DESC
-                """, ToArguments([.. args, ("@fallback", matchSubject)]));
+                """, [.. args, ("@fallback", matchSubject)]);
         foreach (object[] row in previous)
         {
             using var stored = JsonDocument.Parse(Convert.ToString(row[3], CultureInfo.InvariantCulture) ?? "{}");

@@ -13,7 +13,7 @@ type TablesBridge = {
   GetLastOnPlayerJoinRows(displayName: string | null, createdAt: string | null): Promise<string>;
   SetJoinLeaveLocation(id: number, location: string | null): Promise<void>;
   FixNegativeGpsTimes(): Promise<void>;
-  GetOnPlayerLeftRowsWithTime(): Promise<string>;
+  GetBrokenLeaveEntryIds(): Promise<string>;
   ResetLeaveTimes(ids: string[]): Promise<void>;
   DeleteGroupInviteNotifications(): Promise<void>;
   DeleteBrokenNotifications(): Promise<void>;

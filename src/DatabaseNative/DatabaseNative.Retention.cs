@@ -25,7 +25,7 @@ internal static partial class DatabaseNative
                     AND name != 'usrreview001_feed_online_offline' LIMIT 1)
             ) WHERE name = 'platform'
             """) == 1, "Existing feed was missing the platform column");
-        Ensure(db.Execute("SELECT 1 FROM sqlite_schema WHERE name = @name", new Dictionary<string, object?>(StringComparer.Ordinal) { ["@name"] = $"{table}_platform_idx" }).Length == 1,
+        Ensure(db.Execute("SELECT 1 FROM sqlite_schema WHERE name = @name", [("@name", $"{table}_platform_idx")]).Length == 1,
             "Existing feed was missing the platform history index");
     }
 

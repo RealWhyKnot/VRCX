@@ -37,7 +37,7 @@ sealed partial class DatabaseApi
 
     private void EnsureFeedPlatformColumn(string table)
     {
-        if (Store.Execute("SELECT 1 FROM pragma_table_info(@table) WHERE name = 'platform'", ToArguments([("@table", table)])).Length == 0)
+        if (Store.Execute("SELECT 1 FROM pragma_table_info(@table) WHERE name = 'platform'", [("@table", table)]).Length == 0)
         {
             _ = Run($"ALTER TABLE {table} ADD COLUMN platform TEXT");
         }

@@ -30,29 +30,13 @@ sealed partial class DatabaseApi
 
     private string UserTable(string suffix) => _userPrefix.Length == 0 ? throw new InvalidOperationException("No user has been set for the database.") : $"{_userPrefix}_{suffix}";
 
-    private string Rows(string sql, params (string Name, object? Value)[] args) => Store.ExecuteJson(sql, ToArguments(args));
+    private string Rows(string sql, params ReadOnlySpan<(string Name, object? Value)> args) => Store.ExecuteJson(sql, args);
 
-    private string WriteRowsJson(string sql, params (string Name, object? Value)[] args) => Store.ExecuteWriteJson(sql, ToArguments(args));
+    private string WriteRowsJson(string sql, params ReadOnlySpan<(string Name, object? Value)> args) => Store.ExecuteWriteJson(sql, args);
 
-    private int Run(string sql, params (string Name, object? Value)[] args) => Store.ExecuteNonQuery(sql, ToArguments(args));
+    private int Run(string sql, params ReadOnlySpan<(string Name, object? Value)> args) => Store.ExecuteNonQuery(sql, args);
 
-    private long Insert(string sql, params (string Name, object? Value)[] args) => Store.ExecuteInsert(sql, ToArguments(args));
-
-    private static Dictionary<string, object?>? ToArguments((string Name, object? Value)[] args)
-    {
-        if (args.Length == 0)
-        {
-            return null;
-        }
-
-        var result = new Dictionary<string, object?>(args.Length, StringComparer.Ordinal);
-        foreach ((string name, object? value) in args)
-        {
-            result[name] = value;
-        }
-
-        return result;
-    }
+    private long Insert(string sql, params ReadOnlySpan<(string Name, object? Value)> args) => Store.ExecuteInsert(sql, args);
 
     [GeneratedRegex("^[A-Za-z0-9]+$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex UserPrefixPattern();

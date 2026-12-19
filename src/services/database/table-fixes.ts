@@ -1,5 +1,4 @@
 import { cellNumber, cellText } from "./cells.ts";
-import { gameLog } from "./game-log.ts";
 
 import { sqliteService } from "../sqlite.ts";
 import type { DatabaseRow } from "../sqlite.ts";
@@ -56,14 +55,11 @@ const tableFixes = {
   },
 
   async getBrokenLeaveEntries(): Promise<number[]> {
-    const instances: Map<unknown, unknown> = await gameLog.getGameLogInstancesTime();
-    const rows = await sqliteService.rows(DatabaseApi.GetOnPlayerLeftRowsWithTime());
+    const rows = await sqliteService.rows(DatabaseApi.GetBrokenLeaveEntryIds());
     const badEntries: number[] = [];
     for (const row of rows) {
-      const time = cellNumber(row[1]);
-      const id = cellNumber(row[2]);
-      const ref = instances.get(row[0]);
-      if (time !== null && id !== null && typeof ref === "number" && time > ref) {
+      const id = cellNumber(row[0]);
+      if (id !== null) {
         badEntries.push(id);
       }
     }
@@ -72,6 +68,9 @@ const tableFixes = {
 
   async fixBrokenLeaveEntries() {
     const badEntries = await this.getBrokenLeaveEntries();
+    if (badEntries.length === 0) {
+      return;
+    }
     await sqliteService.run(DatabaseApi.ResetLeaveTimes(badEntries.map((id) => String(id))));
   },
 

@@ -23,7 +23,7 @@ sealed partial class DatabaseApi
             _ = Run(RetainedBadgeTimeIndex);
             string account = _userPrefix;
             if (Store.Execute("SELECT 1 FROM account_schema WHERE account = @account AND version >= @version",
-                ToArguments([("@account", account), ("@version", AccountSchemaVersion)])).Length == 0)
+                [("@account", account), ("@version", AccountSchemaVersion)]).Length == 0)
             {
                 Store.ExecuteTransaction(() =>
                 {
@@ -56,7 +56,7 @@ sealed partial class DatabaseApi
 
     public void VacuumDatabase() => _ = Run("VACUUM");
 
-    public void OptimizeDatabase() => _ = Run("PRAGMA optimize");
+    public void OptimizeDatabase() => _ = Run("PRAGMA optimize; PRAGMA wal_checkpoint(PASSIVE)");
 
     private void CreateFeedTables()
     {

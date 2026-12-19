@@ -35,10 +35,25 @@ sealed partial class DatabaseApi
         }
     }
 
-    public string GetOnPlayerLeftRowsWithTime() => Rows("SELECT location, time, id FROM gamelog_join_leave NOT INDEXED WHERE type = 'OnPlayerLeft' AND time > 0");
+    public string GetBrokenLeaveEntryIds() => Rows("""
+        WITH instance_totals AS (
+            SELECT location, SUM(time) AS total_time
+            FROM gamelog_location
+            GROUP BY location
+        )
+        SELECT j.id
+        FROM gamelog_join_leave j
+        JOIN instance_totals i ON i.location = j.location
+        WHERE j.type = 'OnPlayerLeft' AND j.time > 0 AND j.time > i.total_time
+        """);
 
     public void ResetLeaveTimes(string[] ids)
     {
+        if (ids.Length == 0)
+        {
+            return;
+        }
+
         var placeholders = new StringBuilder();
         var args = new (string Name, object? Value)[ids.Length];
         for (int index = 0; index < ids.Length; index++)
