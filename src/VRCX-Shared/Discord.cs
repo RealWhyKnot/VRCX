@@ -20,7 +20,7 @@ sealed class Discord : IDisposable
     private readonly RichPresence _presence;
     private DiscordRpcClient? _client;
     private readonly Timer _timer;
-    private bool _active;
+    private volatile bool _active;
     private string? _discordAppId;
     private const string VrcxUrl = "https://vrcx.app";
 
@@ -31,14 +31,24 @@ sealed class Discord : IDisposable
         _timer = new Timer(TimerCallback, state: null, -1, -1);
     }
 
-    public void Init() => _timer.Change(0, 3000);
+    public void Init()
+    {
+        lock (_syncRoot)
+        {
+            if (_active || _client is not null)
+            {
+                _timer.Change(0, 3000);
+            }
+        }
+    }
 
     public void Exit()
     {
         lock (_syncRoot)
         {
-            _timer.Change(-1, -1);
+            _timer.Change(Timeout.Infinite, Timeout.Infinite);
             _client?.Dispose();
+            _client = null;
         }
     }
 
@@ -91,6 +101,12 @@ sealed class Discord : IDisposable
             _client = null;
         }
 
+        if (_client == null && !_active)
+        {
+            _timer.Change(Timeout.Infinite, Timeout.Infinite);
+            return;
+        }
+
         if (_client != null && !_lock.IsWriteLockHeld)
         {
             _lock.EnterReadLock();
@@ -108,26 +124,42 @@ sealed class Discord : IDisposable
 
     public bool SetActive(bool active)
     {
-        _active = active;
-        return _active;
+        lock (_syncRoot)
+        {
+            _active = active;
+            _timer.Change(0, 3000);
+        }
+
+        return active;
     }
 
     private static string LimitByteLength(string str, int maxBytesLength)
     {
-        if (str == null)
+        if (string.IsNullOrEmpty(str) || maxBytesLength <= 0)
         {
             return string.Empty;
         }
 
-        byte[] bytesArr = Encoding.UTF8.GetBytes(str);
-        int bytesToRemove = 0;
-        int lastIndexInString = str.Length - 1;
-        while (bytesArr.Length - bytesToRemove > maxBytesLength)
+        if (Encoding.UTF8.GetByteCount(str) <= maxBytesLength)
         {
-            bytesToRemove += Encoding.UTF8.GetByteCount([str[lastIndexInString]]);
-            --lastIndexInString;
+            return str;
         }
-        return Encoding.UTF8.GetString(bytesArr, 0, bytesArr.Length - bytesToRemove);
+
+        int byteCount = 0;
+        int charCount = 0;
+        foreach (Rune rune in str.EnumerateRunes())
+        {
+            int runeBytes = rune.Utf8SequenceLength;
+            if (byteCount + runeBytes > maxBytesLength)
+            {
+                break;
+            }
+
+            byteCount += runeBytes;
+            charCount += rune.Utf16SequenceLength;
+        }
+
+        return str[..charCount];
     }
 
     public void SetAssets(
@@ -178,12 +210,23 @@ sealed class Discord : IDisposable
 
             SetButtons(buttonText, buttonLink);
 
-            if (!string.Equals(_discordAppId, appId, StringComparison.Ordinal))
+            bool appChanged = !string.Equals(_discordAppId, appId, StringComparison.Ordinal);
+            if (appChanged)
             {
                 _discordAppId = appId;
-                _client?.Dispose();
-                _client = null;
-                Update();
+            }
+
+            if (appChanged)
+            {
+                _lock.ExitWriteLock();
+                lock (_syncRoot)
+                {
+                    _client?.Dispose();
+                    _client = null;
+                    Update();
+                }
+
+                return;
             }
         }
         catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException or DiscordRPC.Exceptions.BadPresenceException or DiscordRPC.Exceptions.StringOutOfRangeException or DiscordRPC.Exceptions.UninitializedException)
@@ -192,7 +235,10 @@ sealed class Discord : IDisposable
         }
         finally
         {
-            _lock.ExitWriteLock();
+            if (_lock.IsWriteLockHeld)
+            {
+                _lock.ExitWriteLock();
+            }
         }
     }
 
@@ -268,6 +314,8 @@ sealed class Discord : IDisposable
             _client?.Dispose();
             _client = null;
         }
+
+        _lock.Dispose();
         _lock.Dispose();
     }
 }
