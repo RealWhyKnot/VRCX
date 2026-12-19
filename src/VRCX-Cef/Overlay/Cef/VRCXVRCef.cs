@@ -29,8 +29,8 @@ internal sealed partial class VRCXVRCef : VRCXVRInterface, IDisposable
     private readonly List<string[]> _deviceList = [];
     private readonly ReaderWriterLockSlim _deviceListLock = new();
     private readonly bool _isLegacy;
-    private Thread? _thread;
-    private bool _active;
+    private volatile Thread? _thread;
+    private volatile bool _active;
     private bool _openVrActive;
     private bool _menuButton;
     private int _overlayHand;
@@ -194,7 +194,7 @@ internal sealed partial class VRCXVRCef : VRCXVRInterface, IDisposable
                 browser.RenderToTexture(_deviceContext, _sharedTexture);
             }
 
-            SleepBetweenFrames();
+            SleepBetweenFrames(_active || _openVrActive ? 32 : 250);
             if (_active)
             {
                 TickActive();
@@ -208,11 +208,11 @@ internal sealed partial class VRCXVRCef : VRCXVRInterface, IDisposable
         ReleaseDeviceResources();
     }
 
-    private static void SleepBetweenFrames()
+    private static void SleepBetweenFrames(int milliseconds)
     {
         try
         {
-            Thread.Sleep(32);
+            Thread.Sleep(milliseconds);
         }
         catch (ThreadInterruptedException)
         {
@@ -222,16 +222,15 @@ internal sealed partial class VRCXVRCef : VRCXVRInterface, IDisposable
 
     private void ReleaseDeviceResources()
     {
-        _device.Dispose();
-        _adapter.Dispose();
-        _factory.Dispose();
-
         SharedOverlay?.Dispose();
         SharedOverlay = null;
         _sharedTexture.Dispose();
         _sharedTexture = default;
         _deviceContext.Dispose();
         _multithread.Dispose();
+        _device.Dispose();
+        _adapter.Dispose();
+        _factory.Dispose();
         _dxgi?.Dispose();
         _d3d11?.Dispose();
     }
@@ -368,7 +367,12 @@ internal sealed partial class VRCXVRCef : VRCXVRInterface, IDisposable
 
     public override void SetActive(bool active, bool hmdOverlay, bool wristOverlay, bool menuButton, int overlayHand)
     {
+        bool wasActive = _active;
         _active = active;
+        if (active && !wasActive)
+        {
+            _thread?.Interrupt();
+        }
         _hmdOverlayActive = hmdOverlay;
         _wristOverlayActive = wristOverlay;
         _menuButton = menuButton;

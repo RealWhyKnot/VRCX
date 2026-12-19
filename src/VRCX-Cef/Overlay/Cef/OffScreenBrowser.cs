@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using CefSharp;
@@ -16,6 +17,9 @@ internal sealed class OffScreenBrowser : ChromiumWebBrowser, IRenderHandler
 {
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
 
+    private static readonly long AcceleratedPaintWaitTicks = Stopwatch.Frequency / 20;
+    private readonly Lock _renderLock = new();
+    private bool _renderDisposed;
     private ComPtr<ID3D11Device1> _device1;
     private ComPtr<ID3D11DeviceContext> _deviceContext;
     private ComPtr<ID3D11Query> _query;
@@ -93,18 +97,27 @@ internal sealed class OffScreenBrowser : ChromiumWebBrowser, IRenderHandler
 
     public void UpdateRender(ComPtr<ID3D11Device> device, ComPtr<ID3D11DeviceContext> deviceContext, ComPtr<ID3D11Texture2D> renderTarget)
     {
-        _device1.Dispose();
-        _device1 = device.QueryInterface<ID3D11Device1>();
-        _deviceContext = deviceContext;
-        _renderTarget = renderTarget;
-
-        _query.Dispose();
-        var queryDescription = new QueryDesc
+        lock (_renderLock)
         {
-            Query = Query.Event,
-            MiscFlags = 0,
-        };
-        device.CreateQuery(in queryDescription, ref _query);
+            if (_renderDisposed)
+            {
+                return;
+            }
+
+            _device1.Dispose();
+            _device1 = device.QueryInterface<ID3D11Device1>();
+            _deviceContext = deviceContext;
+            _renderTarget = renderTarget;
+
+            _query.Dispose();
+            _query = default;
+            var queryDescription = new QueryDesc
+            {
+                Query = Query.Event,
+                MiscFlags = 0,
+            };
+            _ = device.CreateQuery(in queryDescription, ref _query);
+        }
     }
 
 
@@ -173,6 +186,17 @@ internal sealed class OffScreenBrowser : ChromiumWebBrowser, IRenderHandler
     public new void Dispose()
     {
         RenderHandler = null;
+        lock (_renderLock)
+        {
+            _renderDisposed = true;
+            _query.Dispose();
+            _query = default;
+            _device1.Dispose();
+            _device1 = default;
+            _deviceContext = default;
+            _renderTarget = default;
+        }
+
         base.Dispose();
         _windowInfo.Dispose();
         _browserSettings.Dispose();
@@ -222,37 +246,44 @@ internal sealed class OffScreenBrowser : ChromiumWebBrowser, IRenderHandler
             return;
         }
 
-        unsafe
+        lock (_renderLock)
         {
-            if ((IntPtr)_device1.Handle == IntPtr.Zero)
+            if (_renderDisposed)
             {
                 return;
             }
 
-            if ((IntPtr)_deviceContext.Handle == IntPtr.Zero)
+            unsafe
             {
-                return;
-            }
+                if ((IntPtr)_device1.Handle == IntPtr.Zero ||
+                    (IntPtr)_deviceContext.Handle == IntPtr.Zero ||
+                    (IntPtr)_query.Handle == IntPtr.Zero ||
+                    (IntPtr)_renderTarget.Handle == IntPtr.Zero)
+                {
+                    return;
+                }
 
-            if ((IntPtr)_query.Handle == IntPtr.Zero)
-            {
-                return;
-            }
+                using ComPtr<ID3D11Texture2D> cefTexture =
+                    _device1.OpenSharedResource1<ID3D11Texture2D>(paintInfo.SharedTextureHandle.ToPointer());
+                if ((IntPtr)cefTexture.Handle == IntPtr.Zero)
+                {
+                    return;
+                }
 
-            if ((IntPtr)_renderTarget.Handle == IntPtr.Zero)
-            {
-                return;
-            }
+                _deviceContext.CopyResource(_renderTarget, cefTexture);
+                _deviceContext.End(_query);
+                _deviceContext.Flush();
 
-            using ComPtr<ID3D11Texture2D> cefTexture =
-                _device1.OpenSharedResource1<ID3D11Texture2D>(paintInfo.SharedTextureHandle.ToPointer());
-            _deviceContext.CopyResource(_renderTarget, cefTexture);
-            _deviceContext.End(_query);
-            _deviceContext.Flush();
+                long deadline = Stopwatch.GetTimestamp() + AcceleratedPaintWaitTicks;
+                while (_deviceContext.GetData(_query, IntPtr.Zero.ToPointer(), 0, 0) == 1)
+                {
+                    if (Stopwatch.GetTimestamp() >= deadline)
+                    {
+                        break;
+                    }
 
-            while (_deviceContext.GetData(_query, IntPtr.Zero.ToPointer(), 0, 0) == 1)
-            {
-                Thread.Yield();
+                    Thread.Yield();
+                }
             }
         }
     }
