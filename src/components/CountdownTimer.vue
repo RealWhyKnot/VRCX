@@ -3,8 +3,9 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed } from "vue";
 
+import { useSharedClock } from "../composables/use-shared-clock";
 import { timeToText } from "../shared/utils/base/format";
 
 const props = withDefaults(defineProps<{ datetime?: string; hours?: number }>(), {
@@ -12,22 +13,9 @@ const props = withDefaults(defineProps<{ datetime?: string; hours?: number }>(),
   hours: 1,
 });
 
-const text = ref("");
-
-function update() {
-  const epoch = new Date(props.datetime).getTime() + 1000 * 60 * 60 * props.hours - Date.now();
-  text.value = epoch >= 0 ? timeToText(epoch) : "-";
-}
-
-watch(() => props.datetime, update);
-
-onMounted(() => {
-  update();
-});
-
-const timer = setInterval(update, 5000);
-
-onBeforeUnmount(() => {
-  clearInterval(timer);
+const now = useSharedClock(5000);
+const text = computed(() => {
+  const epoch = new Date(props.datetime).getTime() + 1000 * 60 * 60 * props.hours - now.value;
+  return epoch >= 0 ? timeToText(epoch) : "-";
 });
 </script>

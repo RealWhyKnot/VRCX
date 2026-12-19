@@ -2,17 +2,17 @@
   <span>{{ text }}</span>
 </template>
 <script setup lang="ts">
-import { useIntervalFn, useNow } from "@vueuse/core";
 import { computed } from "vue";
 
+import { useSharedClock } from "../composables/use-shared-clock";
 import { timeToText } from "../shared/utils/base/format";
 
 defineOptions({ name: "TimerText" });
 
 const props = withDefaults(defineProps<{ epoch?: number | undefined }>(), { epoch: undefined });
 
-const now = useNow({ scheduler: (cb) => useIntervalFn(cb, 15000) });
+const now = useSharedClock(15000);
 const text = computed(() => {
-  return props.epoch ? timeToText(now.value.getTime() - props.epoch) : "-";
+  return props.epoch ? timeToText(now.value - props.epoch) : "-";
 });
 </script>
