@@ -72,7 +72,7 @@
       </WorldActionMenuItems>
     </ContextMenuContent>
   </ContextMenu>
-  <NewInstanceDialog :new-instance-dialog-location-tag="newInstanceDialogLocationTag" :last-location="lastLocation" />
+  <NewInstanceDialog v-if="isNewInstanceDialogMounted" :new-instance-dialog-location-tag="newInstanceDialogLocationTag" :last-location="lastLocation" />
 </template>
 
 <script setup lang="ts">
@@ -157,6 +157,7 @@ const { t } = useI18n();
 const { canOpenInstanceInGame } = useInviteStore();
 
 const newInstanceDialogLocationTag = ref("");
+const isNewInstanceDialogMounted = ref(false);
 
 const isSelected = computed({
   get: () => props.selected,
@@ -208,6 +209,7 @@ function handleViewDetails() {
 }
 
 function handleNewInstance() {
+  isNewInstanceDialogMounted.value = true;
   newInstanceDialogLocationTag.value = "";
   void nextTick(() => {
     newInstanceDialogLocationTag.value = props.favorite.id;

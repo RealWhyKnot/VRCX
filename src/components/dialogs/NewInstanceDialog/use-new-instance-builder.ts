@@ -98,77 +98,67 @@ export function useNewInstanceBuilder(locationTagRef: Ref<string>) {
     vibeIds: [],
   });
 
-  function initializeNewInstanceDialog() {
-    configRepository
-      .getBool("instanceDialogQueueEnabled", true)
-      .then((isEnabled) => (newInstanceDialog.value.queueEnabled = isEnabled))
-      .catch(logSettingLoadFailure);
-
-    configRepository
-      .getString("instanceDialogInstanceName", "")
-      .then((value) => (newInstanceDialog.value.instanceName = value))
-      .catch(logSettingLoadFailure);
-
-    configRepository
-      .getString("instanceDialogUserId", "")
-      .then((value) => (newInstanceDialog.value.legacyUserId = value))
-      .catch(logSettingLoadFailure);
-
-    configRepository
-      .getString("instanceDialogAccessType", "public")
-      .then((value) => (newInstanceDialog.value.accessType = value))
-      .catch(logSettingLoadFailure);
-
-    configRepository
-      .getString("instanceRegion", "US West")
-      .then((value) => (newInstanceDialog.value.region = value))
-      .catch(logSettingLoadFailure);
-
-    configRepository
-      .getString("instanceDialogGroupId", "")
-      .then((value) => (newInstanceDialog.value.groupId = value))
-      .catch(logSettingLoadFailure);
-
-    configRepository
-      .getString("instanceDialogGroupAccessType", "plus")
-      .then((value) => (newInstanceDialog.value.groupAccessType = value))
-      .catch(logSettingLoadFailure);
-
-    configRepository
-      .getBool("instanceDialogAgeGate", false)
-      .then((isAgeGated) => (newInstanceDialog.value.ageGate = isAgeGated))
-      .catch(logSettingLoadFailure);
-
-    configRepository
-      .getString("instanceDialogDisplayName", "")
-      .then((value) => (newInstanceDialog.value.displayName = value))
-      .catch(logSettingLoadFailure);
-
-    configRepository
-      .getString("instanceDialogMinimumAvatarPerformance", "")
-      .then((value) => (newInstanceDialog.value.minimumAvatarPerformance = value))
-      .catch(logSettingLoadFailure);
-
-    configRepository
-      .getString("instanceDialogDescription", "")
-      .then((value) => (newInstanceDialog.value.description = value))
-      .catch(logSettingLoadFailure);
-
-    configRepository
-      .getArray("instanceDialogLanguages", [])
-      .then((value) => (newInstanceDialog.value.languages = toStringList(value)))
-      .catch(logSettingLoadFailure);
-
-    configRepository
-      .getString("instanceDialogCategoryId", "")
-      .then((value) => (newInstanceDialog.value.categoryId = value))
-      .catch(logSettingLoadFailure);
-
-    configRepository
-      .getArray("instanceDialogVibeIds", [])
-      .then((value) => (newInstanceDialog.value.vibeIds = toStringList(value)))
-      .catch(logSettingLoadFailure);
+  function loadSavedSettings() {
+    return Promise.all([
+      configRepository
+        .getBool("instanceDialogQueueEnabled", true)
+        .then((isEnabled) => (newInstanceDialog.value.queueEnabled = isEnabled))
+        .catch(logSettingLoadFailure),
+      configRepository
+        .getString("instanceDialogInstanceName", "")
+        .then((value) => (newInstanceDialog.value.instanceName = value))
+        .catch(logSettingLoadFailure),
+      configRepository
+        .getString("instanceDialogUserId", "")
+        .then((value) => (newInstanceDialog.value.legacyUserId = value))
+        .catch(logSettingLoadFailure),
+      configRepository
+        .getString("instanceDialogAccessType", "public")
+        .then((value) => (newInstanceDialog.value.accessType = value))
+        .catch(logSettingLoadFailure),
+      configRepository
+        .getString("instanceRegion", "US West")
+        .then((value) => (newInstanceDialog.value.region = value))
+        .catch(logSettingLoadFailure),
+      configRepository
+        .getString("instanceDialogGroupId", "")
+        .then((value) => (newInstanceDialog.value.groupId = value))
+        .catch(logSettingLoadFailure),
+      configRepository
+        .getString("instanceDialogGroupAccessType", "plus")
+        .then((value) => (newInstanceDialog.value.groupAccessType = value))
+        .catch(logSettingLoadFailure),
+      configRepository
+        .getBool("instanceDialogAgeGate", false)
+        .then((isAgeGated) => (newInstanceDialog.value.ageGate = isAgeGated))
+        .catch(logSettingLoadFailure),
+      configRepository
+        .getString("instanceDialogDisplayName", "")
+        .then((value) => (newInstanceDialog.value.displayName = value))
+        .catch(logSettingLoadFailure),
+      configRepository
+        .getString("instanceDialogMinimumAvatarPerformance", "")
+        .then((value) => (newInstanceDialog.value.minimumAvatarPerformance = value))
+        .catch(logSettingLoadFailure),
+      configRepository
+        .getString("instanceDialogDescription", "")
+        .then((value) => (newInstanceDialog.value.description = value))
+        .catch(logSettingLoadFailure),
+      configRepository
+        .getArray("instanceDialogLanguages", [])
+        .then((value) => (newInstanceDialog.value.languages = toStringList(value)))
+        .catch(logSettingLoadFailure),
+      configRepository
+        .getString("instanceDialogCategoryId", "")
+        .then((value) => (newInstanceDialog.value.categoryId = value))
+        .catch(logSettingLoadFailure),
+      configRepository
+        .getArray("instanceDialogVibeIds", [])
+        .then((value) => (newInstanceDialog.value.vibeIds = toStringList(value)))
+        .catch(logSettingLoadFailure),
+    ]);
   }
+
   function saveNewInstanceDialog() {
     const {
       accessType,
@@ -292,6 +282,7 @@ export function useNewInstanceBuilder(locationTagRef: Ref<string>) {
     if (!isRealInstance(tag)) {
       return;
     }
+    await savedSettings;
     const D = newInstanceDialog.value;
     const L = parseLocation(tag);
     if (D.worldId === L.worldId) {
@@ -369,7 +360,7 @@ export function useNewInstanceBuilder(locationTagRef: Ref<string>) {
     }
   );
 
-  initializeNewInstanceDialog();
+  const savedSettings = loadSavedSettings();
 
   return {
     newInstanceDialog,
