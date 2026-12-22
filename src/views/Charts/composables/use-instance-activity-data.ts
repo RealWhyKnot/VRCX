@@ -8,6 +8,7 @@ import { createLatestRequestGuard } from "../../../shared/utils/async-sequence";
 import { getWorldName } from "../../../shared/utils/world";
 
 import type { InstanceActivityEntry, InstanceActivityRow } from "../activity-types";
+import { toLocalDates } from "./local-dates";
 
 function logActivityDetailReadyError(error: unknown) {
   console.error("onActivityDetailReady failed:", error);
@@ -21,15 +22,7 @@ export function useInstanceActivityData() {
   const worldNameArray = ref<string[]>([]);
 
   async function getAllDateOfActivity() {
-    const utcDateStrings = await database.getDateOfInstanceActivity();
-    const uniqueDates = new Set<string>();
-
-    for (const utcString of utcDateStrings) {
-      const formattedDate = dayjs.utc(utcString).tz().format("YYYY-MM-DD");
-      uniqueDates.add(formattedDate);
-    }
-
-    allDateOfActivity.value = reactive(uniqueDates);
+    allDateOfActivity.value = reactive(toLocalDates(await database.getDateOfInstanceActivity()));
   }
 
   async function getWorldNameData() {
