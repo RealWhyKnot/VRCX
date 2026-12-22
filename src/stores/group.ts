@@ -228,9 +228,19 @@ export const useGroupStore = defineStore("Group", () => {
     { flush: "sync" }
   );
 
+  function showGroupPosts(groupId: string, posts: GroupPostEntry[]) {
+    const D = groupDialog.value;
+    if (D.id !== groupId) {
+      return;
+    }
+    D.announcement = posts[0] ?? {};
+    D.posts = posts;
+    updateGroupPostSearch();
+  }
+
   async function getAllGroupPosts(params: { groupId: string }) {
     const n = 100;
-    const posts: GroupPostEntry[] = [];
+    let posts: GroupPostEntry[] = [];
     let offset = 0;
     let total: number;
     let pages = 0;
@@ -242,29 +252,22 @@ export const useGroupStore = defineStore("Group", () => {
       });
       const pagePosts = args.json.posts ?? [];
       total = args.json.total ?? pagePosts.length;
-      posts.push(...pagePosts);
+      for (const post of pagePosts) {
+        post.title = replaceBioSymbols(post.title);
+        post.text = replaceBioSymbols(post.text);
+      }
+      posts = [...posts, ...pagePosts];
+      showGroupPosts(params.groupId, posts);
       offset += n;
       pages += 1;
       if (pagePosts.length === 0) {
         break;
       }
     } while (offset < total && pages < 50);
-    const returnArgs = {
+    return {
       posts,
       params,
     };
-    const D = groupDialog.value;
-    if (D.id === params.groupId) {
-      for (const post of posts) {
-        post.title = replaceBioSymbols(post.title);
-        post.text = replaceBioSymbols(post.text);
-      }
-      D.announcement = posts[0] ?? {};
-      D.posts = posts;
-      updateGroupPostSearch();
-    }
-
-    return returnArgs;
   }
 
   function applyGroupEvent(event: Json<CalendarEvent>) {

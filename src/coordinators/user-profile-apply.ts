@@ -126,10 +126,29 @@ async function applyUserProfileUpdate(userId: string, ref: Json<PublicProfile> &
 
 const PROFILE_REFRESH_INTERVAL = 7 * 24 * 60 * 60 * 1000;
 
-const pendingProfileRefresh = new Set();
+const RECENT_PROFILE_FETCH_MS = 10_000;
+
+const pendingProfileRefresh = new Set<string>();
+
+function hasRecentProfileFetch(userId: string) {
+  const profile: (Json<PublicProfile> & { $lastFetch?: number }) | undefined = useUserStore().cachedProfiles.get(userId);
+  return Date.now() - (profile?.$lastFetch ?? 0) < RECENT_PROFILE_FETCH_MS;
+}
+
+export async function fetchDialogProfile(userId: string) {
+  const isOwner = !pendingProfileRefresh.has(userId);
+  pendingProfileRefresh.add(userId);
+  try {
+    return await userRequest.getPublicProfile({ userId });
+  } finally {
+    if (isOwner) {
+      pendingProfileRefresh.delete(userId);
+    }
+  }
+}
 
 export async function refreshStaleUserProfile(userId: string) {
-  if (pendingProfileRefresh.has(userId)) {
+  if (pendingProfileRefresh.has(userId) || hasRecentProfileFetch(userId)) {
     return;
   }
   pendingProfileRefresh.add(userId);

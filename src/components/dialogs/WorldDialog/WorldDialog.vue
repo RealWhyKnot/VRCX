@@ -11,14 +11,14 @@
       <div class="rounded-xl bg-(--profile-card) overflow-hidden flex flex-col">
         <div class="relative aspect-4/3">
           <img
-            v-if="!worldDialog.loading && !imageError"
+            v-if="isWorldShown && !imageError"
             :src="worldDialog.ref.thumbnailImageUrl"
             class="absolute inset-0 size-full cursor-pointer object-cover"
             loading="lazy"
             @click="showFullscreenImageDialog(worldDialog.ref.imageUrl ?? '')"
             @error="imageError = true"
           />
-          <div v-else-if="!worldDialog.loading" class="absolute inset-0 flex items-center justify-center bg-muted">
+          <div v-else-if="isWorldShown" class="absolute inset-0 flex items-center justify-center bg-muted">
             <Image class="size-8 text-muted-foreground" />
           </div>
         </div>
@@ -514,6 +514,8 @@ watch(
     imageError.value = false;
   }
 );
+
+const isWorldShown = computed(() => !worldDialog.value.loading || worldDialog.value.ref.id === worldDialog.value.id);
 
 const isDialogVisible = computed({
   get() {

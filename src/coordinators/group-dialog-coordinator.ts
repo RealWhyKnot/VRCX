@@ -72,23 +72,35 @@ export function showGroupDialog(groupId: string, options: { forceRefresh?: boole
   D.members = [];
   D.memberFilter = FILTER_EVERYONE;
   D.calendar = [];
+  const cachedRef = groupStore.cachedGroups.get(groupId);
+  D.ref = cachedRef ?? {};
+  if (cachedRef) {
+    D.inGroup = cachedRef.membershipStatus === "member";
+    D.loading = false;
+    uiStore.setDialogCrumbLabel("group", groupId, crumbLabel(cachedRef.name, groupId));
+  }
   const loadGroupRequest = groupRequest.getGroup({
     groupId,
     includeRoles: true,
   });
+  if (cachedRef) {
+    loadGroupPostsAndCalendar(groupId);
+  }
 
   loadGroupRequest
     .catch((err: unknown) => {
-      D.loading = false;
-      D.id = "";
-      D.visible = false;
-      uiStore.jumpBackDialogCrumb();
-      toast.error(t("message.group.load_failed"));
+      if (D.id === groupId) {
+        D.loading = false;
+        D.id = "";
+        D.visible = false;
+        uiStore.jumpBackDialogCrumb();
+        toast.error(t("message.group.load_failed"));
+      }
       throw err;
     })
     .then((args) => {
       const ref = args.ref;
-      if (groupId === ref.id) {
+      if (D.id === ref.id) {
         D.ref = ref;
         uiStore.setDialogCrumbLabel("group", D.id, crumbLabel(D.ref.name, D.id));
         D.inGroup = ref.membershipStatus === "member";
@@ -100,7 +112,9 @@ export function showGroupDialog(groupId: string, options: { forceRefresh?: boole
             userId: ref.ownerId ?? "",
           })
           .then((ownerArgs) => {
-            D.ownerDisplayName = ownerArgs.ref.displayName;
+            if (D.id === ref.id) {
+              D.ownerDisplayName = ownerArgs.ref.displayName;
+            }
           })
           .catch(logError);
         database
@@ -130,6 +144,9 @@ export function showGroupDialog(groupId: string, options: { forceRefresh?: boole
           .catch(logError);
         instanceStore.applyGroupDialogInstances();
         getGroupDialogGroup(groupId, ref).catch(logError);
+        if (!cachedRef) {
+          loadGroupPostsAndCalendar(groupId);
+        }
       }
     })
     .catch(logError);
@@ -356,6 +373,11 @@ export function getGroupDialogCalendar(groupId: string) {
     .catch(logError);
 }
 
+function loadGroupPostsAndCalendar(groupId: string) {
+  useGroupStore().getAllGroupPosts({ groupId }).catch(logError);
+  getGroupDialogCalendar(groupId);
+}
+
 export function getGroupDialogGroup(groupId: string, existingRef?: VrcxGroup) {
   const groupStore = useGroupStore();
   const instanceStore = useInstanceStore();
@@ -378,7 +400,9 @@ export function getGroupDialogGroup(groupId: string, existingRef?: VrcxGroup) {
           D.memberRoles.push(role);
         }
       }
-      void groupStore.getAllGroupPosts({ groupId }).catch(logError);
+      if (!existingRef) {
+        loadGroupPostsAndCalendar(groupId);
+      }
       D.isGetGroupDialogGroupLoading = true;
       const canManageInstances = hasGroupPermission(ref, "group-instance-manage");
       const instancesPromise: Promise<(GroupDialogInstanceJson | GroupModerationInstanceJson)[]> = canManageInstances
@@ -405,7 +429,6 @@ export function getGroupDialogGroup(groupId: string, existingRef?: VrcxGroup) {
           }
         })
         .catch(logError);
-      getGroupDialogCalendar(groupId);
     }
     nextTick(() => (D.isGetGroupDialogGroupLoading = false)).catch(logError);
     return result.args ?? result;

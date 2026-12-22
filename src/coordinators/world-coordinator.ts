@@ -3,7 +3,7 @@ import { toast } from "vue-sonner";
 import { i18n } from "../plugins/i18n";
 import type { SearchWorlds } from "vrchat";
 
-import { createDefaultWorldRef, type WorldPatch } from "../shared/utils/world-transforms";
+import { createDefaultWorldRef, type WorldPatch, type WorldRef } from "../shared/utils/world-transforms";
 import { evictMapCache } from "../shared/utils/cache-utils";
 import { getAvailablePlatforms } from "../shared/utils/platform-utils";
 import { getBundleDateSize } from "./cache-coordinator";
@@ -24,7 +24,7 @@ import { logFailure } from "../stores/log-failure";
 import { syncWorldSearchIndex, removeWorldSearchIndex } from "./search-index-coordinator";
 import { useUiStore } from "../stores/ui";
 import { useUserStore } from "../stores/user";
-import { useWorldStore } from "../stores/world";
+import { useWorldStore, type WorldDialogState } from "../stores/world";
 
 type WorldDialogOptions = {
   forceRefresh?: boolean;
@@ -37,11 +37,43 @@ function displayLabel(name: string | undefined, id: string): string {
   return id;
 }
 
+function applyWorldToDialog(dialog: WorldDialogState, ref: WorldRef) {
+  const favoriteStore = useFavoriteStore();
+  const { isPC, isQuest, isIos } = getAvailablePlatforms(ref.unityPackages);
+  dialog.ref = ref;
+  dialog.isFavorite = Boolean(favoriteStore.getCachedFavoritesByObjectId(dialog.id)) || favoriteStore.localWorldFavoritesList.includes(dialog.id);
+  dialog.avatarScalingDisabled = ref.tags.includes("feature_avatar_scaling_disabled");
+  dialog.focusViewDisabled = ref.tags.includes("feature_focus_view_disabled");
+  dialog.isPC = isPC;
+  dialog.isQuest = isQuest;
+  dialog.isIos = isIos;
+  useUiStore().setDialogCrumbLabel("world", dialog.id, displayLabel(ref.name, dialog.id));
+}
+
+function loadWorldDialogExtras(worldId: string) {
+  const D = useWorldStore().worldDialog;
+  queryRequest
+    .fetch("worldPersistData", { worldId })
+    .then((args) => {
+      if (worldId === D.id && D.visible) {
+        D.hasPersistData = args.json !== false;
+      }
+    })
+    .catch(logFailure("Failed to load world persist data:"));
+  worldRequest
+    .getWorldRating({ worldId })
+    .then((args) => {
+      if (worldId === D.id) {
+        D.rating = args.json?.value ?? null;
+      }
+    })
+    .catch(logFailure("Failed to load world rating:"));
+}
+
 export function showWorldDialog(tag: string, shortName: string | null = null, options: WorldDialogOptions = {}) {
   const worldStore = useWorldStore();
   const uiStore = useUiStore();
   const instanceStore = useInstanceStore();
-  const favoriteStore = useFavoriteStore();
   const locationStore = useLocationStore();
   const t = i18n.global.t;
 
@@ -141,16 +173,26 @@ export function showWorldDialog(tag: string, shortName: string | null = null, op
       }
     })
     .catch(logFailure("Failed to load world crowd:"));
-  const loadWorldRequest = worldRequest.getWorld({
-    worldId: L.worldId,
-  });
+  const worldId = L.worldId;
+  const cachedRef = worldStore.cachedWorlds.get(worldId);
+  if (cachedRef) {
+    applyWorldToDialog(D, cachedRef);
+  } else {
+    D.ref = {};
+  }
+  const loadWorldRequest = worldRequest.getWorld({ worldId });
+  if (cachedRef) {
+    loadWorldDialogExtras(worldId);
+  }
   loadWorldRequest
     .catch((err: unknown) => {
-      nextTick(() => (D.loading = false)).catch(logFailure("Failed to clear world dialog loading state:"));
-      D.id = "";
-      D.visible = false;
-      uiStore.jumpBackDialogCrumb();
-      toast.error(t("message.world.load_failed"));
+      if (D.id === worldId) {
+        nextTick(() => (D.loading = false)).catch(logFailure("Failed to clear world dialog loading state:"));
+        D.id = "";
+        D.visible = false;
+        uiStore.jumpBackDialogCrumb();
+        toast.error(t("message.world.load_failed"));
+      }
       throw err;
     })
     .then((args) => {
@@ -158,41 +200,13 @@ export function showWorldDialog(tag: string, shortName: string | null = null, op
       if (D.id !== ref.id) {
         return;
       }
-      D.ref = ref;
-      uiStore.setDialogCrumbLabel("world", D.id, displayLabel(D.ref.name, D.id));
+      applyWorldToDialog(D, ref);
       D.visible = true;
       D.loading = false;
-      D.isFavorite = Boolean(favoriteStore.getCachedFavoritesByObjectId(D.id));
-      if (!D.isFavorite) {
-        D.isFavorite = favoriteStore.localWorldFavoritesList.includes(D.id);
-      }
-      const { isPC, isQuest, isIos } = getAvailablePlatforms(ref.unityPackages);
-      D.avatarScalingDisabled = ref.tags.includes("feature_avatar_scaling_disabled");
-      D.focusViewDisabled = ref.tags.includes("feature_focus_view_disabled");
-      D.isPC = isPC;
-      D.isQuest = isQuest;
-      D.isIos = isIos;
       worldStore.updateVRChatWorldCache();
-      queryRequest
-        .fetch("worldPersistData", {
-          worldId: D.id,
-        })
-        .then((args) => {
-          if (args.params.worldId === worldStore.worldDialog.id && worldStore.worldDialog.visible) {
-            worldStore.worldDialog.hasPersistData = args.json !== false;
-          }
-        })
-        .catch(logFailure("Failed to load world persist data:"));
-      worldRequest
-        .getWorldRating({ worldId: D.id })
-        .then((args) => {
-          if (args.params.worldId === D.id) {
-            D.rating = args.json?.value ?? null;
-          }
-        })
-        .catch((err: unknown) => {
-          console.error("Failed to load world rating:", err);
-        });
+      if (!cachedRef) {
+        loadWorldDialogExtras(ref.id);
+      }
     })
     .catch(logFailure("Failed to apply world dialog:"));
 }

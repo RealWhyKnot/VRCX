@@ -8,7 +8,6 @@ import { getWorldName } from "../shared/utils/world";
 import { getUserMemo } from "./memo-coordinator";
 import { avatarRequest } from "../api/avatar";
 import { queryRequest } from "../api/query-request";
-import { userRequest } from "../api/user";
 import { requestJson } from "../api/request-json";
 import { processBulk } from "../services/request";
 import { AppDebug } from "../services/app-config";
@@ -30,8 +29,8 @@ import { useSearchStore } from "../stores/search";
 import { removeAvatarFromCache } from "./avatar-coordinator";
 import { useUiStore } from "../stores/ui";
 import { useUserStore } from "../stores/user";
-import type { UserDialogTrustChange } from "../stores/user-state";
-import { refreshStaleUserProfile } from "./user-profile-apply";
+import type { UserDialogState, UserDialogTrustChange } from "../stores/user-state";
+import { fetchDialogProfile, refreshStaleUserProfile } from "./user-profile-apply";
 
 export const getRobotUrl = () => `${AppDebug.endpointDomain}/file/file_0e8c4e32-7444-44ea-ade4-313c010d4bae/1/file`;
 
@@ -50,15 +49,50 @@ export type BioFeed = {
   previousBioLinks: string[];
 };
 
+function applyUserRelationship(dialog: UserDialogState, ref: Partial<VrcxUser>) {
+  const favoriteStore = useFavoriteStore();
+  const currentUserId = useUserStore().currentUser.id;
+  const moderations = new Set<string>();
+  for (const moderation of useModerationStore().cachedPlayerModerations.values()) {
+    if (moderation.targetUserId === dialog.id && moderation.sourceUserId === currentUserId) {
+      moderations.add(moderation.type);
+    }
+  }
+  dialog.friend = useFriendStore().friends.get(dialog.id);
+  dialog.isFriend = Boolean(dialog.friend);
+  dialog.note = ref.note ?? "";
+  dialog.incomingRequest = ref.friendRequestStatus === "incoming";
+  dialog.outgoingRequest = ref.friendRequestStatus === "outgoing";
+  dialog.isBlock = moderations.has("block");
+  dialog.isMute = moderations.has("mute");
+  dialog.isInteractOff = moderations.has("interactOff");
+  dialog.isMuteChat = moderations.has("muteChat");
+  dialog.isFavorite = Boolean(favoriteStore.getCachedFavoritesByObjectId(dialog.id) ?? favoriteStore.isInAnyLocalFriendGroup(dialog.id));
+}
+
+function loadRepresentedGroup(userId: string) {
+  const D = useUserStore().userDialog;
+  void queryRequest
+    .fetch("representedGroup", { userId })
+    .then((args) => {
+      if (D.id === userId) {
+        handleGroupRepresented(args);
+      }
+    })
+    .catch((err: unknown) => {
+      if (D.id === userId) {
+        D.isRepresentedGroupLoading = false;
+      }
+      logError(err);
+    });
+}
+
 export function showUserDialog(userId: unknown) {
   if (!userId || typeof userId !== "string" || userId === "usr_00000000-0000-0000-0000-000000000000") {
     return;
   }
   const userStore = useUserStore();
   const uiStore = useUiStore();
-  const friendStore = useFriendStore();
-  const moderationStore = useModerationStore();
-  const favoriteStore = useFavoriteStore();
   const locationStore = useLocationStore();
   const appearanceSettingsStore = useAppearanceSettingsStore();
   const t = i18n.global.t;
@@ -77,10 +111,11 @@ export function showUserDialog(userId: unknown) {
     return;
   }
   D.id = userId;
-  D.ref = {};
+  const cachedRef = userStore.cachedUsers.get(userId);
+  D.ref = cachedRef ?? {};
   D.publicProfileRef = {};
   D.memo = "";
-  D.note = "";
+  applyUserRelationship(D, D.ref);
   void getUserMemo(userId)
     .then((memo) => {
       if (memo.userId === userId) {
@@ -148,17 +183,24 @@ export function showUserDialog(userId: unknown) {
       .catch(logError);
   }
   updateUserDialogProfile();
+  if (cachedRef) {
+    uiStore.setDialogCrumbLabel("user", userId, cachedRef.displayName || userId);
+    userStore.applyUserDialogLocation();
+    loadRepresentedGroup(userId);
+  }
   void AppApi.SendIpc("ShowUserDialog", userId).catch(logError);
   void queryRequest
     .fetch("user", {
       userId,
     })
     .catch((err: unknown) => {
-      D.loading = false;
-      D.id = "";
-      D.visible = false;
-      uiStore.jumpBackDialogCrumb();
-      toast.error(t("message.user.load_failed"));
+      if (D.id === userId) {
+        D.loading = false;
+        D.id = "";
+        D.visible = false;
+        uiStore.jumpBackDialogCrumb();
+        toast.error(t("message.user.load_failed"));
+      }
       throw err;
     })
     .then((args) => {
@@ -167,34 +209,7 @@ export function showUserDialog(userId: unknown) {
 
         D.ref = args.ref;
         uiStore.setDialogCrumbLabel("user", D.id, args.ref.displayName ? args.ref.displayName : D.id);
-        D.friend = friendStore.friends.get(D.id);
-        D.isFriend = Boolean(D.friend);
-        D.note = args.ref.note ?? "";
-        D.incomingRequest = false;
-        D.outgoingRequest = false;
-        D.isBlock = false;
-        D.isMute = false;
-        D.isInteractOff = false;
-        D.isMuteChat = false;
-        for (const ref of moderationStore.cachedPlayerModerations.values()) {
-          if (ref.targetUserId === D.id && ref.sourceUserId === currentUser.id) {
-            if (ref.type === "block") {
-              D.isBlock = true;
-            } else if (ref.type === "mute") {
-              D.isMute = true;
-            } else if (ref.type === "interactOff") {
-              D.isInteractOff = true;
-            } else if (ref.type === "muteChat") {
-              D.isMuteChat = true;
-            }
-          }
-        }
-        D.isFavorite = Boolean(favoriteStore.getCachedFavoritesByObjectId(D.id) ?? favoriteStore.isInAnyLocalFriendGroup(D.id));
-        if (args.ref.friendRequestStatus === "incoming") {
-          D.incomingRequest = true;
-        } else if (args.ref.friendRequestStatus === "outgoing") {
-          D.outgoingRequest = true;
-        }
+        applyUserRelationship(D, args.ref);
         let isInCurrentWorld = false;
         if (locationStore.lastLocation.playerList.has(args.ref.id)) {
           isInCurrentWorld = true;
@@ -284,12 +299,9 @@ export function showUserDialog(userId: unknown) {
             })
             .catch(logError);
         }
-        void queryRequest
-          .fetch("representedGroup", { userId })
-          .then((args1) => {
-            handleGroupRepresented(args1);
-          })
-          .catch(logError);
+        if (!cachedRef) {
+          loadRepresentedGroup(userId);
+        }
         D.visible = true;
         userStore.applyUserDialogLocation(true);
       }
@@ -304,8 +316,7 @@ export function updateUserDialogProfile() {
   const D = userStore.userDialog;
   const appearanceSettingsStore = useAppearanceSettingsStore();
   D.publicProfileRef = userStore.cachedProfiles.get(D.id);
-  userRequest
-    .getPublicProfile({ userId: D.id })
+  fetchDialogProfile(D.id)
     .then((args1) => {
       if (args1.params.userId !== D.id) {
         return;
