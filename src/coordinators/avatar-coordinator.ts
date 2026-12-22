@@ -13,7 +13,7 @@ import { sanitizeEntityJson } from "../shared/utils/entity-transforms";
 import { avatarRequest } from "../api/avatar";
 import { miscRequest } from "../api/misc";
 import { queryRequest } from "../api/query-request";
-import { logWebRequest } from "../services/app-config";
+import { requestAvatarProvider } from "../services/avatar-provider-request";
 import { database } from "../services/database";
 import { patchAvatarFromEvent } from "../queries/entity-cache";
 import { processBulk } from "../services/request";
@@ -31,7 +31,7 @@ import { useUiStore } from "../stores/ui";
 import { useUserStore } from "../stores/user";
 import { useVRCXUpdaterStore } from "../stores/vrcx-updater";
 
-import { webApiService } from "../services/webapi";
+const UNEXPECTED_PROVIDER_RESPONSE = "The provider returned an unexpected response";
 
 type AvatarInput = AvatarPatch & {
   id: string;
@@ -86,13 +86,6 @@ function clearDialogLoadingNextTick(avatarDialog: AvatarDialogTarget) {
   nextTick(() => {
     avatarDialog.loading = false;
   }).catch(logFailure("Clearing the avatar dialog loading state failed:"));
-}
-
-function remoteProviderHeaders(vrcxId: string) {
-  return {
-    Referer: "https://vrcx.app",
-    "VRCX-ID": vrcxId,
-  };
 }
 
 export function applyAvatar(json: AvatarInput) {
@@ -337,24 +330,17 @@ export async function lookupAvatars(type: string, search: string) {
   if (type === "search") {
     try {
       const url = `${avatarProviderStore.avatarRemoteDatabaseProvider}?${type}=${encodeURIComponent(search)}&n=5000`;
-      const response = await webApiService.execute({
-        url,
-        method: "GET",
-        headers: remoteProviderHeaders(vrcxUpdaterStore.vrcxId),
-      });
-      const json: unknown = JSON.parse(response.data);
-      logWebRequest("[EXTERNAL GET]", url, `(${response.status})`, json);
-      if (response.status === 200 && Array.isArray(json)) {
-        json.forEach((avatar: unknown) => {
-          if (!isRecord(avatar)) return;
-          const ref = createRemoteAvatar(avatar);
-          if (!avatars.has(String(avatar["Id"]))) {
-            avatars.set(ref.id, ref);
-          }
-        });
-      } else {
-        throw new Error(`Error: ${response.data}`);
+      const json = await requestAvatarProvider(url, vrcxUpdaterStore.vrcxId);
+      if (!Array.isArray(json)) {
+        throw new TypeError(UNEXPECTED_PROVIDER_RESPONSE);
       }
+      json.forEach((avatar: unknown) => {
+        if (!isRecord(avatar)) return;
+        const ref = createRemoteAvatar(avatar);
+        if (!avatars.has(String(avatar["Id"]))) {
+          avatars.set(ref.id, ref);
+        }
+      });
     } catch (err: unknown) {
       const msg = `Avatar search failed for ${search} with ${avatarProviderStore.avatarRemoteDatabaseProvider}\n${String(err)}`;
       console.error(msg);
@@ -404,17 +390,8 @@ async function lookupAvatarByFileId(providerUrl: string, fileId: string): Promis
 
   try {
     const url = `${providerUrl}?fileId=${encodeURIComponent(fileId)}`;
-    const response = await webApiService.execute({
-      url,
-      method: "GET",
-      headers: remoteProviderHeaders(vrcxUpdaterStore.vrcxId),
-    });
-    const json: unknown = JSON.parse(response.data);
-    logWebRequest("[EXTERNAL GET]", url, `(${response.status})`, json);
-    if (response.status === 200 && isRecord(json)) {
-      return createRemoteAvatar(json);
-    }
-    return null;
+    const json = await requestAvatarProvider(url, vrcxUpdaterStore.vrcxId);
+    return isRecord(json) ? createRemoteAvatar(json) : null;
   } catch {
     return null;
   }
@@ -429,21 +406,14 @@ async function lookupAvatarsByAuthor(providerUrl: string, authorId: string): Pro
   }
   const url = `${providerUrl}?authorId=${encodeURIComponent(authorId)}`;
   try {
-    const response = await webApiService.execute({
-      url,
-      method: "GET",
-      headers: remoteProviderHeaders(vrcxUpdaterStore.vrcxId),
-    });
-    const json: unknown = JSON.parse(response.data);
-    logWebRequest("[EXTERNAL GET]", url, `(${response.status})`, json);
-    if (response.status === 200 && Array.isArray(json)) {
-      json.forEach((avatar: unknown) => {
-        if (!isRecord(avatar)) return;
-        avatars.push(createRemoteAvatar(avatar));
-      });
-    } else {
-      throw new Error(`Error: ${response.data}`);
+    const json = await requestAvatarProvider(url, vrcxUpdaterStore.vrcxId);
+    if (!Array.isArray(json)) {
+      throw new TypeError(UNEXPECTED_PROVIDER_RESPONSE);
     }
+    json.forEach((avatar: unknown) => {
+      if (!isRecord(avatar)) return;
+      avatars.push(createRemoteAvatar(avatar));
+    });
   } catch (err: unknown) {
     const msg = `Avatar lookup failed for ${authorId} with ${url}\n${String(err)}`;
     console.error(msg);
