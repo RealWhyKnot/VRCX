@@ -167,7 +167,7 @@
       "unknown_world": "Unknown World",
       "feed_online": "online",
       "feed_offline": "offline",
-      "feed_avatar": "â†’",
+      "feed_avatar": "→",
       "feed_bio": "updated bio",
       "instance_players": "players",
       "instance_not_in_game": "Not in game",
@@ -3922,7 +3922,7 @@
         },
         "quick_search": {
           "title": "Quick Search",
-          "description": "Press Ctrl+K (âŒ˜+K on Mac) to instantly search for users, worlds, and avatars"
+          "description": "Press Ctrl+K (⌘+K on Mac) to instantly search for users, worlds, and avatars"
         }
       },
       "cta": "Get Started"
@@ -3943,7 +3943,7 @@
           "items": {
             "quick_search": {
               "title": "Quick Search",
-              "description": "Press Ctrl+K (âŒ˜K) to find users, worlds, groups, and avatars."
+              "description": "Press Ctrl+K (⌘K) to find users, worlds, groups, and avatars."
             },
             "local_favorite_groups": {
               "title": "Local Favorites",
