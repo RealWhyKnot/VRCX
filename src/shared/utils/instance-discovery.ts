@@ -1,3 +1,5 @@
+import { replaceBioSymbols } from "./base/string";
+
 export type DiscoverMode = "active" | "match" | "population" | "random";
 
 export type DiscoverFilters = {
@@ -69,6 +71,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function text(source: Record<string, unknown>, key: string): string {
   const value = source[key];
   return typeof value === "string" ? value : "";
+}
+
+function cleanText(source: Record<string, unknown>, key: string): string {
+  return replaceBioSymbols(source[key]);
 }
 
 function count(source: Record<string, unknown>, key: string): number {
@@ -160,14 +166,15 @@ export function toDiscoveredInstance(json: unknown): DiscoveredInstance | undefi
   const capacity = count(json, "capacity") || count(world, "capacity");
   const userCount = count(json, "userCount") || count(json, "n_users");
   const rawAuthorId = text(world, "authorId");
+  const ownerId = text(json, "ownerId");
   return {
     location,
     worldId,
     instanceId,
     shortName: text(json, "shortName"),
-    displayName: text(json, "displayName"),
-    description: text(json, "description"),
-    worldName: text(world, "name") || worldId,
+    displayName: cleanText(json, "displayName"),
+    description: cleanText(json, "description"),
+    worldName: cleanText(world, "name") || worldId,
     worldAuthorId: rawAuthorId.startsWith("usr_") ? rawAuthorId : "",
     worldAuthorName: text(world, "authorName"),
     worldImageUrl: text(world, "thumbnailImageUrl") || text(world, "imageUrl"),
@@ -180,8 +187,8 @@ export function toDiscoveredInstance(json: unknown): DiscoveredInstance | undefi
     isFull: json["full"] === true || (capacity > 0 && userCount >= capacity),
     region: text(json, "region") || text(json, "photonRegion"),
     accessType: text(json, "accessType") || text(json, "type"),
-    ownerId: text(json, "ownerId"),
-    ownerName: text(json, "ownerName"),
+    ownerId,
+    ownerName: ownerId.startsWith("grp_") ? cleanText(json, "ownerName") : text(json, "ownerName"),
     ownerIconUrl: text(json, "ownerIconUrl"),
     categoryId: text(json, "categoryId"),
     vibeIds: textList(json, "vibeIds"),
