@@ -14,6 +14,7 @@ export type AvatarUnityPackage = { [K in keyof AvatarUnityPackageJson]?: AvatarU
 
 export type AvatarRef = Omit<AvatarJson, ReplacedAvatarKey> &
   Required<Pick<AvatarJson, Exclude<RequiredAvatarKey, "unityPackages">>> & {
+    major_updated_at?: string;
     unityPackages: AvatarUnityPackage[];
     highestPrice: number | null;
     lowestPrice: number | null;
@@ -42,6 +43,7 @@ export function createDefaultAvatarRef(json: AvatarPatch): AvatarRef {
     listingDate: null,
     lock: false,
     lowestPrice: null,
+    major_updated_at: "",
     name: "",
     pendingUpload: false,
     performance: {},

@@ -51,8 +51,22 @@
               <ItemDescription v-if="item.description" class="text-xs truncate" :title="item.description">
                 {{ item.description }}
               </ItemDescription>
+              <ItemDescription v-if="creatorOf(item.attribution)" class="text-xs truncate">
+                <button
+                  v-if="creatorOf(item.attribution)?.userId"
+                  type="button"
+                  class="cursor-pointer truncate hover:underline focus-visible:outline-none focus-visible:underline"
+                  @click.stop="openCreator(item.attribution)"
+                >
+                  {{ creatorOf(item.attribution)?.label }}
+                </button>
+                <span v-else>{{ creatorOf(item.attribution)?.label }}</span>
+              </ItemDescription>
               <ItemDescription class="text-[11px] truncate font-mono">
                 {{ formatDateFilter(item.created_at, "long") }}
+              </ItemDescription>
+              <ItemDescription v-if="item.last_equipped_at" class="text-[11px] truncate text-muted-foreground">
+                {{ t("dialog.gallery_icons.last_equipped") }}: {{ formatDateFilter(item.last_equipped_at, "short") }}
               </ItemDescription>
               <ItemDescription class="text-xs">{{ item.itemTypeLabel || item.itemType }}</ItemDescription>
             </ItemContent>
@@ -86,6 +100,7 @@ import SelectTrigger from "@/components/ui/select/SelectTrigger.vue";
 import SelectValue from "@/components/ui/select/SelectValue.vue";
 import Spinner from "@/components/ui/spinner/Spinner.vue";
 import { formatDateFilter } from "../../../coordinators/date-coordinator";
+import { showUserDialog } from "../../../coordinators/user-coordinator";
 import { useGalleryInventory } from "../composables/use-gallery-inventory";
 import GalleryCardMedia from "./GalleryCardMedia.vue";
 
@@ -101,4 +116,27 @@ const {
   consumeInventoryBundle,
   redeemReward,
 } = useGalleryInventory();
+
+function creatorOf(attribution: unknown): { userId: string; label: string } | null {
+  if (typeof attribution !== "object" || attribution === null || !("creator" in attribution)) {
+    return null;
+  }
+  const creator: unknown = Reflect.get(attribution, "creator");
+  if (typeof creator !== "object" || creator === null) {
+    return null;
+  }
+  const rawUserId: unknown = Reflect.get(creator, "userId");
+  const rawCustomName: unknown = Reflect.get(creator, "customName");
+  const userId = typeof rawUserId === "string" ? rawUserId : "";
+  const customName = typeof rawCustomName === "string" ? rawCustomName : "";
+  const label = customName || userId;
+  return label ? { userId, label } : null;
+}
+
+function openCreator(attribution: unknown) {
+  const creator = creatorOf(attribution);
+  if (creator?.userId) {
+    showUserDialog(creator.userId);
+  }
+}
 </script>

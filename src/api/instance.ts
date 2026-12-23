@@ -1,5 +1,14 @@
 import type { Instance, InstanceShortNameResponse, SentNotification } from "vrchat";
-import type { InstanceCategory, InstanceCount, InstanceVibe, Json, RequestOptions, VrcxCreateInstanceRequest, VrcxUpdateInstanceRequest } from "../types/vrcx";
+import type {
+  InstanceCategory,
+  InstanceCount,
+  InstanceOptions,
+  InstanceVibe,
+  Json,
+  RequestOptions,
+  VrcxCreateInstanceRequest,
+  VrcxUpdateInstanceRequest,
+} from "../types/vrcx";
 import { toast } from "vue-sonner";
 
 import { i18n } from "../plugins/i18n";
@@ -171,6 +180,16 @@ const instanceRequest = {
       return {
         json,
         params,
+      };
+    });
+  },
+
+  getInstanceOptions(): Promise<{ json: InstanceOptions }> {
+    return requestObject<InstanceOptions>("instanceOptions", {
+      method: "GET",
+    }).then((json) => {
+      return {
+        json,
       };
     });
   },

@@ -1,6 +1,8 @@
 import { useKnownFaces } from "../composables/use-instance-faces";
 import { database } from "../services/database";
+import { extractFileId } from "../shared/utils/file-utils";
 import type { DiscoveredInstance } from "../shared/utils/instance-discovery";
+import type { InstanceFriendOccupant } from "../types/vrcx";
 import { getGroupName } from "../shared/utils/group";
 import {
   buildSightingPeople,
@@ -169,6 +171,20 @@ export function recordSighting(instance: SightedInstance, source: SightingSource
     .catch(logError);
 }
 
+function friendOccupantPeople(occupants: readonly InstanceFriendOccupant[] | undefined): SightedPerson[] {
+  if (!occupants?.length) {
+    return [];
+  }
+  return occupants
+    .filter((occupant) => occupant.id && occupant.displayName)
+    .map((occupant) => ({
+      userId: occupant.id,
+      fileId: extractFileId(occupant.iconUrl),
+      displayName: occupant.displayName,
+      isFriend: true,
+    }));
+}
+
 export function recordDiscoveredSightings(instances: readonly DiscoveredInstance[], source: "discover" | "active"): void {
   for (const instance of instances) {
     recordSighting(
@@ -181,6 +197,7 @@ export function recordDiscoveredSightings(instances: readonly DiscoveredInstance
         userCount: instance.userCount,
         capacity: instance.capacity,
         iconUrls: [...instance.friendIconUrls, ...instance.userIconUrls],
+        players: friendOccupantPeople(instance.friendOccupants),
       },
       source
     );
@@ -194,6 +211,8 @@ type AppliedInstance = {
   userCount?: number | undefined;
   n_users?: number | undefined;
   capacity?: number | undefined;
+  friendIcons?: readonly string[] | undefined;
+  friendOccupants?: readonly InstanceFriendOccupant[] | undefined;
   userIcons?: readonly string[] | undefined;
   world: { name?: string | undefined };
 };
@@ -224,8 +243,8 @@ export function recordAppliedInstance(instance: AppliedInstance): void {
       ownerName: "",
       userCount: instance.userCount ?? instance.n_users ?? 0,
       capacity: instance.capacity ?? 0,
-      iconUrls: instance.userIcons ?? [],
-      players: playersHere(instance.location),
+      iconUrls: [...(instance.friendIcons ?? []), ...(instance.userIcons ?? [])],
+      players: mergeSightingPeople(playersHere(instance.location), friendOccupantPeople(instance.friendOccupants)),
     },
     "applied"
   );

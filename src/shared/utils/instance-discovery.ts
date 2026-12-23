@@ -1,4 +1,5 @@
 import { replaceBioSymbols } from "./base/string";
+import type { InstanceFriendOccupant } from "../../types/vrcx";
 
 export type DiscoverMode = "active" | "match" | "population" | "random";
 
@@ -29,6 +30,7 @@ export type DiscoveredInstance = {
   queueSize: number;
   friendCount: number;
   friendIconUrls: string[];
+  friendOccupants: InstanceFriendOccupant[];
   userIconUrls: string[];
   isFull: boolean;
   region: string;
@@ -110,9 +112,30 @@ function iconList(source: Record<string, unknown>, key: string): string[] {
   return Array.isArray(value) ? value.map(iconUrl).filter((url) => url.startsWith("https://")) : [];
 }
 
-function listLength(source: Record<string, unknown>, key: string): number {
-  const value = source[key];
-  return Array.isArray(value) ? value.length : 0;
+function friendOccupantList(source: Record<string, unknown>): InstanceFriendOccupant[] {
+  const value = source["friendOccupants"];
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  const occupants: InstanceFriendOccupant[] = [];
+  const seen = new Set<string>();
+  for (const item of value) {
+    if (!isRecord(item)) {
+      continue;
+    }
+    const id = text(item, "id");
+    const displayName = text(item, "displayName");
+    if (!id || !displayName || seen.has(id)) {
+      continue;
+    }
+    seen.add(id);
+    occupants.push({
+      id,
+      displayName,
+      iconUrl: text(item, "iconUrl"),
+    });
+  }
+  return occupants;
 }
 
 export function clampOccupants(value: unknown): number {
@@ -167,6 +190,16 @@ export function toDiscoveredInstance(json: unknown): DiscoveredInstance | undefi
   const userCount = count(json, "userCount") || count(json, "n_users");
   const rawAuthorId = text(world, "authorId");
   const ownerId = text(json, "ownerId");
+  const friendOccupants = friendOccupantList(json);
+  const friendIconUrls = iconList(json, "friendIcons");
+  if (friendIconUrls.length === 0 && friendOccupants.length > 0) {
+    for (const occupant of friendOccupants) {
+      if (occupant.iconUrl.startsWith("https://")) {
+        friendIconUrls.push(occupant.iconUrl);
+      }
+    }
+  }
+  const rawFriendIcons = Array.isArray(json["friendIcons"]) ? json["friendIcons"].length : 0;
   return {
     location,
     worldId,
@@ -181,8 +214,9 @@ export function toDiscoveredInstance(json: unknown): DiscoveredInstance | undefi
     userCount,
     capacity,
     queueSize: count(json, "queueSize"),
-    friendCount: listLength(json, "friendIcons"),
-    friendIconUrls: iconList(json, "friendIcons"),
+    friendCount: Math.max(friendOccupants.length, rawFriendIcons),
+    friendIconUrls,
+    friendOccupants,
     userIconUrls: iconList(json, "userIcons"),
     isFull: json["full"] === true || (capacity > 0 && userCount >= capacity),
     region: text(json, "region") || text(json, "photonRegion"),

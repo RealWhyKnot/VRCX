@@ -5,14 +5,13 @@ import type {
   CurrentUser,
   DeveloperType,
   InventoryTemplate,
-  ProductPurchase,
   PublicProfile,
   UserClientConfig,
   UserState,
   UserStatus,
   ProfileTheme,
 } from "vrchat";
-import type { Json, ParsedLocation, VrcxInstance, VrcxUser } from "../types/vrcx";
+import type { Json, ParsedLocation, VrcxInstance, VrcxProductPurchase, VrcxUser } from "../types/vrcx";
 import type { SightingSummary } from "../services/database/sightings";
 import type { FriendContext } from "./friend-types";
 
@@ -339,7 +338,7 @@ export type UserStoreNotesState = {
   notes: Map<string, string>;
 };
 
-export type CachedProductPurchase = Json<ProductPurchase>;
+export type CachedProductPurchase = VrcxProductPurchase;
 
 export type CachedCosmetic = Json<InventoryTemplate>;
 

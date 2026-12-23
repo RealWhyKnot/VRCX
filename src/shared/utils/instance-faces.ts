@@ -1,4 +1,5 @@
 import { extractFileId } from "./file-utils";
+import type { InstanceFriendOccupant } from "../../types/vrcx";
 
 export type KnownUser = {
   id: string;
@@ -22,6 +23,7 @@ export type FaceSource = {
   location: string;
   userCount: number;
   friendIconUrls: string[];
+  friendOccupants?: readonly InstanceFriendOccupant[] | undefined;
   userIconUrls: string[];
 };
 
@@ -80,6 +82,26 @@ export function buildInstanceFaces(
       shownFiles.add(extractFileId(url));
     }
   }
+  for (const occupant of source.friendOccupants ?? []) {
+    if (!occupant.id || !occupant.displayName) {
+      continue;
+    }
+    if (!shownUsers.has(occupant.id)) {
+      shownUsers.add(occupant.id);
+      faces.push({
+        kind: "known",
+        key: occupant.id,
+        userId: occupant.id,
+        name: occupant.displayName,
+        iconUrl: occupant.iconUrl,
+        isFriend: true,
+      });
+    }
+    const fileId = extractFileId(occupant.iconUrl);
+    if (fileId) {
+      shownFiles.add(fileId);
+    }
+  }
   const lists: readonly (readonly [readonly string[], boolean])[] = [
     [source.friendIconUrls, true],
     [source.userIconUrls, false],
@@ -128,6 +150,8 @@ export function readFileOwner(file: unknown): FileOwner {
 
 export type InstancePeopleSource = {
   userCount?: number | undefined;
+  friendIcons?: readonly string[] | undefined;
+  friendOccupants?: readonly InstanceFriendOccupant[] | undefined;
   userIcons?: readonly string[] | undefined;
 };
 
@@ -138,6 +162,11 @@ export function peopleNamesAt(
   owners: ReadonlyMap<string, FaceOwner>
 ): string[] {
   const names = new Set(friendsHere.map((friend) => friend.name));
+  for (const occupant of source.friendOccupants ?? []) {
+    if (occupant.displayName) {
+      names.add(occupant.displayName);
+    }
+  }
   for (const url of [...source.friendIconUrls, ...source.userIconUrls]) {
     const fileId = extractFileId(url);
     const owner = owners.get(fileId);
@@ -153,7 +182,8 @@ export function instanceFaceSource(location: string, instance: InstancePeopleSou
   return {
     location,
     userCount: instance?.userCount ?? 0,
-    friendIconUrls: [],
+    friendIconUrls: (instance?.friendIcons ?? []).filter((url) => typeof url === "string" && url.startsWith("https://")),
+    friendOccupants: instance?.friendOccupants,
     userIconUrls: (instance?.userIcons ?? []).filter((url) => typeof url === "string" && url.startsWith("https://")),
   };
 }

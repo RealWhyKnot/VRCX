@@ -56,6 +56,16 @@
             <span class="text-right text-muted-foreground">{{ timeAgo(avatarDialog.ref.updated_at) }}</span>
           </div>
         </TooltipWrapper>
+        <TooltipWrapper
+          v-if="avatarDialog.ref.major_updated_at && avatarDialog.ref.major_updated_at !== avatarDialog.ref.updated_at"
+          side="right"
+          :content="formatDateFilter(avatarDialog.ref.major_updated_at, 'long')"
+        >
+          <div class="flex justify-between items-start gap-2 text-xs">
+            <span class="text-muted-foreground shrink-0">{{ t("dialog.avatar.info.major_updated") }}</span>
+            <span class="text-right text-muted-foreground">{{ timeAgo(avatarDialog.ref.major_updated_at) }}</span>
+          </div>
+        </TooltipWrapper>
         <TooltipWrapper side="right" :content="avatarTags" :disabled="!avatarTags">
           <div class="flex items-start justify-between gap-2 text-xs">
             <span class="text-muted-foreground shrink-0">{{ t("dialog.avatar.info.tags") }}</span>

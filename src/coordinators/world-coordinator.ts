@@ -39,7 +39,7 @@ function displayLabel(name: string | undefined, id: string): string {
 
 function applyWorldToDialog(dialog: WorldDialogState, ref: WorldRef) {
   const favoriteStore = useFavoriteStore();
-  const { isPC, isQuest, isIos } = getAvailablePlatforms(ref.unityPackages);
+  const { isPC, isQuest, isIos } = getAvailablePlatforms(ref.unityPackages, ref.supportedPlatforms);
   dialog.ref = ref;
   dialog.isFavorite = Boolean(favoriteStore.getCachedFavoritesByObjectId(dialog.id)) || favoriteStore.localWorldFavoritesList.includes(dialog.id);
   dialog.avatarScalingDisabled = ref.tags.includes("feature_avatar_scaling_disabled");
@@ -68,6 +68,21 @@ function loadWorldDialogExtras(worldId: string) {
       }
     })
     .catch(logFailure("Failed to load world rating:"));
+}
+
+function loadWorldOwnerFeedback(worldId: string, ref: WorldRef) {
+  const D = useWorldStore().worldDialog;
+  if (!ref.authorId || ref.authorId !== useUserStore().currentUser.id || !ref.version || ref.version <= 0) {
+    return;
+  }
+  worldRequest
+    .getWorldFeedback({ worldId, versionId: ref.version })
+    .then((args) => {
+      if (worldId === D.id) {
+        D.feedback = args.json ?? null;
+      }
+    })
+    .catch(logFailure("Failed to load world feedback:"));
 }
 
 export function showWorldDialog(tag: string, shortName: string | null = null, options: WorldDialogOptions = {}) {
@@ -126,6 +141,7 @@ export function showWorldDialog(tag: string, shortName: string | null = null, op
   D.isIos = false;
   D.hasPersistData = false;
   D.rating = null;
+  D.feedback = null;
   D.listings = [];
   D.memo = "";
   const LL = parseLocation(locationStore.lastLocation.location);
@@ -207,6 +223,7 @@ export function showWorldDialog(tag: string, shortName: string | null = null, op
       if (!cachedRef) {
         loadWorldDialogExtras(ref.id);
       }
+      loadWorldOwnerFeedback(ref.id, ref);
     })
     .catch(logFailure("Failed to apply world dialog:"));
 }

@@ -12,6 +12,7 @@ export type GalleryEmojiMetadata = {
 };
 
 export type GalleryInventoryItem = Json<InventoryItem> & {
+  last_equipped_at?: string | null | undefined;
   metadata: Json<InventoryItem["metadata"]> & GalleryEmojiMetadata;
 };
 

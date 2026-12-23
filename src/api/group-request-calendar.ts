@@ -20,12 +20,23 @@ import type {
 } from "vrchat";
 import type { GroupCalendarEventRequest, GroupEventEditParams } from "./group-request-types";
 
+export type CalendarDiscoverySort = "follows_descending" | "startTime_ascending" | "startTime_descending";
+
+export type CalendarDiscoveryOptions = {
+  requireLinkedInstance?: boolean | undefined;
+  upcomingSort?: CalendarDiscoverySort | undefined;
+};
+
+export type GroupCalendarPage = Json<PaginatedCalendarEventList> & {
+  nextCursor?: string | undefined;
+};
+
 export const groupCalendarRequest = {
   getGroupCalendar(
     groupId: string,
-    query?: Json<GetGroupCalendarEvents["query"]>
-  ): Promise<{ json: Json<PaginatedCalendarEventList>; params: { groupId: string } }> {
-    return requestJson<Json<PaginatedCalendarEventList>>(`calendar/${groupId}`, {
+    query?: Json<GetGroupCalendarEvents["query"]> & { nextCursor?: string | undefined }
+  ): Promise<{ json: GroupCalendarPage; params: { groupId: string } }> {
+    return requestJson<GroupCalendarPage>(`calendar/${groupId}`, {
       method: "GET",
       params: query,
     }).then((json) => {
@@ -78,13 +89,26 @@ export const groupCalendarRequest = {
     });
   },
 
-  discoverGroupCalendars(scope: Exclude<CalendarEventDiscoveryScope, "all">, nextCursor?: string): Promise<Json<CalendarEventDiscovery>> {
+  discoverGroupCalendars(
+    scope: Exclude<CalendarEventDiscoveryScope, "all">,
+    nextCursor?: string,
+    options?: CalendarDiscoveryOptions
+  ): Promise<Json<CalendarEventDiscovery>> {
+    const hasLinkedInstanceFilter = options?.requireLinkedInstance ? true : undefined;
+    const upcomingSort = scope === "upcoming" ? options?.upcomingSort : undefined;
     return fetchOnDemand(
-      ["calendar-discover", scope, nextCursor],
+      ["calendar-discover", scope, nextCursor, hasLinkedInstanceFilter, upcomingSort],
       () =>
         requestJson<Json<CalendarEventDiscovery>>("calendar/discover", {
           method: "GET",
-          params: nextCursor ? { nextCursor, n: 12 } : { scope, n: 12 },
+          params: nextCursor
+            ? { nextCursor, n: 12 }
+            : {
+                scope,
+                n: 12,
+                ...(hasLinkedInstanceFilter ? { requireLinkedInstance: true } : {}),
+                ...(upcomingSort ? { upcomingSort } : {}),
+              },
         }),
       scope === "live" ? 2 * 60_000 : 5 * 60_000
     );

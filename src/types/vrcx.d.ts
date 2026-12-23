@@ -10,7 +10,10 @@ import type {
   Instance,
   InstanceRegion,
   InstanceType,
+  InventoryItem,
   Notification,
+  ProductListingType,
+  ProductPurchase,
   Region,
   UpdateInstanceRequest,
   UpdateUserRequest,
@@ -141,9 +144,17 @@ export type VrcxGroup = {
 
 export type VrcxInstanceWorld = Partial<Omit<WorldRef, "slimInstances">> & { slimInstances?: unknown[] | undefined };
 
+export type InstanceFriendOccupant = {
+  id: string;
+  displayName: string;
+  iconUrl: string;
+};
+
 export type VrcxInstance = {
   creationLanguages?: string[];
   languagesIso639?: string[];
+  friendIcons?: string[];
+  friendOccupants?: InstanceFriendOccupant[];
   $fetchedAt: string;
   $disabledContentSettings: string[];
   type: InstanceType | "";
@@ -160,6 +171,14 @@ export type InstanceCount = {
   asOf: string;
   events: number;
   instances: number;
+  friends?: number;
+  friendIcons?: string[];
+  friendsEntryId?: string;
+};
+
+export type InstanceOptions = {
+  categories: InstanceCategory[];
+  vibes: InstanceVibe[];
 };
 
 export type InstanceCategory = {
@@ -207,9 +226,99 @@ export type MarketplaceAvatarSearchParams = {
 
 export type VrcxWorld = {
   aiDisclosure: string;
+  authorIconUrl?: string;
+  instanceNames?: Record<string, string>;
+  major_updated_at?: string;
+  pendingUpload?: boolean;
+  supportedPlatforms?: string[];
   $isLabs: boolean;
   slimInstances?: unknown[];
 } & Omit<Json<World>, "slimInstances">;
+
+export type WorldFeedback = {
+  reportCount: number;
+  reportReasons: unknown[];
+  reportScore: number;
+};
+
+export type EconomySubscription = {
+  groupIcon?: string;
+  groupId?: string;
+  groupName?: string;
+  listingCurrentlyAvailable?: boolean;
+  listingDescription?: string;
+  listingDisplayName: string;
+  listingId: string;
+  listingImageId?: string;
+  listingType?: ProductListingType;
+  sellerDisplayName: string;
+  sellerId: string;
+  subscriptionExpiry?: string;
+  subscriptionFirstStarted?: string;
+};
+
+export type HeldLicense = {
+  created?: string;
+  id: string;
+  isActive: boolean;
+  isCurrent?: boolean;
+  licenseHolderDisplayName?: string;
+  licenseHolderId?: string;
+  licenseHolderType?: string;
+  notes?: unknown[];
+  ownerDisplayName?: string;
+  ownerId?: string;
+  productId?: string;
+  productType?: string;
+  tags?: string[];
+  untilDate?: string | null;
+};
+
+export type VrcxProductPurchaseContext = {
+  groupIcon?: string;
+  groupId?: string;
+  groupName?: string;
+  locationType?: string;
+  worldId?: string;
+  worldName?: string;
+};
+
+export type VrcxProductPurchase = Omit<Json<ProductPurchase>, "purchaseContext"> & {
+  purchaseContext?: VrcxProductPurchaseContext;
+  purchaseOriginalEndDate?: string;
+  refundLedgerTransactionId?: number;
+  refundReason?: string;
+  refundReasonType?: string;
+  refundStatus?: string;
+  refundTokens?: number;
+  refundType?: string;
+  refunded?: boolean;
+  refundedBy?: string;
+  refundedOn?: string;
+  stackDuration?: number;
+  stackDurationType?: string;
+  stackPrice?: number;
+  stackQuantity?: number;
+  stackQuantityConsumed?: number;
+  stackQuantityUnconsumed?: number;
+  stackQuantityVoided?: number;
+  voided?: boolean;
+  voidedBy?: string;
+  voidedCompletely?: boolean;
+  voidedOn?: string;
+};
+
+export type VrcxInventoryAttribution = {
+  creator?: {
+    customName?: string;
+    userId?: string;
+  };
+};
+
+export type VrcxInventoryItem = Omit<Json<InventoryItem>, "attribution"> & {
+  attribution?: VrcxInventoryAttribution | null;
+  last_equipped_at?: string | null;
+};
 
 export type WorldRatingValue = "like" | "dislike";
 

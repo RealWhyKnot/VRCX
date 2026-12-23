@@ -1,5 +1,5 @@
 import type { File, LimitedWorld, SearchWorlds, World } from "vrchat";
-import type { Json, SaveWorldParams, WorldRating, WorldRatingValue } from "../types/vrcx";
+import type { Json, SaveWorldParams, WorldFeedback, WorldRating, WorldRatingValue } from "../types/vrcx";
 import { patchAndRefetchActiveQuery } from "../queries/entity-cache";
 import { queryKeys } from "../queries/keys";
 import { request } from "../services/request";
@@ -202,6 +202,21 @@ const worldRequest = {
     }).then((json) => {
       return {
         json: isObjectJson<WorldRating>(json) ? json : undefined,
+        params,
+      };
+    });
+  },
+
+  getWorldFeedback(params: {
+    worldId: string;
+    versionId: number;
+  }): Promise<{ json: WorldFeedback | undefined; params: { worldId: string; versionId: number } }> {
+    return request(`worlds/${params.worldId}/${params.versionId}/feedback`, {
+      method: "GET",
+      isNotFoundEmpty: true,
+    }).then((json) => {
+      return {
+        json: isObjectJson<WorldFeedback>(json) ? json : undefined,
         params,
       };
     });

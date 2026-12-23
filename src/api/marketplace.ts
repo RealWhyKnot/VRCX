@@ -5,12 +5,11 @@ import type {
   GetProductPurchases,
   GetStoreShelves,
   ProductListing,
-  ProductPurchase,
   ProductPurchaseHistory,
   StoreShelf,
   UserSubscription,
 } from "vrchat";
-import type { Json, MarketplaceAvatarSearchParams } from "../types/vrcx";
+import type { EconomySubscription, HeldLicense, Json, MarketplaceAvatarSearchParams, VrcxProductPurchase } from "../types/vrcx";
 import { useUserStore } from "../stores/user";
 import { request } from "../services/request";
 import { fetchOnDemand } from "./on-demand";
@@ -50,8 +49,8 @@ const marketplaceRequest = {
     });
   },
 
-  getProductPurchases(params: GetProductPurchases["query"]): Promise<{ json: Json<ProductPurchase>[]; params: GetProductPurchases["query"] }> {
-    return requestJson<Json<ProductPurchase>[]>("economy/purchases", {
+  getProductPurchases(params: GetProductPurchases["query"]): Promise<{ json: VrcxProductPurchase[]; params: GetProductPurchases["query"] }> {
+    return requestJson<VrcxProductPurchase[]>("economy/purchases", {
       method: "GET",
       params,
     }).then((json) => {
@@ -64,10 +63,18 @@ const marketplaceRequest = {
     });
   },
 
-  getProductListing(params: { listingId: string }): Promise<{ json: Json<ProductListing>; params: { listingId: string } }> {
+  getProductListing(params: {
+    listingId: string;
+    hydrateProducts?: boolean;
+    hydrateStores?: boolean;
+  }): Promise<{ json: Json<ProductListing>; params: { listingId: string; hydrateProducts?: boolean; hydrateStores?: boolean } }> {
     return requestJson<Json<ProductListing>>(`listing/${params.listingId}`, {
       method: "GET",
-      params: { hydrate: true },
+      params: {
+        hydrate: true,
+        ...(params.hydrateProducts ? { hydrateProducts: true } : {}),
+        ...(params.hydrateStores ? { hydrateStores: true } : {}),
+      },
     }).then((json) => {
       const args = {
         json,
@@ -81,8 +88,8 @@ const marketplaceRequest = {
     listingId: string;
     totalPrice: number;
     quantity: number;
-  }): Promise<{ json: Json<ProductPurchase>; params: { listingId: string; totalPrice: number; quantity: number } }> {
-    return requestJson<Json<ProductPurchase>>("economy/purchase/listing", {
+  }): Promise<{ json: VrcxProductPurchase; params: { listingId: string; totalPrice: number; quantity: number } }> {
+    return requestJson<VrcxProductPurchase>("economy/purchase/listing", {
       method: "POST",
       params,
     }).then((json) => {
@@ -98,8 +105,48 @@ const marketplaceRequest = {
     return fetchOnDemand(["subscription", userId], () => requestJson<Json<UserSubscription>[]>("auth/user/subscription", { method: "GET" }), 0);
   },
 
-  getEconomySubscriptions(params: { subscriberId: string; n?: number; offset?: number }) {
-    return requestJson<unknown>("economy/subscriptions", {
+  getEconomySubscriptions(params: {
+    subscriberId: string;
+    n?: number;
+    offset?: number;
+  }): Promise<{ json: EconomySubscription[]; params: { subscriberId: string; n?: number; offset?: number } }> {
+    return requestJson<EconomySubscription[]>("economy/subscriptions", {
+      method: "GET",
+      params,
+    }).then((json) => {
+      const args = {
+        json,
+        params,
+      };
+      return args;
+    });
+  },
+
+  getLicenses(params: {
+    licenseHolder?: string;
+    licenseHolderId?: string;
+    ownerId?: string;
+    forId?: string;
+    forType?: string;
+    forAction?: string;
+    isActive?: boolean;
+    n?: number;
+    offset?: number;
+  }): Promise<{
+    json: HeldLicense[];
+    params: {
+      licenseHolder?: string;
+      licenseHolderId?: string;
+      ownerId?: string;
+      forId?: string;
+      forType?: string;
+      forAction?: string;
+      isActive?: boolean;
+      n?: number;
+      offset?: number;
+    };
+  }> {
+    return requestJson<HeldLicense[]>("licenses", {
       method: "GET",
       params,
     }).then((json) => {

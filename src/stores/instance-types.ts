@@ -127,6 +127,7 @@ export type WorldDialogView = {
   id: string;
   ref: {
     slimInstances?: unknown[];
+    instanceNames?: Record<string, string>;
     capacity?: number;
   };
   $location: {

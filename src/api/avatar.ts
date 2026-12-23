@@ -19,9 +19,11 @@ import { requestJson } from "./request-json";
 import { applyCurrentUser } from "../coordinators/current-user-apply";
 
 const avatarRequest = {
-  getAvatar(params: { avatarId: string }): Promise<{ json: Json<Avatar>; params: { avatarId: string } }> {
+  getAvatar(params: { avatarId: string; getListingData?: boolean }): Promise<{ json: Json<Avatar>; params: { avatarId: string; getListingData?: boolean } }> {
+    const query = params.getListingData !== undefined ? { getListingData: params.getListingData } : undefined;
     return requestJson<Json<Avatar>>(`avatars/${params.avatarId}`, {
       method: "GET",
+      ...(query ? { params: query } : {}),
     }).then((json) => {
       const args = {
         json,

@@ -290,10 +290,14 @@
 
     <SettingsGroup :title="t('view.settings.advanced_groups.diagnostics.header')">
       <SettingsItem :label="t('view.profile.game_info.online_users')">
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <span v-if="visits !== null" class="text-sm text-muted-foreground">{{ t("view.profile.game_info.user_online", { count: visits }) }}</span>
           <span v-if="instanceCount !== null" class="text-sm text-muted-foreground">{{
             t("view.profile.game_info.instances_active", { count: instanceCount })
+          }}</span>
+          <span v-if="eventCount !== null" class="text-sm text-muted-foreground">{{ t("view.profile.game_info.events_active", { count: eventCount }) }}</span>
+          <span v-if="friendInstanceCount !== null" class="text-sm text-muted-foreground">{{
+            t("view.profile.game_info.friends_active", { count: friendInstanceCount })
           }}</span>
           <Button size="sm" variant="outline" @click="getVisits">{{ t("common.actions.refresh") }}</Button>
         </div>
@@ -443,6 +447,8 @@ const {
 const configTreeData = ref<CachedConfig>({});
 const visits = ref<number | null>(null);
 const instanceCount = ref<number | null>(null);
+const eventCount = ref<number | null>(null);
+const friendInstanceCount = ref<number | null>(null);
 const selectedPurgePeriod = ref("180");
 const isPurgeDialogVisible = ref(false);
 
@@ -492,6 +498,8 @@ function getVisits() {
     .fetch("instanceCount")
     .then((args) => {
       instanceCount.value = args.json.instances;
+      eventCount.value = typeof args.json.events === "number" ? args.json.events : null;
+      friendInstanceCount.value = typeof args.json.friends === "number" ? args.json.friends : null;
     })
     .catch(logError);
 }

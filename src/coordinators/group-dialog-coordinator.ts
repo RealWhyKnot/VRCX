@@ -347,30 +347,58 @@ export function showGroupRolesDialog(groupId: string) {
   D.visible = true;
 }
 
+let groupCalendarLoadGeneration = 0;
+
 export function getGroupDialogCalendar(groupId: string) {
   const groupStore = useGroupStore();
   const D = groupStore.groupDialog;
-  queryRequest
-    .fetch("groupCalendar", { groupId })
-    .then((args) => {
-      if (D.id === args.params.groupId) {
-        D.calendar = args.json.results ?? [];
-        for (const event of D.calendar) {
-          Object.assign(event, groupStore.applyGroupEvent(event));
-
-          queryRequest
-            .fetch("groupCalendarEvent", {
-              groupId,
-              eventId: event.id,
-            })
-            .then((eventArgs) => {
-              Object.assign(event, groupStore.applyGroupEvent(eventArgs.json));
-            })
-            .catch(logError);
+  const generation = ++groupCalendarLoadGeneration;
+  void (async () => {
+    const firstPage = await queryRequest.fetch("groupCalendar", { groupId });
+    if (generation !== groupCalendarLoadGeneration || D.id !== firstPage.params.groupId) {
+      return;
+    }
+    const events = [...(firstPage.json.results ?? [])];
+    const seenIds = new Set(events.map((event) => event.id));
+    const seenCursors = new Set<string>();
+    let cursor = firstPage.json.nextCursor;
+    for (let page = 0; page < 10 && cursor && !seenCursors.has(cursor); page++) {
+      seenCursors.add(cursor);
+      const nextPage = await groupRequest.getGroupCalendar(groupId, { nextCursor: cursor });
+      if (generation !== groupCalendarLoadGeneration || D.id !== groupId) {
+        return;
+      }
+      let added = 0;
+      for (const event of nextPage.json.results ?? []) {
+        if (!seenIds.has(event.id)) {
+          seenIds.add(event.id);
+          events.push(event);
+          added += 1;
         }
       }
-    })
-    .catch(logError);
+      if (added === 0) {
+        break;
+      }
+      cursor = nextPage.json.nextCursor;
+    }
+    if (generation !== groupCalendarLoadGeneration || D.id !== groupId) {
+      return;
+    }
+    D.calendar = events;
+    for (const event of D.calendar) {
+      Object.assign(event, groupStore.applyGroupEvent(event));
+
+      queryRequest
+        .fetch("groupCalendarEvent", {
+          groupId,
+          eventId: event.id,
+        })
+        .then((eventArgs) => {
+          Object.assign(event, groupStore.applyGroupEvent(eventArgs.json));
+        })
+        .catch(logError);
+    }
+  })().catch(logError);
 }
 
 function loadGroupPostsAndCalendar(groupId: string) {

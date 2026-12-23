@@ -131,7 +131,7 @@ const registry: QueryRegistry = Object.freeze({
       ...entityQueryPolicies.avatar,
       staleTime: 120_000,
     }),
-    queryFn: (params) => avatarRequest.getAvatar(params),
+    queryFn: (params) => avatarRequest.getAvatar({ ...params, getListingData: true }),
   },
   world: {
     key: (params) => queryKeys.world(params.worldId),

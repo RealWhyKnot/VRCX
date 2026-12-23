@@ -165,7 +165,7 @@ export function showAvatarDialog(avatarId: string, options: { forceRefresh?: boo
     uiStore.setDialogCrumbLabel("avatar", avatarDialog.id, avatarCrumbLabel(avatarDialog));
     clearDialogLoadingNextTick(avatarDialog);
   }
-  const loadAvatarRequest = isForceRefresh ? avatarRequest.getAvatar({ avatarId }) : queryRequest.fetch("avatar.dialog", { avatarId });
+  const loadAvatarRequest = isForceRefresh ? avatarRequest.getAvatar({ avatarId, getListingData: true }) : queryRequest.fetch("avatar.dialog", { avatarId });
   loadAvatarRequest
     .then((args) => {
       const ref = applyAvatar(args.json);

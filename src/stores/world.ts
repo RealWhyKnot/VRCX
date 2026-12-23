@@ -8,7 +8,7 @@ import { preloadOwnWorlds } from "../coordinators/world-coordinator";
 import type { WorldRef } from "../shared/utils/world-transforms";
 import type { InstanceRoom } from "./instance-types";
 import type { WorldSightingSummary } from "../services/database/sightings";
-import type { Json, ParsedLocation, WorldRatingValue } from "../types/vrcx";
+import type { Json, ParsedLocation, WorldFeedback, WorldRatingValue } from "../types/vrcx";
 import { watchState } from "../services/watch-state";
 
 export type WorldDialogState = {
@@ -38,6 +38,7 @@ export type WorldDialogState = {
   isIos: boolean;
   hasPersistData: boolean;
   rating: WorldRatingValue | null;
+  feedback: WorldFeedback | null;
   listings: Json<ProductListing>[];
 };
 
@@ -69,6 +70,7 @@ export const useWorldStore = defineStore("World", () => {
     isIos: false,
     hasPersistData: false,
     rating: null,
+    feedback: null,
     listings: [],
   });
 

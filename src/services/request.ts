@@ -312,6 +312,12 @@ export function shouldIgnoreError(code: number, endpoint: string | undefined): b
   if (endpoint?.endsWith("/see") && (code === 429 || code === -1)) {
     return true;
   }
+  if (endpoint?.startsWith("worlds/") && endpoint.endsWith("/feedback") && (code === 400 || code === 404 || code === -1)) {
+    return true;
+  }
+  if (endpoint === "instanceOptions" && (code === 404 || code === -1)) {
+    return true;
+  }
   return false;
 }
 

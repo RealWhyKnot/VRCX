@@ -5,6 +5,19 @@
         <ToggleGroupItem value="live">{{ t("dialog.group_calendar.live") }}</ToggleGroupItem>
         <ToggleGroupItem value="upcoming">{{ t("dialog.group_calendar.upcoming") }}</ToggleGroupItem>
       </ToggleGroup>
+      <Button size="sm" :variant="requireLinkedInstance ? 'default' : 'outline'" :aria-pressed="requireLinkedInstance" @click="toggleRequireLinkedInstance">
+        {{ t("dialog.group_calendar.has_instance") }}
+      </Button>
+      <Select v-if="scope === 'upcoming'" :model-value="upcomingSort" @update:model-value="selectUpcomingSort">
+        <SelectTrigger size="sm" class="w-40">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="startTime_ascending">{{ t("dialog.group_calendar.sort_soonest") }}</SelectItem>
+          <SelectItem value="follows_descending">{{ t("dialog.group_calendar.sort_popular") }}</SelectItem>
+          <SelectItem value="startTime_descending">{{ t("dialog.group_calendar.sort_latest") }}</SelectItem>
+        </SelectContent>
+      </Select>
     </div>
     <div class="min-h-0 flex-1 overflow-y-auto" :aria-busy="isLoading">
       <Spinner v-if="isLoading" class="mx-auto mt-4" />
@@ -34,8 +47,13 @@
 <script setup lang="ts">
 import { onMounted, ref, shallowRef } from "vue";
 import { useI18n } from "vue-i18n";
-import { groupCalendarRequest } from "@/api/group-request-calendar";
+import { groupCalendarRequest, type CalendarDiscoverySort } from "@/api/group-request-calendar";
 import Button from "@/components/ui/button/Button.vue";
+import Select from "@/components/ui/select/Select.vue";
+import SelectContent from "@/components/ui/select/SelectContent.vue";
+import SelectItem from "@/components/ui/select/SelectItem.vue";
+import SelectTrigger from "@/components/ui/select/SelectTrigger.vue";
+import SelectValue from "@/components/ui/select/SelectValue.vue";
 import Spinner from "@/components/ui/spinner/Spinner.vue";
 import ToggleGroup from "@/components/ui/toggle-group/ToggleGroup.vue";
 import ToggleGroupItem from "@/components/ui/toggle-group/ToggleGroupItem.vue";
@@ -45,6 +63,8 @@ import type { CalendarEventEntry } from "../composables/use-group-calendar-data"
 
 const { t } = useI18n();
 const scope = ref<"live" | "upcoming">("live");
+const requireLinkedInstance = ref(false);
+const upcomingSort = ref<CalendarDiscoverySort>("startTime_ascending");
 const events = shallowRef<CalendarEventEntry[]>([]);
 const page = ref(0);
 const nextCursor = ref<string>();
@@ -55,13 +75,33 @@ let generation = 0;
 
 onMounted(() => void loadPage(0).catch(console.error));
 
-function selectScope(value: unknown) {
-  if ((value !== "live" && value !== "upcoming") || value === scope.value) return;
-  scope.value = value;
+function resetPagingAndReload() {
   cursorHistory.length = 1;
   nextCursor.value = undefined;
   page.value = 0;
   void loadPage(0).catch(console.error);
+}
+
+function selectScope(value: unknown) {
+  if ((value !== "live" && value !== "upcoming") || value === scope.value) return;
+  scope.value = value;
+  resetPagingAndReload();
+}
+
+function toggleRequireLinkedInstance() {
+  requireLinkedInstance.value = !requireLinkedInstance.value;
+  resetPagingAndReload();
+}
+
+function selectUpcomingSort(value: unknown) {
+  if (value !== "startTime_ascending" && value !== "follows_descending" && value !== "startTime_descending") {
+    return;
+  }
+  if (value === upcomingSort.value) {
+    return;
+  }
+  upcomingSort.value = value;
+  resetPagingAndReload();
 }
 
 async function loadPage(index: number) {
@@ -71,7 +111,10 @@ async function loadPage(index: number) {
   hasError.value = false;
   const cursor = cursorHistory[index];
   try {
-    const response = await groupCalendarRequest.discoverGroupCalendars(scope.value, cursor);
+    const response = await groupCalendarRequest.discoverGroupCalendars(scope.value, cursor, {
+      requireLinkedInstance: requireLinkedInstance.value,
+      upcomingSort: scope.value === "upcoming" ? upcomingSort.value : undefined,
+    });
     if (requestGeneration !== generation) return;
     events.value = Array.isArray(response.results) ? response.results.slice(0, 12) : [];
     nextCursor.value = response.nextCursor !== cursor && !cursorHistory.slice(0, index).includes(response.nextCursor) ? response.nextCursor : undefined;

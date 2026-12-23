@@ -46,6 +46,7 @@ export function createInstanceDialogApply(deps: CreateInstanceDialogApplyDeps) {
           continue;
         }
         const { instanceId } = instance;
+        const instanceDisplayName = D.ref.instanceNames?.[instanceId] ?? null;
         instances.set(instanceId, {
           id: instanceId,
           tag: `${D.id}:${instanceId}`,
@@ -54,6 +55,7 @@ export function createInstanceDialogApply(deps: CreateInstanceDialogApplyDeps) {
           users: [],
           shortName: "",
           ref: {
+            displayName: instanceDisplayName,
             userCount: instance.n_users,
             capacity: D.ref.capacity,
           },
@@ -161,6 +163,31 @@ export function createInstanceDialogApply(deps: CreateInstanceDialogApplyDeps) {
       const ref = cachedInstances.get(room.tag);
       if (typeof ref !== "undefined") {
         Object.assign(room.ref, ref);
+        let addedFriends = 0;
+        for (const occupant of ref.friendOccupants ?? []) {
+          if (!occupant.id || !occupant.displayName) {
+            continue;
+          }
+          if (!room.users.some((user) => user.id === occupant.id)) {
+            const cachedUser = cachedUserOf(occupant.id);
+            room.users.push(
+              cachedUser ?? {
+                id: occupant.id,
+                displayName: occupant.displayName,
+                isFriend: true,
+                iconUrl: occupant.iconUrl,
+              }
+            );
+            addedFriends += 1;
+          }
+        }
+        room.friendCount = Math.max(room.friendCount + addedFriends, ref.friendOccupants?.length ?? 0);
+      }
+      if (!room.ref.displayName) {
+        const namedInstance = D.ref.instanceNames?.[room.id];
+        if (namedInstance) {
+          room.ref.displayName = namedInstance;
+        }
       }
       refreshStaleInstance(room.tag, ref?.$fetchedAt, D.id, room.id);
     }

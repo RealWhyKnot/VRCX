@@ -11,6 +11,19 @@
           <ToggleGroupItem value="world">{{ t("view.tools.jams.world") }}</ToggleGroupItem>
           <ToggleGroupItem value="avatar">{{ t("view.tools.jams.avatar") }}</ToggleGroupItem>
         </ToggleGroup>
+        <Select v-if="!selectedJam" :model-value="stateFilter" @update:model-value="selectState">
+          <SelectTrigger size="sm" class="w-44">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">{{ t("view.tools.jams.all_states") }}</SelectItem>
+            <SelectItem value="submissions_open">{{ t("view.tools.jams.open") }}</SelectItem>
+            <SelectItem value="submissions_closed">{{ t("view.tools.jams.submissions_closed") }}</SelectItem>
+            <SelectItem value="winners_selected">{{ t("view.tools.jams.winners_selected") }}</SelectItem>
+            <SelectItem value="announced">{{ t("view.tools.jams.announced") }}</SelectItem>
+            <SelectItem value="closed">{{ t("view.tools.jams.closed") }}</SelectItem>
+          </SelectContent>
+        </Select>
         <InputGroupField v-model="searchText" size="sm" clearable :maxlength="100" :placeholder="t('view.feed.search_placeholder')" class="w-52 min-w-0" />
       </div>
     </div>
@@ -51,12 +64,17 @@ import { ArrowLeft } from "lucide-vue-next";
 import { computed, h, onActivated, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
-import { jamRequest, type JamType } from "@/api/jam";
+import { jamRequest, type JamState, type JamType } from "@/api/jam";
 import Badge from "@/components/ui/badge/Badge.vue";
 import Button from "@/components/ui/button/Button.vue";
 import DataTableEmpty from "@/components/ui/data-table/DataTableEmpty.vue";
 import DataTableLayout from "@/components/ui/data-table/DataTableLayout.vue";
 import InputGroupField from "@/components/ui/input-group/InputGroupField.vue";
+import Select from "@/components/ui/select/Select.vue";
+import SelectContent from "@/components/ui/select/SelectContent.vue";
+import SelectItem from "@/components/ui/select/SelectItem.vue";
+import SelectTrigger from "@/components/ui/select/SelectTrigger.vue";
+import SelectValue from "@/components/ui/select/SelectValue.vue";
 import ToggleGroup from "@/components/ui/toggle-group/ToggleGroup.vue";
 import ToggleGroupItem from "@/components/ui/toggle-group/ToggleGroupItem.vue";
 import { showAvatarDialog } from "@/coordinators/avatar-coordinator";
@@ -76,6 +94,7 @@ const router = useRouter();
 const appearanceSettingsStore = useAppearanceSettingsStore();
 
 const type = ref<JamType>("world");
+const stateFilter = ref<"all" | JamState>("all");
 const searchText = ref("");
 const selectedJam = shallowRef<Json<Jam>>();
 const jams = shallowRef<Json<Jam>[]>([]);
@@ -135,8 +154,8 @@ const jamColumns = computed<VrcxColumn<Json<Jam>>[]>(() => [
   },
   {
     accessorKey: "state",
-    size: 120,
-    minSize: 96,
+    size: 164,
+    minSize: 132,
     meta: { label: () => t("view.tools.jams.state") },
     header: ({ column }) => sortButton(column, t("view.tools.jams.state")),
     cell: ({ row }) => {
@@ -253,7 +272,7 @@ async function loadRows() {
       const rows = await jamRequest.getSubmissions(jam.id);
       if (requestGeneration === generation) submissions.value = rows;
     } else {
-      const rows = await jamRequest.getJams(type.value);
+      const rows = await jamRequest.getJams(type.value, stateFilter.value === "all" ? undefined : stateFilter.value);
       if (requestGeneration === generation) jams.value = rows;
     }
   } catch (error) {
@@ -272,6 +291,25 @@ function selectType(value: unknown) {
   if ((value !== "world" && value !== "avatar") || type.value === value) return;
   type.value = value;
   searchText.value = "";
+  resetPage(jamTable);
+  void loadRows().catch(logError);
+}
+
+function selectState(value: unknown) {
+  if (
+    value !== "all" &&
+    value !== "announced" &&
+    value !== "submissions_open" &&
+    value !== "submissions_closed" &&
+    value !== "winners_selected" &&
+    value !== "closed"
+  ) {
+    return;
+  }
+  if (stateFilter.value === value) {
+    return;
+  }
+  stateFilter.value = value;
   resetPage(jamTable);
   void loadRows().catch(logError);
 }
@@ -302,6 +340,9 @@ function openSubmission(contentId: unknown) {
 
 function jamState(state: string) {
   if (state === "submissions_open") return t("view.tools.jams.open");
+  if (state === "submissions_closed") return t("view.tools.jams.submissions_closed");
+  if (state === "winners_selected") return t("view.tools.jams.winners_selected");
+  if (state === "announced") return t("view.tools.jams.announced");
   if (state === "closed") return t("view.tools.jams.closed");
   return state;
 }

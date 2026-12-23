@@ -86,6 +86,8 @@ export function createDefaultInstanceRef(json: Partial<VrcxInstance>): VrcxInsta
     creationLanguages: [],
     disabledPropAbilities: [],
     minimumAvatarPerformance: null,
+    friendIcons: [],
+    friendOccupants: [],
     userIcons: [],
     hypeTrain: null,
 

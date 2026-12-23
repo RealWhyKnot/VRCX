@@ -144,6 +144,20 @@ export const useInstanceStore = defineStore("Instance", () => {
   const instanceVibes = ref<{ deleted: boolean; id: string; title: string }[]>([]);
 
   async function loadInstanceCategoriesAndVibes() {
+    if (instanceCategories.value.length === 0 && instanceVibes.value.length === 0) {
+      try {
+        const args = await instanceRequest.getInstanceOptions();
+        instanceCategories.value = (Array.isArray(args.json.categories) ? args.json.categories : [])
+          .filter((category) => !category.deleted)
+          .sort((a, b) => a.order - b.order);
+        instanceVibes.value = (Array.isArray(args.json.vibes) ? args.json.vibes : []).filter((vibe) => !vibe.deleted);
+        if (instanceCategories.value.length > 0 || instanceVibes.value.length > 0) {
+          return;
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
     if (instanceCategories.value.length === 0) {
       try {
         const args = await instanceRequest.getInstanceCategories();
