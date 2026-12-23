@@ -17,7 +17,7 @@ import { useGalleryStore } from "../stores/gallery";
 type InviteParams = InviteRequest & { worldId?: string; worldName?: string; rsvp?: boolean };
 type RequestInviteParams = RequestInviteRequest & { platform?: string };
 type NotificationListParams = GetNotifications["query"];
-type NotificationV2ListParams = { n?: number; offset?: number; type?: string };
+type NotificationV2ListParams = { limit?: number; type?: string };
 type NotificationIdParams = { notificationId: string };
 
 const notificationRequest = {

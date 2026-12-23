@@ -167,6 +167,10 @@ export function handleFavoriteAvatarList(args: FavoriteAvatarPage) {
     if (json.releaseStatus === "hidden") {
       continue;
     }
+    const isUnavailable = (json.name === "???" && !json.imageUrl) || !Array.isArray(json.unityPackages);
+    if (isUnavailable) {
+      continue;
+    }
     applyAvatar(json);
   }
 }

@@ -32,6 +32,8 @@ import { createPrimaryPassword } from "./auth-primary-password";
 import { createStoredUserUpdater } from "./auth-stored-user";
 import { markStartup } from "../services/startup-trace";
 import {
+  DEFAULT_CACHED_PERMISSIONS,
+  applyCondensedPermissions,
   errorMessageIncludes,
   isAuthUserResponse,
   isRecord,
@@ -85,13 +87,7 @@ export const useAuthStore = defineStore("Auth", () => {
 
   const cachedConfig = ref<CachedConfig>({});
 
-  const cachedPermissions = ref<CachedPermissions>({
-    maxUserStickers: 18,
-    maxUserEmoji: 18,
-    maxUserGallery: 64,
-    maxUserIcons: 18,
-    maxUserPrints: 64,
-  });
+  const cachedPermissions = ref<CachedPermissions>({ ...DEFAULT_CACHED_PERMISSIONS });
 
   const enableCustomEndpoint = ref(false);
 
@@ -549,7 +545,8 @@ export const useAuthStore = defineStore("Auth", () => {
   }
 
   async function getPermissions() {
-    await authRequest.getPermissions();
+    const { json } = await authRequest.getPermissions();
+    cachedPermissions.value = applyCondensedPermissions(json);
   }
 
   return {

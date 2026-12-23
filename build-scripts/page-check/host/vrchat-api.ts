@@ -242,6 +242,7 @@ function createApiRoutes(data: Dataset): ApiRoute[] {
       reply: (match) => groupById.get(match[1] ?? "") ?? { status: 404, body: { error: { message: "Group not found", status_code: 404 } } },
     },
     { method: "GET", pattern: /^instances\/(wrld_.+)$/u, reply: (match) => instanceFor(decodeURIComponent(match[1] ?? ""), data) },
+    { method: "GET", pattern: /^instanceOptions$/u, reply: () => ({ categories: INSTANCE_CATEGORIES, vibes: INSTANCE_VIBES }) },
     { method: "GET", pattern: /^instanceCategories$/u, reply: () => INSTANCE_CATEGORIES },
     { method: "GET", pattern: /^instanceVibes$/u, reply: () => INSTANCE_VIBES },
     { method: "GET", pattern: /^instances\/discover$/u, reply: (_match, query) => ({ instances: discoveredInstances(data, query) }) },
@@ -257,8 +258,23 @@ function createApiRoutes(data: Dataset): ApiRoute[] {
     { method: "PUT", pattern: /^(?:auth\/user\/)?notifications\/([^/]+)\/see$/u, reply: (match) => ({ id: match[1] ?? "", seen: true }) },
     {
       method: "GET",
+      pattern: /^auth\/permissions$/u,
+      reply: (_match, query) =>
+        query.get("condensed") === "true"
+          ? {
+              "permission-user-gallery": { max: 64 },
+              "permission-user-icons": { max: 18 },
+              "permission-user-emoji": { max: 18 },
+              "permission-user-stickers": { max: 18 },
+              "permission-user-prints": { max: 64 },
+            }
+          : [],
+    },
+    { method: "GET", pattern: /^worlds\/(wrld_[0-9a-f-]+)\/\d+\/feedback$/u, reply: () => ({ reportCount: 0, reportReasons: [], reportScore: 0 }) },
+    {
+      method: "GET",
       pattern:
-        /^(files|jams|userNotes|auth\/permissions|avatars\/favorites|worlds\/favorites|economy\/purchases|economy\/store\/shelves|cosmetics\/index\/\w+)$/u,
+        /^(files|jams|userNotes|avatars\/favorites|worlds\/favorites|economy\/purchases|economy\/subscriptions|licenses|economy\/store\/shelves|cosmetics\/index\/\w+)$/u,
       reply: () => [],
     },
     {

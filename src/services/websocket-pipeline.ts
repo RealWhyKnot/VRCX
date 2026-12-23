@@ -59,6 +59,10 @@ export function handlePipeline(args: { json: PipelineMessage }) {
     AppDebug.errorNoty = toast.error(`WebSocket Error: ${JSON.stringify(err)}`);
     return;
   }
+  if (type === "clear-notification") {
+    notificationStore.clearUnseenNotifications();
+    return;
+  }
   if (typeof content === "undefined") {
     console.error("PIPELINE: missing content", args);
     return;
@@ -376,8 +380,9 @@ export function handlePipeline(args: { json: PipelineMessage }) {
 
     case "instance-queue-ready": {
       const instanceId = stringField(record, "instanceLocation");
+      const expiry = stringField(record, "expiry");
       if (instanceId !== undefined) {
-        instanceStore.instanceQueueReady(instanceId);
+        instanceStore.instanceQueueReady(instanceId, expiry);
       }
       break;
     }
@@ -443,9 +448,19 @@ export function handlePipeline(args: { json: PipelineMessage }) {
 
     case "economy-update": {
       const walletBalance = numberField(record, "walletBalance");
-      userStore.setCurrentUserCredits(walletBalance ?? null);
+      if (walletBalance !== undefined) {
+        userStore.setCurrentUserCredits(walletBalance);
+      }
+      if (field(record, "dirtyPurchases") === true) {
+        refreshOwnedItems();
+      }
       break;
     }
+    case "modified-image-update":
+      if (AppDebug.debug) {
+        console.log("modified-image-update", content);
+      }
+      break;
     case "user-badge-assigned":
     case "user-badge-unassigned":
       runBadgeEventFlow(type, record).catch(logError);

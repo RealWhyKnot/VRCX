@@ -79,7 +79,7 @@ export function createInstanceQueue(deps: CreateInstanceQueueDeps) {
     }
   }
 
-  function instanceQueueReady(instanceId: string) {
+  function instanceQueueReady(instanceId: string, expiry?: string) {
     const ref = queuedInstances.get(instanceId);
     if (typeof ref !== "undefined") {
       toast.dismiss(ref.$msgBox ?? undefined);
@@ -95,6 +95,7 @@ export function createInstanceQueue(deps: CreateInstanceQueueDeps) {
       created_at: new Date().toJSON(),
       type: "group.queueReady",
       ...(group?.iconUrl === undefined ? {} : { imageUrl: group.iconUrl }),
+      ...(expiry ? { expiresAt: expiry } : {}),
       message: `Instance ready to join ${location}`,
       location: instanceId,
       ...(L.groupId ? { senderUserId: L.groupId } : {}),

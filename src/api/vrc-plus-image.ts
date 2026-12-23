@@ -58,7 +58,7 @@ const vrcPlusImageRequest = {
     });
   },
 
-  getPrints(params: { n?: number }): Promise<{ json: Json<Print[]>; params: { n?: number } }> {
+  getPrints(params: { n?: number; offset?: number }): Promise<{ json: Json<Print[]>; params: { n?: number; offset?: number } }> {
     return requestJson<Json<Print[]>>(`prints/user/${getCurrentUserId()}`, {
       method: "GET",
       params,

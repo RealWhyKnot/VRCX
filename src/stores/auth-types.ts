@@ -1,4 +1,5 @@
 import type { ApiConfig, CurrentUser } from "vrchat";
+import type { CondensedPermissionValue, CondensedPermissions } from "../api/auth";
 import type { Json } from "../types/vrcx";
 
 export type LoginForm = {
@@ -25,6 +26,34 @@ export type CachedPermissions = {
   maxUserIcons: number;
   maxUserPrints: number;
 };
+
+export const DEFAULT_CACHED_PERMISSIONS: CachedPermissions = {
+  maxUserStickers: 18,
+  maxUserEmoji: 18,
+  maxUserGallery: 64,
+  maxUserIcons: 18,
+  maxUserPrints: 64,
+};
+
+function readPermissionLimit(value: CondensedPermissionValue | undefined, fallback: number): number {
+  if (typeof value === "number" && Number.isFinite(value) && value > 0) {
+    return value;
+  }
+  if (typeof value === "object" && value !== null && typeof value.max === "number" && Number.isFinite(value.max) && value.max > 0) {
+    return value.max;
+  }
+  return fallback;
+}
+
+export function applyCondensedPermissions(json: CondensedPermissions): CachedPermissions {
+  return {
+    maxUserStickers: readPermissionLimit(json["permission-user-stickers"], DEFAULT_CACHED_PERMISSIONS.maxUserStickers),
+    maxUserEmoji: readPermissionLimit(json["permission-user-emoji"], DEFAULT_CACHED_PERMISSIONS.maxUserEmoji),
+    maxUserGallery: readPermissionLimit(json["permission-user-gallery"], DEFAULT_CACHED_PERMISSIONS.maxUserGallery),
+    maxUserIcons: readPermissionLimit(json["permission-user-icons"], DEFAULT_CACHED_PERMISSIONS.maxUserIcons),
+    maxUserPrints: readPermissionLimit(json["permission-user-prints"], DEFAULT_CACHED_PERMISSIONS.maxUserPrints),
+  };
+}
 
 export type LoginNetworkIssueHintState = {
   hinted: boolean;

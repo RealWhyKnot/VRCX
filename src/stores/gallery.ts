@@ -259,8 +259,24 @@ export const useGalleryStore = defineStore("Gallery", () => {
     await printLoader
       .refresh(
         async () => {
-          const { json } = await vrcPlusImageRequest.getPrints({ n: 100 });
-          return json.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+          const pageSize = 100;
+          const seen = new Set<string>();
+          const prints: Awaited<ReturnType<typeof vrcPlusImageRequest.getPrints>>["json"] = [];
+          for (let page = 0; page < 50; page++) {
+            const { json } = await vrcPlusImageRequest.getPrints({ n: pageSize, offset: page * pageSize });
+            let added = 0;
+            for (const entry of json) {
+              if (!seen.has(entry.id)) {
+                seen.add(entry.id);
+                prints.push(entry);
+                added += 1;
+              }
+            }
+            if (json.length < pageSize || added === 0) {
+              break;
+            }
+          }
+          return prints.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
         },
         { afterMutation }
       )

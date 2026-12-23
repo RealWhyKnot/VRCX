@@ -421,20 +421,18 @@ export function createNotificationHandlers({
           });
         }
       );
-      await forEachNotificationPage(
-        (params) => readKnownNotifications(notificationRequest.getNotificationsV2(params), session),
-        (json) => {
-          if (session !== historySession) {
-            return;
-          }
-          handleNotificationV2({
-            json,
-            params: {
-              notificationId: json.id,
-            },
-          });
+      const v2Result = await readKnownNotifications(notificationRequest.getNotificationsV2({ limit: 100 }), session);
+      for (const json of v2Result.json) {
+        if (session !== historySession) {
+          break;
         }
-      );
+        handleNotificationV2({
+          json,
+          params: {
+            notificationId: json.id,
+          },
+        });
+      }
       await forEachNotificationPage(
         (params) => readKnownNotifications(notificationRequest.getHiddenFriendRequests(params), session),
         (json) => {
