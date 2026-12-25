@@ -21,7 +21,7 @@ export async function findBadgeHistory(
   const { retainedEvents } = await import("@/services/database/retained-events");
   if (!isCurrent()) return;
   if (badgeId) {
-    const row: HistoryRow | null = await queryClient.fetchQuery({
+    const row: HistoryRow | null = await queryClient.query({
       queryKey: ["retained-badge", account, badgeId],
       queryFn: () => retainedEvents.getLatestBadgeById(badgeId),
       staleTime: isRetry ? 0 : 60_000,
@@ -31,7 +31,7 @@ export async function findBadgeHistory(
     return isCurrent() ? row?.data : undefined;
   }
   if (!event) return;
-  const rows: HistoryRow[] = await queryClient.fetchQuery({
+  const rows: HistoryRow[] = await queryClient.query({
     queryKey: ["retained-badge-at", account, at],
     queryFn: () => retainedEvents.getBadgeHistoryAt(at),
     staleTime: isRetry ? 0 : 1500,

@@ -2,7 +2,7 @@ import { queryClient } from "@/queries/client";
 import type { StaleTimeFunction } from "@tanstack/vue-query";
 
 export function fetchOnDemand<T>(key: readonly unknown[], load: () => Promise<T>, staleTime: StaleTimeFunction<T>): Promise<T> {
-  return queryClient.fetchQuery({
+  return queryClient.query({
     queryKey: ["on-demand", ...key],
     queryFn: load,
     staleTime,

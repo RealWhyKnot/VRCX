@@ -95,7 +95,11 @@
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
-                  <SelectItem v-for="(row, rowIndex) in cachedConfig.dynamicWorldRows" :key="row.index ?? rowIndex" :value="row.index ?? rowIndex">
+                  <SelectItem
+                    v-for="(row, rowIndex) in cachedConfig.dynamicWorldRows"
+                    :key="'index' in row && row.index !== undefined ? row.index : rowIndex"
+                    :value="'index' in row && row.index !== undefined ? row.index : rowIndex"
+                  >
                     {{ row.name }}
                   </SelectItem>
                 </SelectGroup>

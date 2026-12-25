@@ -122,9 +122,9 @@
                 </template>
               </div>
 
-              <div v-if="item.data.domainList?.length" class="flex flex-wrap items-center gap-1">
+              <div v-if="getDomainList(item).length" class="flex flex-wrap items-center gap-1">
                 <span class="text-xs text-muted-foreground">{{ t("dialog.info_push.domains") }}:</span>
-                <Badge v-for="entry in item.data.domainList" :key="entry.domain ?? ''" variant="outline">
+                <Badge v-for="entry in getDomainList(item)" :key="entry.domain ?? ''" variant="outline">
                   {{ entry.domain }}
                 </Badge>
               </div>
@@ -295,7 +295,11 @@ function firstFilled(...values: (string | null | undefined)[]): string {
 }
 
 function isContentShelf(item: InfoPushItem): boolean {
-  return item.type === "ContentShelf" || Boolean(item.data.contentSource);
+  return item.type === "ContentShelf" || ("contentSource" in item.data && Boolean(item.data.contentSource));
+}
+
+function getDomainList(item: InfoPushItem) {
+  return "domainList" in item.data ? item.data.domainList : [];
 }
 
 function getCategory(item: InfoPushItem): string {
@@ -305,25 +309,38 @@ function getCategory(item: InfoPushItem): string {
 
 function getName(item: InfoPushItem): string {
   const data = item.data;
-  return firstFilled(localize(data.name), data.title, localize(data.contentList?.name), data.finalName, data.worldTag, data.version, item.id);
+  return firstFilled(
+    "name" in data ? localize(data.name) : undefined,
+    "title" in data ? data.title : undefined,
+    "contentList" in data ? localize(data.contentList.name) : undefined,
+    "finalName" in data ? data.finalName : undefined,
+    "worldTag" in data ? data.worldTag : undefined,
+    "version" in data ? data.version : undefined,
+    item.id
+  );
 }
 
 function getDescription(item: InfoPushItem): string {
   const data = item.data;
   return firstFilled(
-    localize(data.description),
-    data.subtitle,
-    localize(data.tooltipDescription),
-    data.disclaimerText,
-    data.body,
-    data.search?.searchQuery,
-    data.authorName
+    "description" in data ? localize(data.description) : undefined,
+    "subtitle" in data ? data.subtitle : undefined,
+    "tooltipDescription" in data ? localize(data.tooltipDescription) : undefined,
+    "disclaimerText" in data ? data.disclaimerText : undefined,
+    "body" in data ? data.body : undefined,
+    "search" in data ? data.search.searchQuery : undefined,
+    "authorName" in data ? data.authorName : undefined
   );
 }
 
 function getImageUrl(item: InfoPushItem): string {
   const data = item.data;
-  return firstFilled(data.imageUrl, data.thumbnailImageUrl, data.bannerImageUrl, data.iconImageUrl);
+  return firstFilled(
+    "imageUrl" in data ? data.imageUrl : undefined,
+    "thumbnailImageUrl" in data ? data.thumbnailImageUrl : undefined,
+    "bannerImageUrl" in data ? data.bannerImageUrl : undefined,
+    "iconImageUrl" in data ? data.iconImageUrl : undefined
+  );
 }
 
 function getEndDateTooltip(item: InfoPushItem): string | undefined {
@@ -357,7 +374,8 @@ function toPlainText(text: string) {
 
 function getArticleBlocks(item: InfoPushItem): InfoPushBlock[] {
   const blocks: InfoPushBlock[] = [];
-  for (const content of item.data.article?.content ?? []) {
+  const article = "article" in item.data ? item.data.article : undefined;
+  for (const content of article?.content ?? []) {
     if (content.imageUrl) {
       blocks.push({ type: "image", value: content.imageUrl });
     } else if (content.videoUrl) {
@@ -382,12 +400,12 @@ function toLink(source: { command?: string | undefined; parameters?: string[] | 
 }
 
 function getAction(item: InfoPushItem): InfoPushLink | undefined {
-  const onPressed = item.data.onPressed;
+  const onPressed = "onPressed" in item.data ? item.data.onPressed : undefined;
   return onPressed?.command ? toLink(onPressed) : undefined;
 }
 
 function getLinks(item: InfoPushItem): InfoPushLink[] {
-  const article = item.data.article;
+  const article = "article" in item.data ? item.data.article : undefined;
   const links = new Map<string, InfoPushLink>();
   for (const source of [...(article?.moreInfoLinks ?? []), ...(article?.embeddedLinkData ?? [])]) {
     if (!source.command) {

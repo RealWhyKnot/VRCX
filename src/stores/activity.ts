@@ -118,7 +118,7 @@ export const useActivityStore = defineStore("Activity", () => {
         viewKind: database.ACTIVITY_VIEW_KIND.ACTIVITY,
       });
       const persistedView = parsePersistedActivityView(persisted);
-      if (persistedView !== null && persistedView.builtFromCursor === currentCursor) {
+      if (persistedView?.builtFromCursor === currentCursor) {
         snapshot.activityViews.set(cacheKey, persistedView);
         return buildActivityResponse(snapshot, persistedView);
       }
@@ -193,7 +193,7 @@ export const useActivityStore = defineStore("Activity", () => {
         excludeKey,
       });
       const persistedView = parsePersistedOverlapView(persisted);
-      if (persistedView !== null && persistedView.builtFromCursor === cursor) {
+      if (persistedView?.builtFromCursor === cursor) {
         targetSnapshot.overlapViews.set(cacheKey, persistedView);
         return persistedView;
       }

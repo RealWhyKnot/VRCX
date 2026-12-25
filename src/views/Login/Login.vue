@@ -190,13 +190,12 @@ import ItemDescription from "@/components/ui/item/ItemDescription.vue";
 import ItemMedia from "@/components/ui/item/ItemMedia.vue";
 import ItemTitle from "@/components/ui/item/ItemTitle.vue";
 import { ArrowBigDownDash, Languages, Trash2, TriangleAlert, User } from "lucide-vue-next";
-import { Field as VeeField, useForm } from "vee-validate";
+import { Field as VeeField, useForm, type TypedSchema } from "vee-validate";
 import { useRoute, useRouter } from "vue-router";
 import Button from "@/components/ui/button/Button.vue";
 import Checkbox from "@/components/ui/checkbox/Checkbox.vue";
 import InputGroupField from "@/components/ui/input-group/InputGroupField.vue";
 import { storeToRefs } from "pinia";
-import { toTypedSchema } from "@vee-validate/zod";
 import { useI18n } from "vue-i18n";
 import { z } from "zod";
 
@@ -247,12 +246,32 @@ const hasSavedCredentials = computed(() => savedAccounts.value.length !== 0);
 const qrActive = ref(false);
 const requiredMessage = "Required";
 
-const formSchema = toTypedSchema(
-  z.object({
-    username: z.string().min(1, requiredMessage),
-    password: z.string().min(1, requiredMessage),
-  })
-);
+const loginSchema = z.object({
+  username: z.string({ error: requiredMessage }).min(1, requiredMessage),
+  password: z.string({ error: requiredMessage }).min(1, requiredMessage),
+});
+
+type LoginFormValues = z.infer<typeof loginSchema>;
+
+const formSchema: TypedSchema<LoginFormValues, LoginFormValues> = {
+  __type: "VVTypedSchema",
+  async parse(input) {
+    const result = await loginSchema.safeParseAsync(input);
+    if (result.success) {
+      return { value: result.data, errors: [] };
+    }
+    const byPath = new Map<string, string[]>();
+    for (const issue of result.error.issues) {
+      const key = issue.path.map(String).join(".");
+      const messages = byPath.get(key) ?? [];
+      messages.push(issue.message);
+      byPath.set(key, messages);
+    }
+    return {
+      errors: [...byPath.entries()].map(([path, errors]) => ({ path, errors })),
+    };
+  },
+};
 
 const { handleSubmit, resetForm, values } = useForm({
   validationSchema: formSchema,
@@ -402,8 +421,8 @@ onBeforeUnmount(() => {
 watch(
   values,
   (formValues) => {
-    loginForm.value.username = formValues.username ?? "";
-    loginForm.value.password = formValues.password ?? "";
+    loginForm.value.username = formValues.username;
+    loginForm.value.password = formValues.password;
   },
   { deep: true }
 );

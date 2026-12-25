@@ -33,6 +33,7 @@ export function computeDisabledContentSettings(
 export function createDefaultInstanceRef(json: Partial<VrcxInstance>): VrcxInstance {
   return {
     id: "",
+    accessType: "",
     location: "",
     instanceId: "",
     name: "",

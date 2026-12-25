@@ -153,7 +153,7 @@ export async function fetchWithEntityPolicy<T>({
   const dataUpdatedAt = queryState?.dataUpdatedAt;
   const isFresh = Boolean(dataUpdatedAt) && policy.staleTime > 0 && Date.now() - (dataUpdatedAt ?? 0) < policy.staleTime;
 
-  const data = await queryClient.fetchQuery({
+  const data = await queryClient.query({
     queryKey,
     queryFn: () => runWithQueryLog(queryFn),
     ...toQueryOptions(policy),

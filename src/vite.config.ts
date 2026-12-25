@@ -98,7 +98,7 @@ export default defineConfig(({ mode }) => {
             },
             sourcemaps: {
               assets: "./build/html/**",
-              filesToDeleteAfterUpload: "./build/html/**/*.js.map",
+              delete: true,
               ignore: [],
             },
           })
@@ -152,7 +152,14 @@ export default defineConfig(({ mode }) => {
         },
         output: {
           assetFileNames: getAssetFilename,
-          manualChunks: getManualChunk,
+          codeSplitting: {
+            groups: [
+              {
+                debugName: "i18n",
+                name: (moduleId) => getManualChunk(moduleId) ?? null,
+              },
+            ],
+          },
           strictExecutionOrder: true,
         },
       },

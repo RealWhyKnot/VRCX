@@ -13,7 +13,7 @@ export default defineConfig({
     outDir: resolve(root, "../build/main"),
     emptyOutDir: true,
     minify: false,
-    rollupOptions: {
+    rolldownOptions: {
       input: {
         main: resolve(root, "main.ts"),
         preload: resolve(root, "preload.ts"),

@@ -163,9 +163,9 @@ export type VrcxInstance = {
   groupAccessType: GroupAccessType | null;
   platforms: Partial<Json<Instance>["platforms"]>;
   world: VrcxInstanceWorld;
-  hypeTrain?: { current?: { startDate: string; endDate: string } | null } | null;
+  hypeTrain?: { current?: unknown; history?: unknown[]; potentialTrain?: unknown } | null;
   clientNumber?: string;
-} & Omit<Json<Instance>, "creationLanguages" | "type" | "region" | "photonRegion" | "groupAccessType" | "platforms" | "world" | "clientNumber">;
+} & Omit<Json<Instance>, "creationLanguages" | "type" | "region" | "photonRegion" | "groupAccessType" | "platforms" | "world" | "hypeTrain" | "clientNumber">;
 
 export type InstanceCount = {
   asOf: string;
@@ -198,7 +198,7 @@ export type InstanceVibe = {
 export type VrcxCreateInstanceRequest = {
   languages?: string[];
   minimumAvatarPerformance?: string;
-} & Json<CreateInstanceRequest>;
+} & Omit<Json<CreateInstanceRequest>, "minimumAvatarPerformance">;
 
 export type VrcxUpdateInstanceRequest = {
   location: string;

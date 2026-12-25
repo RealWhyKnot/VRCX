@@ -1,4 +1,4 @@
-import type { GroupAuditLogEntry } from "vrchat";
+import type { GroupAuditLog } from "vrchat";
 import type { RowData } from "@tanstack/vue-table";
 import type { MaybeRef } from "vue";
 import type { GroupMemberModerationLogsTable, GroupMemberModerationTable } from "../../../stores/group-types";
@@ -28,7 +28,7 @@ export type ModerationRow = Omit<GroupMemberRecord, "user"> & {
 
 export type SelectedRow = Partial<ModerationRow> & { displayName?: string | undefined };
 
-type AuditLogEntry = Json<GroupAuditLogEntry>;
+type AuditLogEntry = Json<GroupAuditLog>;
 
 export type ModerationLogRow = Omit<AuditLogEntry, "targetId" | "description" | "data"> & {
   targetId?: AuditLogEntry["targetId"] | null | undefined;

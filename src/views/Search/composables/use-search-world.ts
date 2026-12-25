@@ -1,7 +1,8 @@
 import { ref } from "vue";
 import { storeToRefs } from "pinia";
 import type { AcceptableValue } from "reka-ui";
-import type { SearchWorlds } from "vrchat";
+import type { DynamicContentRow, SearchWorlds } from "vrchat";
+import type { Json } from "../../../types/vrcx";
 
 import { replaceBioSymbols } from "../../../shared/utils/base/string";
 import { useAuthStore } from "../../../stores/auth";
@@ -31,6 +32,16 @@ function createDefaultSearchWorldParams(): SearchWorldParams {
 
 function toSearchWorldOrder(value: string | undefined): SearchWorldOrder {
   return value === "ascending" ? "ascending" : "descending";
+}
+
+function toSearchWorldRow(row: Json<DynamicContentRow>): SearchWorldRow {
+  return {
+    ...("index" in row && typeof row.index === "number" ? { index: row.index } : {}),
+    ...("sortHeading" in row ? { sortHeading: row.sortHeading } : {}),
+    ...("sortOrder" in row ? { sortOrder: row.sortOrder } : {}),
+    ...("sortOwnership" in row ? { sortOwnership: row.sortOwnership } : {}),
+    ...("tag" in row ? { tag: row.tag } : {}),
+  };
 }
 
 export function useSearchWorld() {
@@ -114,8 +125,8 @@ export function useSearchWorld() {
   function handleSearchWorldCategorySelect(value: AcceptableValue | AcceptableValue[]) {
     if (typeof value !== "number") return;
     searchWorldCategoryIndex.value = value;
-    const row = cachedConfig.value.dynamicWorldRows?.find((r) => r.index === value);
-    searchWorld(row ?? {});
+    const row = cachedConfig.value.dynamicWorldRows?.find((r, index) => ("index" in r && typeof r.index === "number" ? r.index : index) === value);
+    searchWorld(row ? toSearchWorldRow(row) : {});
   }
 
   function moreSearchWorld(go?: number) {

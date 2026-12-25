@@ -292,7 +292,21 @@ type HypeTrainCurrent = {
   totalGiftContributors?: number;
 };
 
-const currentHypeTrain = computed<HypeTrainCurrent | null>(() => props.instance?.hypeTrain?.current ?? null);
+function isHypeTrainCurrent(value: unknown): value is HypeTrainCurrent {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "startDate" in value &&
+    typeof value.startDate === "string" &&
+    "endDate" in value &&
+    typeof value.endDate === "string"
+  );
+}
+
+const currentHypeTrain = computed<HypeTrainCurrent | null>(() => {
+  const current = props.instance?.hypeTrain?.current;
+  return isHypeTrainCurrent(current) ? current : null;
+});
 const hypeTrainStartEpoch = computed(() => {
   const startDate = currentHypeTrain.value?.startDate;
   return startDate ? Date.parse(startDate) || 0 : 0;

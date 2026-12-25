@@ -417,7 +417,14 @@ export function handleGroupRepresented(args: RepresentedGroupArgs) {
     return;
   }
   D.representedGroup.id = json.groupId;
-  applyGroup({ ...json, id: json.groupId, $memberId: undefined, privacy: groupPrivacyOf(json.privacy) });
+  applyGroup({
+    ...json,
+    id: json.groupId,
+    $memberId: undefined,
+    privacy: groupPrivacyOf(json.privacy),
+    nameplateId: typeof json.nameplateId === "string" ? json.nameplateId : null,
+    nameplateUrl: typeof json.nameplateUrl === "string" ? json.nameplateUrl : null,
+  });
 }
 
 export function handleGroupList(args: GroupListArgs) {

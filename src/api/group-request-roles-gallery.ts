@@ -11,14 +11,14 @@ import type {
   GetGroupRequests,
   GetUserGroupInstancesForGroupResponse,
   GetUserGroupInstancesResponse,
-  GroupAuditLogEntryType,
+  GroupAuditLogType,
   GroupGallery,
   GroupGalleryImage,
   GroupMember,
   GroupPermission,
   GroupRole,
   LimitedGroup,
-  PaginatedGroupAuditLogEntryList,
+  PaginatedGroupAuditLogList,
   SearchGroups,
   Success,
   UpdateGroupGalleryRequest,
@@ -52,8 +52,8 @@ export const groupRolesGalleryRequest = {
       return args;
     });
   },
-  getGroupAuditLogTypes(params: { groupId: string }): Promise<{ json: Json<GroupAuditLogEntryType[]>; params: { groupId: string } }> {
-    return requestJson<Json<GroupAuditLogEntryType[]>>(`groups/${params.groupId}/auditLogTypes`, {
+  getGroupAuditLogTypes(params: { groupId: string }): Promise<{ json: Json<GroupAuditLogType[]>; params: { groupId: string } }> {
+    return requestJson<Json<GroupAuditLogType[]>>(`groups/${params.groupId}/auditLogTypes`, {
       method: "GET",
     }).then((json) => {
       const args = {
@@ -64,10 +64,10 @@ export const groupRolesGalleryRequest = {
     });
   },
   getGroupLogs(params: GroupLogsParams): Promise<{
-    json: Json<PaginatedGroupAuditLogEntryList>;
+    json: Json<PaginatedGroupAuditLogList>;
     params: GroupLogsParams;
   }> {
-    return requestJson<Json<PaginatedGroupAuditLogEntryList>>(`groups/${params.groupId}/auditLogs`, {
+    return requestJson<Json<PaginatedGroupAuditLogList>>(`groups/${params.groupId}/auditLogs`, {
       method: "GET",
       params,
     }).then((json) => {

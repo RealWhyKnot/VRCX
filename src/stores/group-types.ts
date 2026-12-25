@@ -1,7 +1,7 @@
 import type {
   CalendarEvent,
-  GroupAuditLogEntry,
-  GroupAuditLogEntryType,
+  GroupAuditLog,
+  GroupAuditLogType,
   GroupGalleryImage,
   GroupMember,
   GroupPermission,
@@ -43,7 +43,7 @@ export type GroupModerationHistoryUser = {
   displayName: string;
 };
 
-export type GroupMemberModerationLogsTable<Row = Json<GroupAuditLogEntry>> = GroupMemberModerationTable<Row> & {
+export type GroupMemberModerationLogsTable<Row = Json<GroupAuditLog>> = GroupMemberModerationTable<Row> & {
   eventTypes: string[];
   startDate: string;
   endDate: string;
@@ -160,7 +160,7 @@ export type GroupMemberModerationState = {
   loading: boolean;
   id: string;
   groupRef: Partial<VrcxGroup>;
-  auditLogTypes: Json<GroupAuditLogEntryType>[];
+  auditLogTypes: Json<GroupAuditLogType>[];
   openWithUserId: string;
   activeTab: string;
   activeInviteTab: string;
