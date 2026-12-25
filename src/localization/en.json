@@ -274,6 +274,7 @@
       "qr": {
         "button": "Login with QR Code",
         "hint": "Scan with a device signed in to VRChat, then approve the login.",
+        "open_browser": "Open Browser",
         "cancel": "Cancel",
         "failed": "QR login failed"
       }

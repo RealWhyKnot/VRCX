@@ -14,24 +14,29 @@ type StoredUserDeps = {
 export function createStoredUserUpdater({ loginForm, credentialsToSave }: StoredUserDeps) {
   return async function updateStoredUser(user: Json<CurrentUser>) {
     const savedCredentials = await getAllSavedCredentials();
-    if (credentialsToSave.value) {
-      savedCredentials[user.id] = {
-        user,
-        loginParams: {
-          username: "",
-          password: "",
-          endpoint: "",
-          websocket: "",
-          ...savedCredentials[user.id]?.loginParams,
-          ...credentialsToSave.value,
-        },
-      };
-      credentialsToSave.value = null;
-    } else {
-      const existing = savedCredentials[user.id];
-      if (existing) {
+    const existing = savedCredentials[user.id];
+    if (credentialsToSave.value || existing) {
+      const rawCookies: unknown = await webApiService.getCookies();
+      const cookies = typeof rawCookies === "string" && rawCookies.length > 0 ? rawCookies : undefined;
+      if (credentialsToSave.value) {
+        savedCredentials[user.id] = {
+          user,
+          ...(cookies ? { cookies } : {}),
+          loginParams: {
+            username: "",
+            password: "",
+            endpoint: "",
+            websocket: "",
+            ...existing?.loginParams,
+            ...credentialsToSave.value,
+          },
+        };
+        credentialsToSave.value = null;
+      } else if (existing) {
         existing.user = user;
-        existing.cookies = await webApiService.getCookies();
+        if (cookies) {
+          existing.cookies = cookies;
+        }
       }
     }
     const jsonCredentialsArray = JSON.stringify(savedCredentials);

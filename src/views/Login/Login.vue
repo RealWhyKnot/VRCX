@@ -3,7 +3,7 @@
     <div class="absolute top-0 left-0 m-1.5">
       <LoginSettingsDialog />
       <TooltipWrapper v-if="!noUpdater" side="top" :content="t('view.login.updater')">
-        <Button class="rounded-full mr-2 text-xs" size="icon-sm" variant="ghost" @click="showVRCXUpdateDialog">
+        <Button class="rounded-full mr-2 text-xs" size="icon-sm" variant="ghost" :aria-label="t('view.login.updater')" @click="showVRCXUpdateDialog">
           <span class="relative inline-flex items-center justify-center">
             <ArrowBigDownDash />
             <span v-if="pendingVRCXUpdate" class="absolute -top-0.5 -right-1 h-1.5 w-1.5 rounded-full bg-red-500"></span>
@@ -13,7 +13,7 @@
       <DropdownMenu>
         <DropdownMenuTrigger as-child>
           <TooltipWrapper side="top" :content="t('view.login.language')">
-            <Button class="rounded-full text-xs" size="icon-sm" variant="ghost">
+            <Button class="rounded-full text-xs" size="icon-sm" variant="ghost" :aria-label="t('view.login.language')">
               <Languages />
             </Button>
           </TooltipWrapper>
@@ -95,18 +95,18 @@
                   </Field>
                 </VeeField>
               </FieldGroup>
-              <div class="mt-3 flex items-center justify-between gap-2 text-sm">
+              <div class="mt-3 flex items-center gap-2 text-sm" :class="qrActive ? 'justify-center' : 'justify-between'">
                 <label class="flex w-fit items-center gap-2">
                   <Checkbox v-model="loginForm.saveCredentials" />
                   <span>{{ t("view.login.field.saveCredentials") }}</span>
                 </label>
-                <ResetPasswordDialog />
+                <ResetPasswordDialog v-if="!qrActive" />
               </div>
 
               <Button v-show="!qrActive" type="submit" size="lg" class="mt-4 w-full">{{ t("view.login.login") }}</Button>
             </form>
           </QrLogin>
-          <Button variant="outline" size="lg" class="mt-2 w-full" @click="openExternalLink('https://vrchat.com/home/register')">{{
+          <Button v-show="!qrActive" variant="outline" size="lg" class="mt-2 w-full" @click="openExternalLink('https://vrchat.com/home/register')">{{
             t("view.login.register")
           }}</Button>
         </div>

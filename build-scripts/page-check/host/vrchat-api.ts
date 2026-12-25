@@ -184,6 +184,18 @@ function createApiRoutes(data: Dataset): ApiRoute[] {
     { method: "GET", pattern: /^auth$/u, reply: () => ({ ok: true, token: "page-check-token" }) },
     { method: "GET", pattern: /^auth\/user$/u, reply: () => data.currentUser },
     {
+      method: "POST",
+      pattern: /^auth\/device\/code$/u,
+      reply: () => ({
+        deviceCode: "page-check-device-code",
+        userCode: "ABCD-1234",
+        verificationUrlComplete: "https://vrchat.com/home/device?code=ABCD-1234&source=app",
+        interval: 5,
+        expiresIn: 300,
+      }),
+    },
+    { method: "POST", pattern: /^auth\/device\/status$/u, reply: () => ({ status: "pending" }) },
+    {
       method: "GET",
       pattern: /^auth\/user\/friends$/u,
       reply: (_match, query) => {

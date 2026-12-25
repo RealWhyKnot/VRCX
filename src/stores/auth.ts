@@ -95,7 +95,7 @@ export const useAuthStore = defineStore("Auth", () => {
 
   const updateStoredUser = createStoredUserUpdater({ loginForm, credentialsToSave });
   const loginNetworkHint = createLoginNetworkHint(t);
-  const { promptTOTP, promptEmailOTP } = createTwoFactorPrompts({
+  const { promptForMethods } = createTwoFactorPrompts({
     modalStore,
     twoFactorAuthDialogVisible,
     t,
@@ -227,6 +227,14 @@ export const useAuthStore = defineStore("Auth", () => {
           .catch(logFailure("Resending the email code failed:"));
         return;
       }
+    }
+    if (loginForm.value.username.trim() && loginForm.value.password) {
+      login()
+        .then(() => {
+          toast.success(t("message.auth.email_2fa_resent"));
+        })
+        .catch(logFailure("Resending the email code failed:"));
+      return;
     }
     toast.error(t("message.auth.email_2fa_no_credentials"));
   }
@@ -411,6 +419,9 @@ export const useAuthStore = defineStore("Auth", () => {
                 if (shouldCountLoginFailureForNetworkHint(err)) {
                   loginNetworkHint.maybeShow();
                 }
+                if (errorMessageIncludes(err, "Check your email")) {
+                  toast.error(t("message.auth.check_your_email"));
+                }
                 throw err;
               }
             }
@@ -444,7 +455,8 @@ export const useAuthStore = defineStore("Auth", () => {
 
   function authLogin(params: AuthLoginParams): Promise<AuthLoginResult> {
     let { password } = params;
-    const { username, endpoint, websocket, saveCredentials, cipher } = params;
+    const { endpoint, websocket, saveCredentials, cipher } = params;
+    const username = params.username.trim();
     const auth = btoa(`${encodeURIComponent(username)}:${encodeURIComponent(password)}`);
     if (saveCredentials) {
       params.saveCredentials = false;
@@ -477,11 +489,7 @@ export const useAuthStore = defineStore("Auth", () => {
   }
 
   function handleCurrentUserUpdate(json: AuthLoginResult["json"]) {
-    if (json.requiresTwoFactorAuth?.includes("emailOtp")) {
-      promptEmailOTP();
-    } else if (json.requiresTwoFactorAuth) {
-      promptTOTP();
-    } else {
+    if (!promptForMethods(json.requiresTwoFactorAuth)) {
       runLoginSuccessFlow(json);
     }
   }

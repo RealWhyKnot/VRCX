@@ -1,10 +1,11 @@
 import type { Ref } from "vue";
 import type { useI18n } from "vue-i18n";
+import { toast } from "vue-sonner";
 import { authRequest } from "../api/auth";
 import { getCurrentUser } from "../coordinators/user-coordinator";
 import type { useModalStore } from "./modal";
 import { logFailure } from "./log-failure";
-import { toOtpResult } from "./auth-types";
+import { isRecord, toOtpResult } from "./auth-types";
 
 type Translate = ReturnType<typeof useI18n>["t"];
 
@@ -16,17 +17,51 @@ type TwoFactorPromptDeps = {
   resendEmail2fa: () => Promise<void>;
 };
 
+type VerifyResponse = {
+  json: {
+    verified?: boolean;
+  };
+};
+
+export function formatTwoFactorCode(raw: string): string {
+  return raw.replace(/\s+/g, "");
+}
+
+export function formatRecoveryCode(raw: string): string {
+  const compact = raw.replace(/[^a-z0-9]/gi, "");
+  if (compact.length <= 4) {
+    return compact;
+  }
+  return `${compact.slice(0, 4)}-${compact.slice(4)}`;
+}
+
+function readErrorStatus(err: unknown): number {
+  if (isRecord(err) && typeof err["status"] === "number") {
+    return err["status"];
+  }
+  return 0;
+}
+
 export function createTwoFactorPrompts({ modalStore, twoFactorAuthDialogVisible, t, clearCookiesTryLogin, resendEmail2fa }: TwoFactorPromptDeps) {
-  function completeVerification(verification: Promise<unknown>, onFailure: () => void) {
-    verification
-      .catch((err: unknown) => {
-        console.error(err);
-        onFailure();
-      })
-      .then(() => {
-        getCurrentUser().catch(logFailure("Loading the current user failed:"));
-      })
-      .catch(logFailure("Verifying the two-factor code failed:"));
+  async function completeVerification(verification: Promise<VerifyResponse>, invalidCodeKey: string, onRetry: () => void): Promise<void> {
+    try {
+      const { json } = await verification;
+      if (json.verified !== true) {
+        toast.error(t(invalidCodeKey));
+        onRetry();
+        return;
+      }
+    } catch (err: unknown) {
+      console.error(err);
+      if (readErrorStatus(err) === 401) {
+        clearCookiesTryLogin().catch(logFailure("Clearing cookies failed:"));
+        return;
+      }
+      onRetry();
+      return;
+    }
+
+    await getCurrentUser().catch(logFailure("Loading the current user failed:"));
   }
 
   function promptTOTP() {
@@ -53,13 +88,15 @@ export function createTwoFactorPrompts({ modalStore, twoFactorAuthDialogVisible,
         }
         if (!ok) return;
 
-        completeVerification(
-          authRequest.verifyTOTP({
-            code: value.trim(),
-          }),
-          () => {
-            clearCookiesTryLogin().catch(logFailure("Clearing cookies failed:"));
-          }
+        const code = formatTwoFactorCode(value);
+        if (!code) {
+          toast.error(t("prompt.totp.input_error"));
+          promptTOTP();
+          return;
+        }
+
+        void completeVerification(authRequest.verifyTOTP({ code }), "prompt.totp.input_error", promptTOTP).catch(
+          logFailure("Verifying the two-factor code failed:")
         );
       })
       .catch(() => {
@@ -71,6 +108,7 @@ export function createTwoFactorPrompts({ modalStore, twoFactorAuthDialogVisible,
     if (twoFactorAuthDialogVisible.value) {
       return;
     }
+    AppApi.FlashWindow().catch(logFailure("Flashing the window failed:"));
     twoFactorAuthDialogVisible.value = true;
     modalStore
       .otpPrompt({
@@ -90,13 +128,15 @@ export function createTwoFactorPrompts({ modalStore, twoFactorAuthDialogVisible,
         }
         if (!ok) return;
 
-        completeVerification(
-          authRequest.verifyOTP({
-            code: `${value.slice(0, 4)}-${value.slice(4)}`,
-          }),
-          () => {
-            clearCookiesTryLogin().catch(logFailure("Clearing cookies failed:"));
-          }
+        const code = formatRecoveryCode(value);
+        if (!code) {
+          toast.error(t("prompt.otp.input_error"));
+          promptOTP();
+          return;
+        }
+
+        void completeVerification(authRequest.verifyOTP({ code }), "prompt.otp.input_error", promptOTP).catch(
+          logFailure("Verifying the two-factor code failed:")
         );
       })
       .catch(() => {
@@ -128,11 +168,15 @@ export function createTwoFactorPrompts({ modalStore, twoFactorAuthDialogVisible,
         }
         if (!ok) return;
 
-        completeVerification(
-          authRequest.verifyEmailOTP({
-            code: value.trim(),
-          }),
-          promptEmailOTP
+        const code = formatTwoFactorCode(value);
+        if (!code) {
+          toast.error(t("prompt.email_otp.input_error"));
+          promptEmailOTP();
+          return;
+        }
+
+        void completeVerification(authRequest.verifyEmailOTP({ code }), "prompt.email_otp.input_error", promptEmailOTP).catch(
+          logFailure("Verifying the two-factor code failed:")
         );
       })
       .catch(() => {
@@ -140,5 +184,21 @@ export function createTwoFactorPrompts({ modalStore, twoFactorAuthDialogVisible,
       });
   }
 
-  return { promptTOTP, promptEmailOTP };
+  function promptForMethods(methods: readonly string[] | undefined): boolean {
+    if (!methods || methods.length === 0) {
+      return false;
+    }
+    if (methods.includes("emailOtp")) {
+      promptEmailOTP();
+    } else if (methods.includes("totp")) {
+      promptTOTP();
+    } else if (methods.includes("otp")) {
+      promptOTP();
+    } else {
+      promptTOTP();
+    }
+    return true;
+  }
+
+  return { promptTOTP, promptOTP, promptEmailOTP, promptForMethods };
 }

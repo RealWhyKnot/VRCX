@@ -6,6 +6,20 @@ import { handleConfig } from "../coordinators/current-user-apply";
 export type CondensedPermissionValue = boolean | number | { max?: number | undefined } | null;
 export type CondensedPermissions = Record<string, CondensedPermissionValue>;
 
+export type DeviceCodeResponse = {
+  deviceCode: string;
+  userCode?: string;
+  verificationUrlComplete: string;
+  interval?: number;
+  expiresIn: number;
+};
+
+export type DeviceStatusResponse = {
+  status?: string;
+  user?: Json<CurrentUser>;
+  error?: string | { message?: string };
+};
+
 function requestObject<T extends object>(endpoint: string, options: RequestOptions): Promise<T> {
   const isResponseObject = (value: unknown): value is T => typeof value === "object" && value !== null;
   return request(endpoint, options).then((response) => {
@@ -69,9 +83,9 @@ const authRequest = {
   },
 
   getDeviceCode(): Promise<{
-    json: { deviceCode: string; verificationUrlComplete: string; interval: number; expiresIn: number };
+    json: DeviceCodeResponse;
   }> {
-    return requestObject<{ deviceCode: string; verificationUrlComplete: string; interval: number; expiresIn: number }>("auth/device/code", {
+    return requestObject<DeviceCodeResponse>("auth/device/code", {
       method: "POST",
     }).then((json) => {
       const args = {
@@ -81,8 +95,8 @@ const authRequest = {
     });
   },
 
-  getDeviceStatus(params: { deviceCode: string }): Promise<{ json: { user?: Json<CurrentUser> }; params: { deviceCode: string } }> {
-    return requestObject<{ user?: Json<CurrentUser> }>("auth/device/status", {
+  getDeviceStatus(params: { deviceCode: string }): Promise<{ json: DeviceStatusResponse; params: { deviceCode: string } }> {
+    return requestObject<DeviceStatusResponse>("auth/device/status", {
       method: "POST",
       params,
     }).then((json) => {

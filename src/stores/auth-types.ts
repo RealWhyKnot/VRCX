@@ -192,5 +192,5 @@ export function errorMessageIncludes(err: unknown, text: string): boolean {
     return false;
   }
   const message: string = err.message;
-  return message.includes(text);
+  return message.toLowerCase().includes(text.toLowerCase());
 }

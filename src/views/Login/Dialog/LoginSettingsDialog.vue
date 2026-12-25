@@ -2,7 +2,7 @@
   <Dialog v-model:open="open">
     <DialogTrigger as-child>
       <TooltipWrapper side="top" :content="t('view.login.proxy_settings')">
-        <Button class="rounded-full mr-2 text-xs" size="icon-sm" variant="ghost"><Settings /></Button>
+        <Button class="rounded-full mr-2 text-xs" size="icon-sm" variant="ghost" :aria-label="t('view.login.proxy_settings')"><Settings /></Button>
       </TooltipWrapper>
     </DialogTrigger>
     <DialogContent class="max-w-md">
