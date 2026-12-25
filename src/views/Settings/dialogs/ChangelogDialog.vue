@@ -6,13 +6,7 @@
       </DialogHeader>
       <div class="changelog-dialog">
         <h2 v-text="changeLogDialog.buildName"></h2>
-        <VueShowdown
-          class="changelog-markdown mt-2 h-[62vh] overflow-y-auto"
-          :markdown="changeLogDialog.changeLog"
-          flavor="github"
-          :options="showdownOptions"
-          @click="handleLinkClick"
-        />
+        <div ref="markdownContainer" class="changelog-markdown mt-2 h-[62vh] overflow-y-auto" @click="handleLinkClick" />
       </div>
       <DialogFooter>
         <Button variant="ghost" class="mr-2" @click="openExternalLink(links.releases)">
@@ -33,7 +27,9 @@ import DialogFooter from "@/components/ui/dialog/DialogFooter.vue";
 import DialogHeader from "@/components/ui/dialog/DialogHeader.vue";
 import DialogTitle from "@/components/ui/dialog/DialogTitle.vue";
 import Button from "@/components/ui/button/Button.vue";
-import { defineAsyncComponent } from "vue";
+import DOMPurify from "dompurify";
+import { Marked } from "marked";
+import { ref, watchEffect } from "vue";
 import { storeToRefs } from "pinia";
 import { useI18n } from "vue-i18n";
 
@@ -41,7 +37,11 @@ import { links } from "../../../shared/constants/link";
 import { openExternalLink } from "../../../shared/utils/app-actions";
 import { useVRCXUpdaterStore } from "../../../stores/vrcx-updater";
 
-const VueShowdown = defineAsyncComponent(() => import("vue-showdown").then((module) => module.VueShowdown));
+const markdownParser = new Marked({
+  async: false,
+  gfm: true,
+  breaks: false,
+});
 
 const VRCXUpdaterStore = useVRCXUpdaterStore();
 
@@ -49,18 +49,33 @@ const { changeLogDialog } = storeToRefs(VRCXUpdaterStore);
 
 const { t } = useI18n();
 
-const showdownOptions = {
-  emoji: true,
-  openLinksInNewWindow: false,
-  simplifiedAutoLink: true,
-  excludeTrailingPunctuationFromURLs: true,
-  literalMidWordUnderscores: true,
-  strikethrough: true,
-  tables: true,
-  tablesHeaderId: false,
-  ghCodeBlocks: true,
-  tasklists: true,
-};
+const markdownContainer = ref<HTMLDivElement | null>(null);
+
+watchEffect(
+  () => {
+    const container = markdownContainer.value;
+    if (!container) {
+      return;
+    }
+    const markdown = changeLogDialog.value.changeLog;
+    if (!markdown) {
+      container.replaceChildren();
+      return;
+    }
+    const rawHtml = markdownParser.parse(markdown);
+    if (typeof rawHtml !== "string") {
+      container.replaceChildren();
+      return;
+    }
+    const fragment = DOMPurify.sanitize(rawHtml, { RETURN_DOM_FRAGMENT: true });
+    if (fragment) {
+      container.replaceChildren(fragment);
+    } else {
+      container.replaceChildren();
+    }
+  },
+  { flush: "post" }
+);
 
 function closeDialog() {
   changeLogDialog.value.visible = false;
